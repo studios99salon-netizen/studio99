@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { photoUrl } from '../api';
 import { whenVisible } from '../when-visible';
 
-export default function AttendanceThumbnail({ id, name, checkout = false, onOpen }: { id: number; name: string; checkout?: boolean; onOpen: (url: string) => void }) {
+export default function AttendanceThumbnail({ id, name, checkout = false, onOpen }: { id: number; name: string; checkout?: boolean; onOpen: (url: string, thumbnail: HTMLElement) => void }) {
   const label = checkout ? 'check-out' : 'check-in';
   const target = useRef<HTMLButtonElement>(null);
   const [url, setUrl] = useState<string | null>(null);
@@ -30,7 +30,7 @@ export default function AttendanceThumbnail({ id, name, checkout = false, onOpen
   }, [id, checkout]);
 
   return <button ref={target} className={`thumb${url ? '' : ' placeholder'}`} disabled={!url}
-    aria-label={`View ${name}’s ${label} photo`} onClick={() => url && onOpen(url)}>
+    aria-label={`View ${name}’s ${label} photo`} onClick={(event) => url && onOpen(url, event.currentTarget)}>
     {url && <img src={url} alt={`${name}’s ${label} selfie`} width={43} height={48} loading="lazy" decoding="async" onError={() => setUrl(null)} />}
   </button>;
 }

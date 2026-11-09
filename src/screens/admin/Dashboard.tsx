@@ -10,6 +10,7 @@ import AttendanceThumbnail from '../../components/AttendanceThumbnail';
 import DayStatusTags from '../../components/DayStatusTags';
 import Dialog from '../../components/Dialog';
 import Icon from '../../components/Icon';
+import PhotoMorph from '../../components/PhotoMorph';
 import { ListSkeleton } from '../../components/Skeleton';
 import { formatClock, formatDate, formatDay, formatDuration, formatTime, todayLocal } from '../../format';
 
@@ -76,7 +77,7 @@ export default function Dashboard() {
   const today = data ? dateInTimezone(new Date(), data.timezone) : todayLocal();
   const date = selectedDate || data?.date || today;
   const [exportError, setExportError] = useState<string | null>(null);
-  const [viewing, setViewing] = useState<{ url: string; label: string } | null>(null);
+  const [viewing, setViewing] = useState<{ url: string; label: string; from: HTMLElement } | null>(null);
   const [correcting, setCorrecting] = useState<{ user: Person; record: AttendanceRecord } | null>(null);
   const [exportFrom, setFrom] = useState('');
   const [exportTo, setTo] = useState('');
@@ -128,8 +129,8 @@ export default function Dashboard() {
       {data.rules && <p className="muted small rules-line">Shift {formatClock(data.rules.shiftStart)}–{formatClock(data.rules.shiftEnd)} · {data.rules.graceMinutes} min grace</p>}
       <h3>Present · {data.present.length}</h3><ul className="list">{data.present.map(({ user, record }) => <li key={record.id} className="person">
         <div className="attendance-photos">
-          <AttendanceThumbnail id={record.id} name={user.name} onOpen={(url) => setViewing({ url, label: 'Check-in photo' })} />
-          {record.hasCheckoutPhoto && <AttendanceThumbnail id={record.id} name={user.name} checkout onOpen={(url) => setViewing({ url, label: 'Check-out photo' })} />}
+          <AttendanceThumbnail id={record.id} name={user.name} onOpen={(url, from) => setViewing({ url, label: 'Check-in photo', from })} />
+          {record.hasCheckoutPhoto && <AttendanceThumbnail id={record.id} name={user.name} checkout onOpen={(url, from) => setViewing({ url, label: 'Check-out photo', from })} />}
         </div>
         <div className="grow"><div>{user.name}</div><div className="muted small">In {formatTime(record.checkedInAt, data.timezone)}{record.checkedOutAt ? ` · Out ${formatTime(record.checkedOutAt, data.timezone)} (${formatDuration(record.workMinutes)})` : ' · Still in'} · {record.siteName ?? 'Removed location'} · {record.distanceM} m away</div><DayStatusTags record={record} compact /></div>
         <button className="link" onClick={() => setCorrecting({ user, record })} aria-label={`Correct ${user.name}’s attendance`}>Correct</button>
@@ -137,7 +138,7 @@ export default function Dashboard() {
       <h3>Absent · {data.absent.length}</h3><ul className="list">{data.absent.map((p) => <li key={p.id}><span>{p.name}</span><span className="muted small">{p.email}</span></li>)}{data.absent.length === 0 && <li className="muted">Everyone has checked in.</li>}</ul>
     </>}
     <form className="card" onSubmit={exportCsv}><h3>Export attendance</h3><p className="muted small">Download check-in and check-out records, with lateness, overtime and corrections, as a CSV file.</p><div className="row wrap"><label>From<input type="date" required value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></label><label>To<input type="date" required value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} /></label></div>{exportError && <p className="error" role="alert">{exportError}</p>}<button className="btn secondary" disabled={exporting}><Icon name="doc" size={18} />{exporting ? 'Preparing…' : 'Download CSV'}</button></form>
-    {viewing && <Dialog label={viewing.label} className="photo-dialog" onClose={() => setViewing(null)}><div className="section-heading"><h2>{viewing.label}</h2><button autoFocus className="icon-button" onClick={() => setViewing(null)} aria-label="Close photo"><Icon name="close" /></button></div><img src={viewing.url} alt={viewing.label} decoding="async" /></Dialog>}
+    {viewing && <PhotoMorph key={viewing.url} url={viewing.url} label={viewing.label} from={viewing.from} onClose={() => setViewing(null)} />}
     {correcting && data && <CorrectDialog timezone={data.timezone} person={correcting.user} record={correcting.record} onClose={() => setCorrecting(null)} onSaved={() => { setCorrecting(null); void mutate(); }} />}
   </div>;
 }

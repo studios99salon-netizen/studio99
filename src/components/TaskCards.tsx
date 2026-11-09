@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Task, TaskStatus } from '../api';
 import { formatDay } from '../format';
 import { taskStatusLabel, taskStatusTone } from '../work-data';
 import Dialog from './Dialog';
 import Icon from './Icon';
+import SwipeRow, { type SwipeAction } from './SwipeRow';
 import { useReveal } from '../motion/useReveal';
 import { TaskCardsSkeleton } from './Skeleton';
 
@@ -28,6 +29,7 @@ export default function TaskCards({ tasks, error, onRetry, onStatus, skeletons =
   const [failure, setFailure] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const rows = useReveal<HTMLUListElement>({ items: true, trigger: 'visible' });
+  const openRow = useRef<(() => void) | null>(null);
   const selected = tasks?.find((t) => t.id === selectedId) ?? null;
 
   if (error && !tasks) return <div className="card"><p className="error" role="alert">{error.message}</p>{onRetry && <button className="btn secondary" onClick={onRetry}>Try again</button>}</div>;
@@ -41,13 +43,20 @@ export default function TaskCards({ tasks, error, onRetry, onStatus, skeletons =
     try { await onStatus(task, status); } catch (e) { setFailure((e as Error).message); } finally { setSaving(false); }
   };
 
+  // Swipe a row left for the two moves people make most; every status stays available in the details sheet.
+  const swipeActions = (task: Task): SwipeAction[] => onStatus ? [
+    task.status === 'done' ? { label: 'Reopen', tone: 'primary', onPress: () => void change(task, 'backlog') } : { label: 'Done', tone: 'ok', onPress: () => void change(task, 'done') },
+    task.status === 'in_progress' ? { label: 'Hold', tone: 'neutral', onPress: () => void change(task, 'on_hold') } : { label: 'Start', tone: 'primary', onPress: () => void change(task, 'in_progress') },
+  ] : [];
+
   return <>
     <ul className="task-list" {...rows}>
-      {tasks.map((task) => <li key={task.id}><button className={`task-row${task.status === 'done' ? ' is-done' : ''}`} onClick={() => { setFailure(null); setSelectedId(task.id); }} aria-haspopup="dialog">
+      {tasks.map((task) => <SwipeRow key={task.id} actions={swipeActions(task)} openRow={openRow}><button className={`task-row${task.status === 'done' ? ' is-done' : ''}`} onClick={() => { setFailure(null); setSelectedId(task.id); }} aria-haspopup="dialog">
         <span className="grow"><strong>{task.title}</strong>{taskMeta(task) && <span className="meta">{taskMeta(task)}</span>}</span>
         <span className={`pill ${taskStatusTone[task.status]}`}>{taskStatusLabel[task.status]}</span>
-      </button></li>)}
+      </button></SwipeRow>)}
     </ul>
+    {failure && !selected && <p className="error" role="alert" style={{ marginTop: 12 }}>{failure}</p>}
     {selected && <Dialog label="Task details" className="task-sheet" onClose={() => setSelectedId(null)}>
       <div className="section-heading"><span className={`pill ${taskStatusTone[selected.status]}`}>{taskStatusLabel[selected.status]}</span><button autoFocus className="icon-button" onClick={() => setSelectedId(null)} aria-label="Close task details"><Icon name="close" /></button></div>
       <h2>{selected.title}</h2>
