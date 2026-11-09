@@ -1,0 +1,46 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "attendance-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "attendance-web",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "next",
+        "dev",
+        "--turbopack",
+        "--hostname",
+        "127.0.0.1",
+        "--port",
+        "5174"
+      ],
+      "port": 5174
+    },
+    {
+      "name": "attendance-api",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "wrangler",
+        "dev",
+        "--config",
+        "wrangler.jsonc",
+        "--ip",
+        "127.0.0.1",
+        "--port",
+        "8787",
+        "--inspector-port",
+        "0"
+      ],
+      "port": 8787,
+      "url": "http://127.0.0.1:8787"
+    }
+  ]
+}

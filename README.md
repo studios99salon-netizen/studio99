@@ -1,0 +1,118 @@
+# Studio99 Attendance
+
+Next.js App Router, React, Tailwind CSS, and Motion (Framer Motion), with the reference mobile UI. Turbopack runs development and production builds. Tailwind uses its standalone CLI, including a watcher during development. Next prerenders individual routes into `out/`; the existing Cloudflare Worker serves those pages alongside the authenticated Hono API. This uses build-time rendering rather than a per-request Next.js server, so the same frontend can also ship inside the Android app.
+
+Next links prefetch routes in production. The app shell and dock stay mounted between screens, with short transitions and a sliding selection indicator. SWR reuses attendance responses between screens, refreshes stale data, and isolates the cache per signed-in account. Animations respect reduced-motion preferences. MediaPipe loads only when check-in needs it, and its runtime/model are cached by the service worker. API responses and selfies are never stored in the service-worker cache.
+
+## Design principles
+
+Apply these rules to every employee and admin screen, including dialogs, loading states, sign-in, and Android.
+
+1. **Show the work.** Lead with the feature's real output or next action. The live clock and recorded times carry Attendance, while task titles, request counts, and progress figures carry their own screens. Show loading, empty, error, and success states in the same layout.
+2. **Use one typeface.** Use the SF Pro Display system stack from [the shared stylesheet](src/styles.css). Build hierarchy with large, tightly tracked titles and tabular figures, smaller labels, and muted secondary text. Keep weights at regular or medium.
+3. **Give blue a purpose.** Start with white and soft grey (`#F7F7F7`) surfaces and dark ink for legibility. Use deep blue for filled primary actions and selected controls in light mode. On the `#060C20` dark canvas, use white primary pills with night-blue text. Keep floating navigation and camera controls white in both themes. Reserve large color panels for key product states, such as clock-in, at work, and day complete. Use blue status markers for pending, in-progress, and timing states. Reserve green and red for success and errors or destructive actions. Keep a text label alongside each status color.
+4. **Pair soft cards with hairlines.** Group related content in rounded cards. Use thin rules and small square-dot section labels to organize dense content, with a left-hand label column where space allows. Keep buttons, tabs, filters, and status chips pill-shaped.
+5. **Reveal type consistently.** Use the shared blue heading reveal through `PageHeader` or `FlashText`. Keep other transitions brief and respect reduced-motion preferences.
+6. **Carry the same system across surfaces.** Reuse the shared tokens and components before adding a variant. Use the S99 dot mark, palette, and shape language across sign-in, the employee workspace, admin tools, and installed app branding.
+
+| Token | Color | Role |
+| --- | --- | --- |
+| `--brand-blue-deep` | `#0353E3` | Filled backgrounds, primary controls, and small links on white |
+| `--brand-blue` | `#0780FD` | Accents, borders, and heading reveals |
+| `--brand-blue-light` | `#3B9BFC` | Dark-theme accents and lighter panel states |
+| `--brand-blue-night` | `#0A2A8C` | Deep panel states and ink on white pills |
+| `--brand-navy` | `#060C20` | Dark-theme canvas |
+
+Before merging a feature, review it at phone and desktop widths in both themes. Check text and control contrast, keyboard focus, reduced motion, and the loading, empty, error, and success states that apply.
+
+## Local development
+
+```bash
+npm install
+npm run seed:dev      # local DB, test accounts, and a test location
+npm run dev           # Next on http://127.0.0.1:5173; Worker API on port 8787
+npm run typecheck
+npm test              # API tests in the Workers runtime
+npm run build         # Next/Turbopack production export plus Worker typecheck
+npm run preview       # serve the production export and API through Wrangler
+```
+
+Stop the development server before running `npm run preview`, since both use port 5173. `npm run dev:web` starts only Next if the Worker is already running on port 8787; use `npm run styles` after CSS edits in that mode. The Next development server proxies `/api/*` to the local Worker; production uses same-origin API calls. The server-side API remains the authority for authentication, role checks, and attendance validation.
+
+## Employee workflow
+
+1. In **Profile → Manage team → People**, an admin chooses **Invite employee** and shares the code with the employee. The invite is tied to their email and expires after seven days. On the sign-in screen, the employee chooses **Create a profile with an invite**, enters the code, and sets their own name and password. Employees can update their name and phone in **Profile**.
+2. In **People → Set up face**, an admin verifies each employee’s identity in person and supplies a front-facing JPEG reference. Employees then use **Attendance** to clock in and out at an approved work location. Both actions ask for a blink, eye movement, head turn, and head tilt in a randomized order. The server checks the movement, matches the employee’s face, and screens for presentation attacks. The Worker saves the final verified selfie privately in R2 and records the shift in D1.
+3. In **People**, an admin opens an employee’s **Pay & targets**, chooses a month, and enters the base salary, target quantity, completed quantity, and bonus amount in INR. The engine adds the full bonus to the base salary once the target is met. Employees see their own monthly salary, earned bonus, gross total, and progress in **Profile**.
+
+Admins use **Profile → Manage team** for attendance, requests, tasks, accounts, locations, timezone, and CSV export. Branch managers can review attendance, requests, and tasks for their assigned branches.
+
+For existing installations, apply the pending migrations before deploying the updated app. Attendance writes require the [face verifier setup](#face-verifier) and an enrolled reference. Existing attendance records and photos remain readable.
+
+## Employee sandbox
+
+`npm run sandbox` starts an isolated app at [http://localhost:5299](http://localhost:5299). It keeps its own D1 records and R2 photos in `.wrangler/employee-sandbox`. Use the sandbox admin `owner@sandbox.test` or employee `employee@sandbox.test` with the password `studio99-sandbox-123`.
+
+The sandbox starts with a 150 m work zone at a sample Bengaluru location, a 10:00–19:00 IST shift with 10 minutes of grace, and an employee target at 39 of 40 appointments. To test with a phone’s real GPS, set the sandbox work location to a known map pin. You can also change the shift for a particular scenario.
+
+```bash
+npm run sandbox -- --lat 12.9716 --lng 77.5946 --radius 150 --shift-start 10:00 --shift-end 19:00
+adb reverse tcp:5299 tcp:5299
+```
+
+Keep the server running and open **Studio99 Test** on the USB-connected phone, or open `http://127.0.0.1:5299` in its browser. Set up the face verifier, enroll a sandbox account in **People**, then use **Attendance** to test both captures. Try again from outside the radius to exercise the location rejection. In **People → Pay & targets**, set completed appointments to 40 to verify the bonus appears in the employee’s profile. The sandbox preserves its records between restarts.
+
+## Face verifier
+
+The Worker issues one prompt at a time. A short-lived attempt belongs to one signed-in session and one attendance action. The server runs [MediaPipe Face Landmarker](https://github.com/google-ai-edge/mediapipe) on the camera frames, [OpenCV SFace](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface) for 1:1 face matching, and [Silent-Face MiniFASNet](https://github.com/minivision-ai/Silent-Face-Anti-Spoofing) for passive presentation-attack detection. The final frame becomes the attendance selfie. The verifier discards the other frames and D1 stores only the reference embedding. Admins can replace or remove the reference in **People**.
+
+Build the CPU verifier and run it behind an HTTPS endpoint reachable by the Worker. Give the verifier and Worker the same random `FACE_VERIFIER_SECRET` of at least 32 characters and set `FACE_VERIFIER_URL` on the Worker to the verifier origin. Limit request bodies to 3 MiB at the HTTPS ingress and keep request-body logging disabled.
+
+```bash
+docker build --platform linux/amd64 -t studio99-face-verifier verifier
+docker run --rm --platform linux/amd64 -p 127.0.0.1:8099:8080 -e FACE_VERIFIER_SECRET studio99-face-verifier
+```
+
+For local development, put `FACE_VERIFIER_URL=http://127.0.0.1:8099` and the same secret in the ignored `.dev.vars` file. For an isolated device test, pass `--env-file` to `npm run sandbox --` and optionally set a separate `--port` and `--persist-to`. On the production Worker, set both values with `wrangler secret put` and apply migration `0005_face_verification.sql` before deployment.
+
+The RGB checks reduce photo and replay risk. Virtual cameras and generated feeds can still supply matching pixels to a compromised client. Validate the thresholds on the intended studio phones and lighting before rollout. [NIST FATE presentation-attack evaluation](https://pages.nist.gov/frvt/html/frvt_pad.html).
+
+## Cloudflare deployment
+
+```bash
+npx wrangler login
+npx wrangler d1 create attendance        # put its database_id in wrangler.jsonc
+npx wrangler r2 bucket create studio99-selfies
+npm run db:migrate:remote
+npm run create-admin -- --email you@company.com --name "Your Name" --remote
+npm run deploy
+```
+
+The Worker serves `out/` and handles `/api/*` before static assets. Keep generated Next routes and hashed `_next/static` assets together when deploying. Do not reuse the old Vite `dist/` directory. The replacement service worker removes legacy Workbox caches when it activates.
+
+## iPhone and Android
+
+On iPhone, open the deployed HTTPS site in Safari and use **Share → Add to Home Screen**.
+
+For Android, set `NEXT_PUBLIC_API_BASE` in `.env.android` to the deployed HTTPS Worker URL, then run `npm run build:android`. This builds the Next export and syncs it into Capacitor from `out/`, without a localhost development-server URL or web service worker. It needs Java 21 and the Android SDK to produce the APK:
+
+```bash
+cd android
+JAVA_HOME=$(brew --prefix openjdk@21) ./gradlew assembleDebug
+```
+
+The APK is at `android/app/build/outputs/apk/debug/app-debug.apk`. A signed release bundle and your own keystore are needed for the Play Store.
+
+## Reference UI preview
+
+Open `/preview/` for the supplied summary design and `/preview/attendance/` for its attendance screen without signing in. The preview uses sample data. Signed-in screens read live attendance, request, and task data. Clock-out records hours worked, and attendance history shows the recorded times and duration.
+
+## Performance choices
+
+The app already uses prerendered routes, Next prefetching, immutable caching for hashed JavaScript/CSS, per-account SWR data caching, system fonts, reduced-motion support, and transform/opacity transitions.
+
+Additional changes keep startup work small: Motion layout features load after hydration, the GSAP motion engine in `src/motion` (word-flash headings, staggered blur reveals, scramble codes, dot-matrix flicker) loads as a separate chunk after hydration and is skipped entirely for reduced motion, the camera UI loads only on check-in, and service-worker registration waits for page load and idle time (with a Safari/WebView fallback). Admin selfies are fetched only as their thumbnails approach the viewport; leaving a screen aborts pending requests and releases object URLs. Public reference portraits use fixed dimensions and 1x/2x resized sources, and below-the-fold portraits decode lazily. Private selfies remain authenticated browser blob URLs, outside public image optimizers.
+
+We keep Cloudflare hosting. Vercel, video streaming, Lottie, third-party analytics, a paid custom font, permanent `will-change`, and an image-optimizer server add no clear value to this attendance workflow. The short summary and monthly log do not justify extra containment or virtualization; visible-only photo fetching addresses the heavier work in admin lists. The service worker is retained for the offline screen and face-model cache. Edge location, negotiated Brotli/HTTP version, and real network timings need measurement on the deployed HTTPS site; localhost does not establish those results.
+
+`npm test` runs the API suite plus visibility-loading regression checks.

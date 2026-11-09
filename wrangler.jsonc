@@ -1,0 +1,39 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "studio99-attendance",
+  // Studios99salon@gmail.com's Account
+  "account_id": "6f5e893110099076806a0f0cd647bdfa",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-10-01",
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "out",
+    "html_handling": "force-trailing-slash",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "attendance",
+      "database_id": "a9b8a5cf-8436-486a-9662-5deddb4575bc",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "studio99-selfies" }],
+  // API protection engine: per-caller request limits (period must be 10 or 60 seconds).
+  "ratelimits": [
+    { "name": "RL_API", "namespace_id": "9901", "simple": { "limit": 240, "period": 60 } },
+    { "name": "RL_SENSITIVE", "namespace_id": "9902", "simple": { "limit": 10, "period": 60 } }
+  ],
+  // Monitoring and recovery engine: nightly cleanup and missed check-out sweep (02:00 IST).
+  "triggers": { "crons": ["30 20 * * *"] },
+  "vars": {
+    "DEFAULT_TIMEZONE": "Asia/Kolkata",
+    // Origins allowed to call the API from outside this site (the Android app)
+    "ALLOWED_ORIGINS": "https://localhost,capacitor://localhost,http://localhost",
+    // "basic": selfie + on-device face detection only (no face verifier deployed).
+    // "verified": server liveness and 1:1 face match; needs FACE_VERIFIER_URL and FACE_VERIFIER_SECRET.
+    "FACE_CHECK_MODE": "basic"
+  }
+}

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Base application theme. -->
+    <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
+        <item name="colorPrimary">#0353E3</item>
+        <item name="colorPrimaryDark">#0A2A8C</item>
+        <item name="colorAccent">#0780FD</item>
+    </style>
+
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorPrimary">#0353E3</item>
+        <item name="colorPrimaryDark">#0A2A8C</item>
+        <item name="colorAccent">#0780FD</item>
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:background">@null</item>
+        <!-- Match the app canvas (top) and navigation bar surface (bottom). -->
+        <item name="android:statusBarColor">@color/systemBarTop</item>
+        <item name="android:navigationBarColor">@color/systemBarBottom</item>
+        <item name="android:windowLightStatusBar">@bool/lightSystemBars</item>
+        <item name="android:windowLightNavigationBar">@bool/lightSystemBars</item>
+    </style>
+
+
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="android:background">@drawable/splash</item>
+    </style>
+</resources>

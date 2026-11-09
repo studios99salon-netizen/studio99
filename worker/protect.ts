@@ -1,0 +1,62 @@
+// API protection engine: request-rate limits, request-size limits and strict text validation.
+import type { Context } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { createMiddleware } from 'hono/factory';
+import { HTTPException } from 'hono/http-exception';
+import type { AppEnv } from './types';
+
+export const MAX_JSON_BYTES = 32 * 1024;
+export const MAX_UPLOAD_BYTES = 3 * 1024 * 1024; // a 2 MB selfie plus form fields
+
+export function clientIp(c: Context<AppEnv>): string {
+  return c.req.header('CF-Connecting-IP') ?? c.req.header('X-Forwarded-For')?.split(',')[0].trim() ?? 'local';
+}
+
+/** Signed-in callers are limited per session (a salon shares one Wi-Fi IP); everyone else per IP. */
+function callerKey(c: Context<AppEnv>): string {
+  const token = c.req.header('Authorization')?.match(/^Bearer\s+(\S{12})/i)?.[1];
+  return token ? `t:${token}` : `ip:${clientIp(c)}`;
+}
+
+async function check(limiter: RateLimit | undefined, key: string, message: string) {
+  if (!limiter) return; // bindings are absent in some local tools; protection then falls back to D1 rules
+  const { success } = await limiter.limit({ key });
+  if (!success) throw new HTTPException(429, { message });
+}
+
+/** General ceiling for every API call. */
+export const apiRateLimit = createMiddleware<AppEnv>(async (c, next) => {
+  await check(c.env.RL_API, callerKey(c), 'Too many requests. Please wait a minute and try again.');
+  await next();
+});
+
+/** Tighter ceiling for sign-in, keyed by IP, and for check-in/out, keyed by person. */
+export const sensitiveRateLimit = (scope: 'login' | 'attendance') => createMiddleware<AppEnv>(async (c, next) => {
+  const key = scope === 'login' ? `login:${clientIp(c)}` : `att:${c.get('user')?.id ?? clientIp(c)}`;
+  await check(c.env.RL_SENSITIVE, key, scope === 'login' ? 'Too many sign-in attempts. Wait a minute and try again.' : 'Too many attempts. Wait a minute and try again.');
+  await next();
+});
+
+const uploadLimit = bodyLimit({
+  maxSize: MAX_UPLOAD_BYTES,
+  onError: () => { throw new HTTPException(413, { message: 'That request is too large' }); },
+});
+
+/** Selfie and challenge uploads have a bounded multipart allowance. */
+export const bodySizeLimit = createMiddleware<AppEnv>(async (c, next) => {
+  if (c.req.method === 'GET' || c.req.method === 'HEAD' || c.req.method === 'OPTIONS') return next();
+  if (/^\/api\/(attendance\/(check-(in|out)|liveness\/[^/]+)|admin\/users\/[^/]+\/face)$/.test(c.req.path)) return uploadLimit(c, next);
+  const declared = Number(c.req.header('Content-Length') ?? NaN);
+  if (Number.isFinite(declared) && declared > MAX_JSON_BYTES) throw new HTTPException(413, { message: 'That request is too large' });
+  await next();
+});
+
+/** Trimmed text with a required minimum and a hard maximum; throws a 400 with a friendly message. */
+export function text(value: unknown, label: string, { min = 1, max }: { min?: number; max: number }): string {
+  const s = typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
+  if (s.length < min) throw new HTTPException(400, { message: min <= 1 ? `${label} is required` : `${label} must be at least ${min} characters` });
+  if (s.length > max) throw new HTTPException(400, { message: `${label} must be ${max} characters or fewer` });
+  // Control characters have no place in names, notes or titles and can break exports.
+  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(s)) throw new HTTPException(400, { message: `${label} contains characters that aren’t allowed` });
+  return s;
+}
