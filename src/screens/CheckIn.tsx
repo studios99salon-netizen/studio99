@@ -245,6 +245,8 @@ export default function CheckIn({ preview = false }: { preview?: boolean }) {
       form.append('lat', String(location.lat));
       form.append('lng', String(location.lng));
       form.append('accuracy', String(location.accuracy));
+      // Basic mode has no ticket: the server accepts the on-device detection score instead.
+      form.append('faceScore', String(faceScore));
       if (ticket) form.append('livenessTicket', ticket);
       if (capture.action === 'out') form.append('shiftId', String(capture.record.id));
       const { record } = await api<{ record: AttendanceRecord }>(`/api/attendance/check-${capture.action}`, { method: 'POST', body: form });
@@ -268,6 +270,7 @@ export default function CheckIn({ preview = false }: { preview?: boolean }) {
   const finished = !!record?.checkedOutAt;
   const dateLabel = new Date(`${today?.date ?? (preview ? '2026-01-26' : todayLocal())}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   const rules = liveToday?.rules;
+  const timeZone = liveToday?.timezone;
   return (
     <div className="attendance-page">
       <PageHeader title="Attendance" action={<Link className="text-button" href={preview ? '/preview/history' : '/history'}>History</Link>} />
@@ -276,8 +279,8 @@ export default function CheckIn({ preview = false }: { preview?: boolean }) {
         <div className="clock-heading"><div><span className="eyebrow">Now</span><LiveClock className="clock-now" /></div><p className="clock-date">{dateLabel}</p></div>
         <p className="clock-caption">
           {!today ? (loadError ? 'Attendance unavailable' : 'Checking attendance…')
-            : finished ? <>Day complete<span className="muted">Clocked out at {formatTime(record!.checkedOutAt!)} · {formatDuration(record!.workMinutes)} worked</span></>
-            : record ? <>Clocked in at {formatTime(record.checkedInAt)}<span className="muted">{record.siteName ?? 'Work location'} · clock out when you leave</span></>
+            : finished ? <>Day complete<span className="muted">Clocked out at {formatTime(record!.checkedOutAt!, timeZone)} · {formatDuration(record!.workMinutes)} worked</span></>
+            : record ? <>Clocked in at {formatTime(record.checkedInAt, timeZone)}<span className="muted">{record.siteName ?? 'Work location'} · clock out when you leave</span></>
             : <>Not clocked in yet<span className="muted">{rules ? `Shift ${formatClock(rules.shiftStart)}–${formatClock(rules.shiftEnd)} · clock in at your work location` : 'Take a selfie at your work location to clock in'}</span></>}
         </p>
         {record && <DayStatusTags record={record} />}
@@ -288,8 +291,8 @@ export default function CheckIn({ preview = false }: { preview?: boolean }) {
       {(error || loadError) && <div className="error" role="alert">{error || loadError?.message}{loadError && <button className="link" onClick={load}>Try again</button>}</div>}
       {intro === 'done' && <>
         {record && <SelfieReceipt path={preview ? undefined : `/api/attendance/photo/${record.id}`} title="Check-in saved" detail={preview ? 'Sample attendance' : `${record.siteName ?? 'Work location'} · ${record.distanceM} m away`} />}
-        {record?.hasCheckoutPhoto && <SelfieReceipt path={preview ? undefined : `/api/attendance/photo/${record.id}?kind=checkout`} title="Check-out saved" detail={preview ? 'Sample attendance' : formatTime(record.checkedOutAt!)} />}
-        <div className="attendance-today"><span className="eyebrow">Today</span><TodayTimes record={record} /></div>
+        {record?.hasCheckoutPhoto && <SelfieReceipt path={preview ? undefined : `/api/attendance/photo/${record.id}?kind=checkout`} title="Check-out saved" detail={preview ? 'Sample attendance' : formatTime(record.checkedOutAt!, timeZone)} />}
+        <div className="attendance-today"><span className="eyebrow">Today</span><TodayTimes record={record} timeZone={timeZone} /></div>
         <AttendanceLog preview={preview} />
       </>}
       {capture && <Dialog label={capture.action === 'out' ? 'Selfie check-out' : 'Selfie check-in'} className="camera-dialog" onClose={cancel} dismissible={!busy}>

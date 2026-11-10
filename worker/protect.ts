@@ -3,6 +3,7 @@ import type { Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { createMiddleware } from 'hono/factory';
 import { HTTPException } from 'hono/http-exception';
+import { authenticate } from './auth';
 import type { AppEnv } from './types';
 
 export const MAX_JSON_BYTES = 32 * 1024;
@@ -12,10 +13,16 @@ export function clientIp(c: Context<AppEnv>): string {
   return c.req.header('CF-Connecting-IP') ?? c.req.header('X-Forwarded-For')?.split(',')[0].trim() ?? 'local';
 }
 
-/** Signed-in callers are limited per session (a salon shares one Wi-Fi IP); everyone else per IP. */
-function callerKey(c: Context<AppEnv>): string {
-  const token = c.req.header('Authorization')?.match(/^Bearer\s+(\S{12})/i)?.[1];
-  return token ? `t:${token}` : `ip:${clientIp(c)}`;
+/**
+ * Signed-in callers are limited per person (a salon shares one Wi-Fi IP); everyone else per IP.
+ * The token is checked first, so a made-up one cannot be rotated to get a fresh allowance.
+ */
+async function callerKey(c: Context<AppEnv>): Promise<string> {
+  if (c.req.header('Authorization')) {
+    const user = await authenticate(c).catch(() => null);
+    if (user) return `u:${user.id}`;
+  }
+  return `ip:${clientIp(c)}`;
 }
 
 async function check(limiter: RateLimit | undefined, key: string, message: string) {
@@ -26,7 +33,7 @@ async function check(limiter: RateLimit | undefined, key: string, message: strin
 
 /** General ceiling for every API call. */
 export const apiRateLimit = createMiddleware<AppEnv>(async (c, next) => {
-  await check(c.env.RL_API, callerKey(c), 'Too many requests. Please wait a minute and try again.');
+  if (c.env.RL_API) await check(c.env.RL_API, await callerKey(c), 'Too many requests. Please wait a minute and try again.');
   await next();
 });
 

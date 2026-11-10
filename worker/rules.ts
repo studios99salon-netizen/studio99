@@ -2,6 +2,8 @@
 // decide lateness, early leave, overtime, the kind of day worked and missed check-outs.
 // Every screen, export and report reads these results, so the numbers always agree.
 
+import { dateInTimezone } from './geo';
+
 export interface Rules {
   /** Local shift start, "HH:MM". */
   shiftStart: string;
@@ -89,6 +91,19 @@ export function zonedEpoch(ymd: string, hhmm: string, timeZone: string, addDays 
   const guess = Date.UTC(y, m - 1, d + addDays, Number(hhmm.slice(0, 2)), Number(hhmm.slice(3, 5)));
   const first = guess - tzOffset(guess, timeZone);
   return Math.round((guess - tzOffset(first, timeZone)) / 1000);
+}
+
+/**
+ * The attendance day (YYYY-MM-DD) that instant `at` belongs to. With a shift that runs past midnight, the hours
+ * before it ends still belong to the day it started, so a late arrival at 00:30 is not dated to tomorrow's shift.
+ */
+export function shiftDate(at: Date, rules: Rules, timeZone: string): string {
+  const date = dateInTimezone(at, timeZone);
+  if (minutesOf(rules.shiftEnd) > minutesOf(rules.shiftStart)) return date;
+  const sinceMidnight = Math.floor(at.getTime() / 1000) - zonedEpoch(date, '00:00', timeZone);
+  if (sinceMidnight >= minutesOf(rules.shiftEnd) * 60) return date;
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
 }
 
 /** Evaluates one attendance day. Times are epoch seconds; `date` is the local day the shift started. */

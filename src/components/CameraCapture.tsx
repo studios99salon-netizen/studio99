@@ -42,6 +42,8 @@ const FACE_MESSAGES: Record<FaceState['kind'], string> = {
 const MIN_SCORE = 0.7;
 const MIN_FACE_WIDTH = 0.18; // fraction of frame width
 const MAX_SIDE = 640;
+/** The server refuses a less accurate fix (MAX_GPS_ACCURACY_M in worker/attendance.ts), so wait for a better one. */
+const MAX_ACCURACY_M = 100;
 
 function showStep(step: LivenessStep, instruction: string) {
   return `Step ${step.step + 1} of ${step.total} · ${instruction}`;
@@ -212,7 +214,7 @@ export default function CameraCapture({ basic = false, action, shiftId, preview 
   const capture = async () => {
     const video = videoRef.current;
     const state = faceRef.current;
-    if (attempt.current || busy || !location || state.kind !== 'ok') return;
+    if (attempt.current || busy || !location || location.accuracy > MAX_ACCURACY_M || state.kind !== 'ok') return;
     if (preview) { onCapture(new Blob(), state.score); return; }
     if (!video || !video.videoWidth) return;
     if (basic) {
@@ -255,7 +257,8 @@ export default function CameraCapture({ basic = false, action, shiftId, preview 
     );
   }
 
-  const ready = face.kind === 'ok' && !!location && !busy && !prompt;
+  const located = !!location && location.accuracy <= MAX_ACCURACY_M;
+  const ready = face.kind === 'ok' && located && !busy && !prompt;
   return (
     <div className={`camera${light ? ' front-light' : ''}`} aria-busy={busy}>
       <div className="camera-topbar">
@@ -272,7 +275,7 @@ export default function CameraCapture({ basic = false, action, shiftId, preview 
         {!preview && <p className="camera-instruction" aria-live="polite">{busy ? (saved ? 'Attendance saved' : 'Saving attendance…') : prompt || (basic ? 'Look at the camera, then take your selfie.' : 'Follow four short camera prompts.')}</p>}
         <div className="camera-status" aria-live="polite">
           {!(prompt || busy) && <span className={`chip ${face.kind === 'ok' ? 'ok' : ''}`}>{preview ? 'Sample face check ready' : basic && face.kind === 'ok' ? 'Face found' : FACE_MESSAGES[face.kind]}</span>}
-          <span className={`chip ${location ? 'ok' : ''}`}><Icon name="pin" size={13} />{location ? `±${Math.round(location.accuracy)} m` : 'Locating…'}</span>
+          <span className={`chip ${located ? 'ok' : ''}`}><Icon name="pin" size={13} />{!location ? 'Locating…' : located ? `±${Math.round(location.accuracy)} m` : `±${Math.round(location.accuracy)} m · move near a window`}</span>
         </div>
         {retry && <p className="error" role="alert">{retry}</p>}
         {preview

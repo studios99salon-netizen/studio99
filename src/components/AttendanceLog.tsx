@@ -41,7 +41,7 @@ export default function AttendanceLog({ preview = false }: { preview?: boolean }
   const { data, error, mutate } = useAttendanceHistory(month, !preview);
   const rows = preview
     ? previewAttendance.filter((r) => r.date.startsWith(month))
-    : data?.records.map((r) => ({ tags: logTags(r), id: r.id, date: r.date, clockIn: clock(r.checkedInAt), clockOut: r.checkedOutAt ? clock(r.checkedOutAt) : '—', workHours: formatDuration(r.workMinutes) }));
+    : data?.records.map((r) => ({ tags: logTags(r), id: r.id, date: r.date, clockIn: clock(r.checkedInAt, data.timezone), clockOut: r.checkedOutAt ? clock(r.checkedOutAt, data.timezone) : '—', workHours: formatDuration(r.workMinutes) }));
   return <section className="attendance-log">
     <div className="section-heading"><FlashText as="h2" text="Attendance log" trigger="visible" />
       <label className="month-select"><span className="sr-only">Attendance month</span><select value={month} onChange={(e) => setMonth(e.target.value)}>{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select><Icon name="chevronDown" size={14} /></label>

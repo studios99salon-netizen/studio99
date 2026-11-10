@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { hashPassword } from '../worker/crypto';
 import { app } from '../worker/index';
 import { runMaintenance } from '../worker/observe';
-import { DEFAULT_RULES, evaluateDay, validateRules, zonedEpoch } from '../worker/rules';
+import { DEFAULT_RULES, evaluateDay, shiftDate, validateRules, zonedEpoch } from '../worker/rules';
 import { forgetPolicy } from '../worker/settings';
 import { withFaceTicket } from './face-fixture';
 
@@ -70,6 +70,19 @@ describe('rules engine', () => {
     const night = { ...DEFAULT_RULES, shiftStart: '22:00', shiftEnd: '06:00' };
     const r = evaluateDay({ date: '2026-11-06', checkedIn: at('22:05'), checkedOut: at('06:30', '2026-11-06', 1) }, night, tz, at('07:00', '2026-11-06', 1));
     expect(r).toMatchObject({ late: false, workMinutes: 505, overtimeMinutes: 25, earlyLeaveMinutes: 0, dayType: 'full' });
+  });
+
+  it('dates the hours after midnight to the overnight shift that started the day before', () => {
+    const night = validateRules({ shiftStart: '22:00', shiftEnd: '06:00' });
+    const on = (hhmm: string, day = '2026-11-07') => new Date(at(hhmm, day) * 1000);
+    expect(shiftDate(on('23:30', '2026-11-06'), night, tz)).toBe('2026-11-06');
+    expect(shiftDate(on('00:30'), night, tz)).toBe('2026-11-06');
+    expect(shiftDate(on('06:00'), night, tz)).toBe('2026-11-07');
+    expect(shiftDate(on('00:30', '2026-11-01'), night, tz)).toBe('2026-10-31');
+    // A day shift never reaches back, however early someone arrives.
+    expect(shiftDate(on('00:30'), DEFAULT_RULES, tz)).toBe('2026-11-07');
+    const late = evaluateDay({ date: shiftDate(on('00:30'), night, tz), checkedIn: at('00:30', '2026-11-07'), checkedOut: at('06:00', '2026-11-07') }, night, tz, at('07:00', '2026-11-07'));
+    expect(late).toMatchObject({ late: true, lateMinutes: 150, earlyLeaveMinutes: 0 });
   });
 
   it('flags a shift left open past the limit', () => {

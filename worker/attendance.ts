@@ -3,7 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import { requireAuth } from './auth';
 import { dateInTimezone, distanceMeters } from './geo';
 import { sensitiveRateLimit } from './protect';
-import { evaluateDay } from './rules';
+import { evaluateDay, shiftDate } from './rules';
 import { getPolicy, type Policy } from './settings';
 import { basicFaceCheck } from './face-verifier';
 import { consumeLiveness, startLiveness, submitLivenessStep } from './liveness';
@@ -115,15 +115,17 @@ attendance.get('/today', async (c) => {
   const policy = await getPolicy(c.env);
   const now = Math.floor(Date.now() / 1000);
   const date = dateInTimezone(new Date(now * 1000), policy.timezone);
+  // The attendance day can still be yesterday while an overnight shift is running.
+  const day = shiftDate(new Date(now * 1000), policy.rules, policy.timezone);
   // Today's record, or last night's shift that is still running past midnight.
   const row = await c.env.DB.prepare(
     `SELECT a.*, s.name AS site_name FROM attendance a LEFT JOIN sites s ON s.id = a.site_id
      WHERE a.user_id = ? AND (a.date = ? OR (a.checked_out_at IS NULL AND a.checked_in_at > ?))
      ORDER BY a.date = ? DESC, a.checked_in_at DESC LIMIT 1`,
   )
-    .bind(user.id, date, now - policy.rules.maxOpenHours * 3600, date)
+    .bind(user.id, day, now - policy.rules.maxOpenHours * 3600, day)
     .first<AttendanceRow & { site_name: string | null }>();
-  return c.json({ date, record: row ? presentRecord(row, policy, now) : null, rules: policy.rules, faceCheck: basicFaceCheck(c.env) ? 'basic' : 'verified' });
+  return c.json({ date, timezone: policy.timezone, record: row ? presentRecord(row, policy, now) : null, rules: policy.rules, faceCheck: basicFaceCheck(c.env) ? 'basic' : 'verified' });
 });
 
 attendance.get('/me', async (c) => {
@@ -138,7 +140,7 @@ attendance.get('/me', async (c) => {
     .bind(user.id, `${month}-%`)
     .all<AttendanceRow & { site_name: string | null }>();
   const now = Math.floor(Date.now() / 1000);
-  return c.json({ month, records: results.map((r) => presentRecord(r, policy, now)) });
+  return c.json({ month, timezone: policy.timezone, records: results.map((r) => presentRecord(r, policy, now)) });
 });
 
 attendance.get('/photo/:id', async (c) => {
@@ -199,7 +201,9 @@ attendance.post('/liveness', sensitiveRateLimit('attendance'), async (c) => {
   return startLiveness(c, 'out', row.id);
 });
 
-attendance.post('/liveness/:id', sensitiveRateLimit('attendance'), submitLivenessStep);
+// Steps are not counted against the tight limit: starting a check and clocking in already are, and each
+// step only works for the attempt it belongs to. Counting them left room for a single attempt per minute.
+attendance.post('/liveness/:id', submitLivenessStep);
 
 attendance.post('/check-in', sensitiveRateLimit('attendance'), async (c) => {
   const user = c.get('user');
@@ -210,7 +214,7 @@ attendance.post('/check-in', sensitiveRateLimit('attendance'), async (c) => {
   const now = Math.floor(nowDate.getTime() / 1000);
   const [{ policy, date, existing, open }, sites] = await Promise.all([
     getPolicy(c.env).then(async (policy) => {
-      const date = dateInTimezone(nowDate, policy.timezone);
+      const date = shiftDate(nowDate, policy.rules, policy.timezone);
       const [existing, open] = await Promise.all([
         db.prepare('SELECT id FROM attendance WHERE user_id = ? AND date = ?').bind(user.id, date).first(),
         openShift(db, user.id, policy, now),
@@ -255,7 +259,7 @@ attendance.post('/check-out', sensitiveRateLimit('attendance'), async (c) => {
   const [row, sites] = await Promise.all([openShift(db, user.id, policy, now), loadSites(db)]);
   if (!row) {
     const today = await db.prepare('SELECT checked_out_at FROM attendance WHERE user_id = ? AND date = ?')
-      .bind(user.id, dateInTimezone(new Date(now * 1000), policy.timezone)).first<{ checked_out_at: number | null }>();
+      .bind(user.id, shiftDate(new Date(now * 1000), policy.rules, policy.timezone)).first<{ checked_out_at: number | null }>();
     if (today?.checked_out_at) throw new HTTPException(409, { message: 'You have already clocked out today' });
     if (today) throw new HTTPException(409, { message: `This shift was left open for over ${policy.rules.maxOpenHours} hours. Ask your manager to correct it.` });
     throw new HTTPException(409, { message: 'Clock in first, then clock out at the end of your day' });

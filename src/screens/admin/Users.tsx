@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import useSWR from 'swr';
 import { ApiError, api, type AdminUser, type Role, type Site } from '../../api';
+import { useTodayAttendance } from '../../attendance-data';
 import { useAuth } from '../../auth';
 import Dialog from '../../components/Dialog';
 import Icon from '../../components/Icon';
@@ -19,6 +20,8 @@ export default function Users() {
   const { data, error: loadError, mutate } = useSWR<{ users: AdminUser[] }, Error>('/api/admin/users');
   const { data: siteData } = useSWR<{ sites: Site[] }, Error>('/api/admin/sites');
   const sites = siteData?.sites ?? [];
+  // Face references are only used (and can only be saved) when the server runs full face verification.
+  const faceVerification = useTodayAttendance().data?.faceCheck === 'verified';
   const siteName = (id: number | null) => sites.find((s) => s.id === id)?.name;
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -87,7 +90,7 @@ export default function Users() {
           <div className="muted small">{siteName(user.siteId) ? `Branch: ${siteName(user.siteId)}` : 'No branch set'}{user.managedSiteIds.length > 0 && ` · Manages ${user.managedSiteIds.map(siteName).filter(Boolean).join(', ')}`}</div>
         </div>
         <div className="actions">
-          {user.active && <button className="link" disabled={busy} onClick={() => { setNotice(null); setFaceFor(user); }}>{user.faceEnrolled ? 'Face reference' : 'Set up face'}</button>}
+          {user.active && faceVerification && <button className="link" disabled={busy} onClick={() => { setNotice(null); setFaceFor(user); }}>{user.faceEnrolled ? 'Face reference' : 'Set up face'}</button>}
           <button className="link" disabled={busy} onClick={() => { setNotice(null); setPayFor(user); }} aria-label={`Pay and targets for ${user.name}`}>Pay &amp; targets</button>
           <button className="link" disabled={busy} onClick={() => openAction({ kind: 'branch', user })}>Branch</button>
           <button className="link" disabled={busy} onClick={() => openAction({ kind: 'password', user })}>Reset password</button>
@@ -117,7 +120,7 @@ export default function Users() {
     {action && <Dialog label={TITLES[action.kind]} onClose={close} dismissible={!busy}><form onSubmit={applyAction} className="dialog-form">
       <div className="section-heading"><h2>{action.kind === 'active' ? (action.user.active ? 'Deactivate account' : 'Reactivate account') : TITLES[action.kind]}</h2><button type="button" className="icon-button" disabled={busy} onClick={close} aria-label="Cancel account change"><Icon name="close" /></button></div>
       <p>{action.user.name}</p>
-      {action.kind === 'password' ? <label>New password<input autoFocus type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} /><span className="small">At least 8 characters. Existing sessions will end.</span></label>
+      {action.kind === 'password' ? <label>New password<input autoFocus type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} /><span className="small">{action.user.id === me?.id ? 'At least 8 characters. You will be signed out everywhere, including here, and need to sign in again.' : 'At least 8 characters. Existing sessions will end.'}</span></label>
         : action.kind === 'branch' ? <>
           <label>Home branch<select value={home} onChange={(e) => setHome(e.target.value)}><option value="">Not set</option>{sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select><span className="small">Managers of this branch see this person’s attendance and requests.</span></label>
           {action.user.role === 'admin' ? <p className="muted small">Administrators already manage every branch.</p>
