@@ -82,7 +82,30 @@ admin.use('*', requireAuth);
 admin.get('/users', requireCap('team.view'), async (c) => {
   const db = database(c.env);
   const users = await db.users.find(teamFilter(c.get('user')), { sort: { active: -1, name: 1 }, nocase: true });
-  return c.json({ users: (await withFaces(db, users)).map(presentUser(c.env)) });
+  // Sign-in activity: when each person last used the app, and on how many devices they are signed in.
+  const sessions = users.length ? await db.sessions.find({ user_id: { $in: users.map((u) => u.id) }, expires_at: { $gt: nowSeconds() } }) : [];
+  const activity = new Map<number, { devices: number; lastActiveAt: number | null }>();
+  for (const s of sessions) {
+    const a = activity.get(s.user_id) ?? { devices: 0, lastActiveAt: null };
+    const seen = s.last_seen_at ?? s.created_at ?? null;
+    a.devices += 1;
+    if (seen !== null && (a.lastActiveAt === null || seen * 1000 > a.lastActiveAt)) a.lastActiveAt = seen * 1000;
+    activity.set(s.user_id, a);
+  }
+  return c.json({ users: (await withFaces(db, users)).map(presentUser(c.env)).map((u) => ({ ...u, ...(activity.get(u.id) ?? { devices: 0, lastActiveAt: null }) })) });
+});
+
+/** Signs someone out on every device without changing their password, e.g. after a lost phone. */
+admin.delete('/users/:id/sessions', requireCap('users.manage'), async (c) => {
+  const id = idParam(c.req.param('id'));
+  const db = database(c.env);
+  const person = await db.users.findOne({ _id: id });
+  if (!person) throw new HTTPException(404, { message: 'User not found' });
+  await db.batch([
+    db.sessions.deleteMany({ user_id: id }),
+    audit(db, c.get('user'), { action: 'user.signout', entity: 'user', entityId: id, summary: `Signed ${person.name} out on every device` }),
+  ]);
+  return c.json({ ok: true });
 });
 
 admin.put('/users/:id/face', requireCap('users.manage'), async (c) => {

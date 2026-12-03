@@ -380,6 +380,20 @@ describe('admin', () => {
     expect(dup.status).toBe(409);
   });
 
+  it('shows sign-in activity and signs someone out everywhere', async () => {
+    const admin = await login('admin@studio99.test', 'admin-pass-1');
+    const staffToken = await login('staff@studio99.test', 'staff-pass-1');
+    const list = async () => ((await (await call('/api/admin/users', {}, admin)).json()) as { users: { id: number; email: string; devices: number; lastActiveAt: number | null }[] }).users;
+    const staff = (await list()).find((u) => u.email === 'staff@studio99.test')!;
+    expect(staff.devices).toBe(1);
+    expect(staff.lastActiveAt).toBeGreaterThan(0);
+
+    expect((await call(`/api/admin/users/${staff.id}/sessions`, { method: 'DELETE' }, staffToken)).status).toBe(403);
+    expect((await call(`/api/admin/users/${staff.id}/sessions`, { method: 'DELETE' }, admin)).status).toBe(200);
+    expect((await call('/api/auth/me', {}, staffToken)).status).toBe(401);
+    expect((await list()).find((u) => u.id === staff.id)!.devices).toBe(0);
+  });
+
   it('stops admins demoting themselves', async () => {
     const admin = await login('admin@studio99.test', 'admin-pass-1');
     const me = (await (await call('/api/auth/me', {}, admin)).json()) as { user: { id: number } };

@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import useSWR from 'swr';
 import type { EmployeeOverview, EmployeesResponse } from '../../compensation';
@@ -9,6 +8,7 @@ import { formatTime } from '../../format';
 import type { DayData } from '../admin/Dashboard';
 import EmployeeCompensation from '../admin/EmployeeCompensation';
 import { DetailsDialog } from '../admin/Employees';
+import { AddPersonDialog } from './People';
 import { DashHeader, PersonCell, Progress, StatePill, StatRow, dayStates, monthLabel, percent, quantity, rupees, type DayState } from './parts';
 
 type Sort = 'name' | 'salary' | 'progress' | 'present';
@@ -85,6 +85,7 @@ export default function Employees() {
   const [payFor, setPayFor] = useState<EmployeeOverview | null>(null);
   const [detailsFor, setDetailsFor] = useState<EmployeeOverview | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const { data, error, mutate } = useSWR<EmployeesResponse, Error>(month ? `/api/admin/employees?month=${month}` : '/api/admin/employees', { keepPreviousData: true });
   const day = useSWR<DayData, Error>('/api/admin/attendance', { refreshInterval: 60_000 });
   const states = useMemo(() => dayStates(day.data), [day.data]);
@@ -111,7 +112,7 @@ export default function Employees() {
   return <div className="db-page">
     <DashHeader eyebrow="Employees" title={shownMonth ? monthLabel(shownMonth) : 'Employees'}>
       <label><span className="sr-only">Month</span><input className="db-month" type="month" value={shownMonth} onChange={(e) => e.target.value && setMonth(e.target.value)} /></label>
-      <Link className="btn primary compact" href="/admin/users/"><Icon name="plus" size={16} />Invite employee</Link>
+      <button className="btn primary compact" onClick={() => { setNotice(null); setAdding(true); }}><Icon name="plus" size={16} />Add employee</button>
     </DashHeader>
 
     {notice && <p className="notice" role="status">{notice}</p>}
@@ -160,12 +161,13 @@ export default function Employees() {
             })}
           </tbody>
         </table>
-        {data && rows.length === 0 && <p className="muted db-empty">{data.employees.length === 0 ? 'No employees yet. Invite your first employee to get started.' : 'No employees match this filter.'}</p>}
+        {data && rows.length === 0 && <p className="muted db-empty">{data.employees.length === 0 ? 'No employees yet. Add your first employee to get started.' : 'No employees match this filter.'}</p>}
       </div>
       {selected && <EmployeePanel key={selected.id} e={selected} state={states.get(selected.id)} timezone={day.data?.timezone}
         onPay={() => { setNotice(null); setPayFor(selected); }} onDetails={() => { setNotice(null); setDetailsFor(selected); }} onClose={() => setSelectedId(null)} />}
     </div>
 
+    {adding && <AddPersonDialog onClose={() => setAdding(false)} onCreated={(message) => { setAdding(false); setNotice(message); void mutate(); }} />}
     {payFor && <EmployeeCompensation person={payFor} onClose={() => setPayFor(null)} onSaved={() => {
       setNotice(`Pay and targets saved for ${payFor.name}.`);
       setPayFor(null);

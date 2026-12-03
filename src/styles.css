@@ -1091,3 +1091,34 @@ textarea { display: block; min-height: 96px; resize: vertical; line-height: 1.45
   .db-login-brand { display: none; }
   .db-login-form { padding: 28px 22px; }
 }
+
+/* Dashboard: People & access */
+.db-levels { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.db-levels label { flex-direction: row; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); font-size: .875rem; font-weight: 400; cursor: pointer; transition: box-shadow 160ms var(--ease), background-color 160ms var(--ease); }
+.db-levels label:hover { background: var(--subtle); }
+.db-levels label.active { box-shadow: inset 0 0 0 2px var(--accent); background: var(--accent-soft); }
+.db-levels input { width: 18px; height: 18px; min-height: 0; padding: 0; margin: 2px 0 0; accent-color: var(--accent); box-shadow: none; flex: none; }
+.db-levels label > span { display: flex; flex-direction: column; gap: 2px; }
+.db-levels b { font-weight: 500; }
+.db-levels:disabled label { cursor: default; opacity: .6; }
+.db-levels:disabled label:hover { background: transparent; }
+.db-levels:disabled label.active:hover { background: var(--accent-soft); }
+.db-branch-checks { margin-top: 12px; }
+.db-branch-checks legend { margin-bottom: 4px; font-size: .75rem; font-weight: 500; color: var(--muted); }
+.db-field-label { font-size: .75rem; font-weight: 500; color: var(--muted); margin-bottom: -6px; }
+.db-dialog-wide { min-width: min(520px, 100%); }
+.db-panel-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.db-panel-note { margin-bottom: 10px; }
+.db-panel-field { margin-top: 16px; }
+.db-panel-save { align-self: flex-start; margin-top: 16px; }
+.db-panel > .btn.db-danger-outline,.db-panel > .btn.secondary { margin-top: 12px; }
+.db-danger-outline { align-self: flex-start; background: transparent; border-color: var(--bad); color: var(--bad); }
+.db-danger-outline:hover { background: var(--bad-bg); }
+.db-panel .db-subhead + .muted.small { margin-bottom: 0; }
+.db-permissions tbody th { min-width: 280px; font-weight: 400; }
+.db-permissions td { width: 140px; }
+.db-yes,.db-no { display: inline-flex; align-items: center; gap: 7px; font-size: .8125rem; }
+.db-yes::before,.db-no::before { content: ''; width: 6px; height: 6px; border-radius: 1.5px; flex: none; }
+.db-yes::before { background: var(--ok); }
+.db-no { color: var(--faint); }
+.db-no::before { background: var(--faint); }

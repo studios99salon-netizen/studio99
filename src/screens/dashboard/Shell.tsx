@@ -17,13 +17,13 @@ const NAV: { href: string; label: string; icon: IconName; adminOnly?: boolean }[
   { href: '/dashboard/', label: 'Overview', icon: 'home' },
   { href: '/dashboard/attendance/', label: 'Attendance', icon: 'clock' },
   { href: '/dashboard/employees/', label: 'Employees', icon: 'user', adminOnly: true },
+  { href: '/dashboard/people/', label: 'People & access', icon: 'shield', adminOnly: true },
 ];
 
-/** Requests, tasks, accounts and branches still live in the app's team tools; the dashboard links out to them. */
+/** Requests, tasks and branches still live in the app's team tools; the dashboard links out to them. */
 const TEAM_TOOLS: { href: string; label: string; adminOnly?: boolean }[] = [
   { href: '/admin/requests/', label: 'Requests' },
   { href: '/admin/tasks/', label: 'Tasks' },
-  { href: '/admin/users/', label: 'People & invites', adminOnly: true },
   { href: '/admin/sites/', label: 'Branches', adminOnly: true },
 ];
 
