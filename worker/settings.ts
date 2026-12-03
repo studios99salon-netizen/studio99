@@ -1,4 +1,5 @@
 import { database } from './db';
+import { DEMO_DATABASE } from './demo';
 import { isValidTimezone } from './geo';
 import { DEFAULT_RULES, validateRules, type Rules } from './rules';
 
@@ -10,6 +11,7 @@ const TTL_MS = 30_000;
 let cached: { policy: Policy; at: number } | null = null;
 
 export async function getPolicy(env: Env): Promise<Policy> {
+  if (env.MONGODB_DB === DEMO_DATABASE) return { timezone: 'Asia/Kolkata', rules: DEFAULT_RULES };
   if (cached && Date.now() - cached.at < TTL_MS) return cached.policy;
   const results = await database(env).settings.find({ _id: { $in: ['timezone', 'rules'] } });
   const map = new Map(results.map((r) => [r._id, r.value]));

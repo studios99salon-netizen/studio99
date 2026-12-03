@@ -15,6 +15,7 @@
     "deploy": "npm run build && wrangler deploy --config wrangler.jsonc",
     "build:android": "node scripts/build-android.mjs",
     "seed:dev": "node scripts/seed-dev.mjs",
+    "seed:demo": "node --disable-warning=ExperimentalWarning --experimental-strip-types scripts/seed-demo.mjs",
     "sandbox": "node --disable-warning=ExperimentalWarning --experimental-strip-types scripts/sandbox.mjs",
     "db:backup": "node scripts/backup-db.mjs",
     "db:restore-check": "node scripts/restore-check.mjs",

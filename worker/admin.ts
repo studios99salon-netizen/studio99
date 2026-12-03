@@ -5,6 +5,7 @@ import { attendancePhoto, idParam, isJpeg, MAX_PHOTO_BYTES, photoResponse, prese
 import { audit, presentAudit } from './audit';
 import { requireAuth } from './auth';
 import { hashPassword } from './crypto';
+import { DEMO_DATABASE } from './demo';
 import { activeFaceModel } from './face-scan';
 import { basicFaceCheck, isEmbedding, unavailable, verifyFace } from './face-verifier';
 import { dateInTimezone, isValidDate, isValidTimezone } from './geo';
@@ -577,7 +578,9 @@ admin.get('/export.csv', requireCap('attendance.export'), async (c) => {
       ].map(csvCell).join(',');
     }),
   ];
-  await audit(db, me, { action: 'attendance.export', entity: 'export', summary: `Exported ${results.length} attendance records, ${from} to ${to}`, after: { from, to, rows: results.length } });
+  if (c.env.MONGODB_DB !== DEMO_DATABASE) {
+    await audit(db, me, { action: 'attendance.export', entity: 'export', summary: `Exported ${results.length} attendance records, ${from} to ${to}`, after: { from, to, rows: results.length } });
+  }
   return new Response(lines.join('\r\n') + '\r\n', {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',

@@ -4,6 +4,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { createMiddleware } from 'hono/factory';
 import { HTTPException } from 'hono/http-exception';
 import { authenticate } from './auth';
+import { isDemoToken } from './demo';
 import type { AppEnv } from './types';
 
 export const MAX_JSON_BYTES = 32 * 1024;
@@ -18,6 +19,7 @@ export function clientIp(c: Context<AppEnv>): string {
  * The token is checked first, so a made-up one cannot be rotated to get a fresh allowance.
  */
 async function callerKey(c: Context<AppEnv>): Promise<string> {
+  if (isDemoToken(c.req.header('Authorization'))) return `ip:${clientIp(c)}`;
   if (c.req.header('Authorization')) {
     const user = await authenticate(c).catch(() => null);
     if (user) return `u:${user.id}`;

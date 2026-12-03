@@ -69,6 +69,12 @@ Admins open **Dashboard → History & control** to see, check, undo and freeze a
 
 History is append-only: the API has no way to edit or delete it. Scripts that write to MongoDB directly (`seed:dev`, `sandbox`, `create-admin`) bypass the journal. Selfie and face photos deleted from R2 (a replaced check-out photo, a face reset) are not brought back by undo; the record points to the old key again.
 
+## Client demo
+
+Use `demo@studio99.example` in the normal app and dashboard sign-in forms. The account opens a read-only workspace with fictional Indian staff, four branches, attendance, requests, tasks, pay and targets, goals, and activity history. Sign-in sessions expire after 24 hours. The demo uses the dedicated `studio99_client_demo` database. Attendance records and employee profiles are photo-free.
+
+Run `npm run seed:demo` to build or refresh the dataset relative to today's date in India. The first run generates and prints a password. Later runs keep it unless you provide a new value through `DEMO_PASSWORD`, which also signs out existing demo sessions. Use the same Atlas cluster as the Worker that will serve the demo.
+
 ## Employee sandbox
 
 `npm run sandbox` starts an isolated app at [http://localhost:5299](http://localhost:5299). It keeps its records in the `studio99_sandbox` MongoDB database and its R2 photos in `.wrangler/employee-sandbox`. Use the sandbox admin `owner@sandbox.test` or employee `employee@sandbox.test` with the password `studio99-sandbox-123`.

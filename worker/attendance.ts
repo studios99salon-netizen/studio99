@@ -11,6 +11,7 @@ import { requireConsent } from './consent';
 import { activeFaceModel, readScan, requireMatch } from './face-scan';
 import { consumeLiveness, startLiveness, submitLivenessStep } from './liveness';
 import { byId, database, type Database } from './db';
+import { DEMO_DATABASE } from './demo';
 import { BatchAborted, isDuplicate } from './mongo';
 import type { AppEnv } from './types';
 
@@ -106,6 +107,7 @@ const weakGps = (accuracy: number) => new HTTPException(422, {
 });
 
 export async function photoResponse(env: Env, key: string) {
+  if (env.MONGODB_DB === DEMO_DATABASE) throw new HTTPException(404, { message: 'Photo not found' });
   const obj = await env.PHOTOS.get(key);
   if (!obj) throw new HTTPException(404, { message: 'Photo not found' });
   return new Response(obj.body, {

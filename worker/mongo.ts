@@ -2,8 +2,7 @@
 //
 // The Worker runs in AWS Mumbai next to the Atlas cluster (wrangler.jsonc placement) and talks to it directly.
 // Workers cannot reuse a socket across requests, so each request opens one connection on its first query (~90 ms)
-// and closes it when the request ends; queries on it take a millisecond or two. (Durable Objects are not offered
-// in Mumbai: one in Singapore cost ~70 ms per query, which is why queries no longer go through MongoDO.)
+// and closes it when the request ends. Ordinary API requests connect directly. The client demo runs in MongoDO.
 //
 // Queries are built as `Op`s. Awaiting an op runs it on its own; `db.batch([...])` runs several in one MongoDB
 // transaction, so a change and its audit entry are saved together or not at all (what D1's batch() gave us).
@@ -14,7 +13,6 @@
 // Documents keep the old column names. Collections with numeric ids store them as `_id` (handed out by the
 // `counters` collection) and every document read back carries the same number as `id` too.
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { DurableObject } from 'cloudflare:workers';
 import { MongoClient, type ClientSession, type Db, type Document, type MongoClientOptions } from 'mongodb';
 import {
   changedFields, freezeCovers, Frozen, frozenMessage, JOURNALED, journalId, ownerOf, redact, type Freeze, type WriteContext,
@@ -252,7 +250,7 @@ const affected = (r: unknown) => r !== null && (typeof r !== 'object' || !('chan
 
 class Abort extends Error { constructor(readonly index: number) { super('abort'); } }
 
-let indexesReady = false;
+const indexedDatabases = new Set<string>();
 
 /** One connection to Atlas, opened on first use. */
 class Engine {
@@ -271,7 +269,10 @@ class Engine {
       this.#client = client;
       await client.connect();
       const db = client.db(this.env.MONGODB_DB);
-      if (!indexesReady) { await ensureIndexes(db); indexesReady = true; }
+      if (!indexedDatabases.has(db.databaseName)) {
+        await ensureIndexes(db);
+        indexedDatabases.add(db.databaseName);
+      }
       return db;
     })().catch((err) => {
       this.#ready = undefined;
@@ -390,9 +391,6 @@ export async function withDatabase<R>(env: Env, fn: () => Promise<R>): Promise<R
     await store.engine?.close();
   }
 }
-
-/** Kept only because the binding exists in wrangler.jsonc (removing a class needs a migration). Not used. */
-export class MongoDO extends DurableObject<Env> {}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Worker-side client.
