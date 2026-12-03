@@ -2035,7 +2035,7 @@ const HeroNavbar = () => {
         <div style={revealStyle({ delay: NAV_INTRO.cta, y: 5, scale: 0.96, duration: 0.45 })} className='lm-enter'>
           <a
             href={COPY.navCta.href}
-            className='lm-nav-cta bg-lm-primary flex h-10 items-center gap-2 rounded-full px-4 text-[14px] font-medium text-white sm:gap-2.5 sm:px-[18px] md:h-[max(36px,calc(2.65*var(--u)))] md:px-[max(18px,calc(1.4*var(--u)))] md:text-[max(14px,calc(1.06*var(--u)))]'
+            className='lm-nav-cta bg-lm-primary flex h-10 items-center gap-2 rounded-full px-4 text-[0.875rem] font-medium text-white sm:gap-2.5 sm:px-[18px] md:h-[max(36px,calc(2.65*var(--u)))] md:px-[max(18px,calc(1.4*var(--u)))] md:text-[max(14px,calc(1.06*var(--u)))]'
           >
             {COPY.navCta.label}
             <ArrowRight aria-hidden className='lm-nav-arrow size-4' strokeWidth={2} />
@@ -2073,7 +2073,7 @@ const HeroNavbar = () => {
                   <a
                     href={link.href}
                     onClick={handleClose}
-                    className='hover:text-lm-primary focus-visible:text-lm-primary block rounded-xl px-4 py-3 text-[16px] font-medium'
+                    className='hover:text-lm-primary focus-visible:text-lm-primary block rounded-xl px-4 py-3 text-[1rem] font-medium'
                   >
                     {link.label}
                   </a>
@@ -2125,14 +2125,14 @@ const HeroContent = () => {
         <div className='mt-[max(20px,calc(1.4*var(--u)))] flex flex-wrap items-center gap-x-[max(24px,calc(2.3*var(--u)))] gap-y-4'>
           <a
             href={COPY.primaryCta.href}
-            className='lm-primary-cta bg-lm-primary flex h-11 items-center gap-3 rounded-full px-6 text-[15px] font-medium text-white md:h-[max(40px,calc(2.9*var(--u)))] md:px-[max(22px,calc(1.75*var(--u)))] md:text-[max(15px,calc(1.1*var(--u)))]'
+            className='lm-primary-cta bg-lm-primary flex h-11 items-center gap-3 rounded-full px-6 text-[0.9375rem] font-medium text-white md:h-[max(40px,calc(2.9*var(--u)))] md:px-[max(22px,calc(1.75*var(--u)))] md:text-[max(15px,calc(1.1*var(--u)))]'
           >
             {COPY.primaryCta.label}
             <ArrowRight aria-hidden className='lm-primary-arrow size-4' strokeWidth={2} />
           </a>
           <a
             href={COPY.secondaryCta.href}
-            className='text-[15px] font-medium underline decoration-[1.5px] underline-offset-[7px] md:text-[max(15px,calc(1.15*var(--u)))]'
+            className='lm-secondary-cta text-[0.9375rem] font-medium underline decoration-[1.5px] underline-offset-[7px] md:text-[max(15px,calc(1.15*var(--u)))]'
           >
             {COPY.secondaryCta.label}
           </a>
@@ -2333,7 +2333,8 @@ const HeroIllustration = () => {
                     width={GIRL.width}
                     height={GIRL.height}
                     decoding='async'
-                    className='absolute inset-0 block h-auto w-full opacity-0 transition-opacity duration-500 ease-out group-hover:opacity-100'
+                    loading='lazy'
+                    className='lm-hover-only absolute inset-0 block h-auto w-full opacity-0 transition-opacity duration-500 ease-out group-hover:opacity-100'
                   />
                 </div>
               ) : name === 'sun' ? (
@@ -2491,8 +2492,43 @@ const BLOCK_CSS = `/* Theme tokens of the block (its @theme), scoped to the comp
 }
 
 .lm-pad-x {
-  padding-left: max(20px, calc(2.5 * var(--u)));
-  padding-right: max(20px, calc(2.25 * var(--u)));
+  padding-left: calc(max(20px, calc(2.5 * var(--u))) + env(safe-area-inset-left, 0px));
+  padding-right: calc(max(20px, calc(2.25 * var(--u))) + env(safe-area-inset-right, 0px));
+}
+
+/* ---------- Phones and touch ----------
+   Clear of the notch and status bar when the page runs edge to edge (viewport-fit=cover). */
+.lm-card > header.lm-pad-x {
+  padding-top: calc(max(16px, calc(1.7 * var(--u))) + env(safe-area-inset-top, 0px));
+}
+
+/* Every link takes a 44px touch: the pills grow to it, the text links get an invisible larger hit area. */
+@media (pointer: coarse) {
+  .lm-nav-cta,
+  .lm-primary-cta {
+    min-height: 44px;
+  }
+}
+
+.lm-nav-logo,
+.lm-secondary-cta {
+  position: relative;
+}
+
+.lm-nav-logo::after,
+.lm-secondary-cta::after {
+  content: '';
+  position: absolute;
+  inset: 50% -8px auto;
+  height: 44px;
+  translate: 0 -50%;
+}
+
+/* The sweater's hover colour is never seen without a mouse; with loading='lazy' the hidden image is not fetched. */
+@media (hover: none) {
+  .lm-hover-only {
+    display: none;
+  }
 }
 
 /* Breathing room between the buttons and the artwork on phones. */
@@ -2525,7 +2561,7 @@ const BLOCK_CSS = `/* Theme tokens of the block (its @theme), scoped to the comp
 }
 
 .lm-description {
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1.4;
 }
 
@@ -2559,6 +2595,14 @@ const BLOCK_CSS = `/* Theme tokens of the block (its @theme), scoped to the comp
    not their boxes. */
 .lm-touchable svg * {
   pointer-events: visiblePainted;
+}
+
+/* tall phones: a larger strip, so the space under the buttons holds artwork instead of staying empty */
+@media (max-width: 479px) and (min-height: 780px) {
+  .lm-illustration {
+    width: 300%;
+    margin-left: -86.8%;
+  }
 }
 
 /* large phones / small tablets: a little less zoom, so the strip isn't too tall */
@@ -2624,6 +2668,22 @@ const BLOCK_CSS = `/* Theme tokens of the block (its @theme), scoped to the comp
     left: 50%;
     width: calc(100 * var(--u));
     translate: -50% 0;
+  }
+}
+
+/* Phones on their side and small landscape tablets: the buttons reach under the girl here (she stands ~30u
+   tall), so reserve her height instead of the sun's. */
+@media (min-width: 768px) and (max-width: 1023px) and (orientation: landscape) {
+  .lm-copy {
+    padding-left: calc(2 * var(--u) + env(safe-area-inset-left, 0px));
+    padding-bottom: calc(32 * var(--u));
+  }
+}
+
+/* Phones on their side: the headline follows the short height, so the copy and its buttons fit on the first screen. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .lm-headline {
+    font-size: min(calc(8.8cqw - 1px), 15svh);
   }
 }
 
@@ -2842,7 +2902,7 @@ const Brusha = ({
 const FILL = { width: '100%' } as const
 
 // A text brand has no wordmark intro to wait for, so the nav and hero entrances start straight away
-const TEXT_BRAND = { ...FILL, '--lm-skip': '3.9s' } as CSSProperties
+const TEXT_BRAND = { ...FILL, '--lm-skip': '4.3s' } as CSSProperties
 
 export { Brusha }
 export default Brusha
