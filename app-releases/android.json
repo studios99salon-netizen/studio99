@@ -1,17 +1,16 @@
 {
-  "version": "1.19",
-  "build": 20,
-  "published": "2026-12-02T19:30:09.326Z",
+  "version": "1.20",
+  "build": 21,
+  "published": "2026-12-03T05:11:56.798Z",
   "notes": [
-    "Smoother screens and animations",
-    "Fits the screen edges better from the first moment"
+    "New Studio99 logo"
   ],
   "minBuild": 0,
   "signer": "7c47d69a1ad711322feef797e4b0cbd630946fd8b0c4b60b745b965a26012969",
   "apk": {
-    "file": "studio99-1.19-20.apk",
-    "sha256": "29d4a475deac891e122978d502f4f6b12568ecf03acc43a45f7edfe52e83c8c2",
-    "size": 21918726
+    "file": "studio99-1.20-21.apk",
+    "sha256": "e2d973581010c22fc26608770a519621c91aaf5a22015aa681c4ace3c661d1a2",
+    "size": 22091076
   },
   "releases": [
     {
@@ -53,6 +52,14 @@
       "notes": [
         "Smoother screens and animations",
         "Fits the screen edges better from the first moment"
+      ]
+    },
+    {
+      "version": "1.20",
+      "build": 21,
+      "published": "2026-12-03T05:11:56.798Z",
+      "notes": [
+        "New Studio99 logo"
       ]
     }
   ]
