@@ -8,12 +8,17 @@
 // Queries are built as `Op`s. Awaiting an op runs it on its own; `db.batch([...])` runs several in one MongoDB
 // transaction, so a change and its audit entry are saved together or not at all (what D1's batch() gave us).
 // An op marked `.require()` aborts its batch when it matches nothing, like the old `WHERE changes() > 0` guards.
+// Any batch that writes to a journaled collection runs as a transaction and records each changed record's before and
+// after copy in `change_log` (see worker/journal.ts); a write that touches a frozen record aborts its batch.
 //
 // Documents keep the old column names. Collections with numeric ids store them as `_id` (handed out by the
 // `counters` collection) and every document read back carries the same number as `id` too.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { DurableObject } from 'cloudflare:workers';
 import { MongoClient, type ClientSession, type Db, type Document, type MongoClientOptions } from 'mongodb';
+import {
+  changedFields, freezeCovers, Frozen, frozenMessage, JOURNALED, journalId, ownerOf, redact, type Freeze, type WriteContext,
+} from './journal';
 
 export type Doc = Record<string, unknown>;
 export type Filter = Record<string, unknown>;
@@ -40,9 +45,9 @@ export interface FindOptions {
 }
 
 /** What a write reports. `changes` counts the documents it matched, inserted or deleted (D1's meta.changes). */
-export interface WriteResult { changes: number; insertedId?: unknown; insertedIds?: unknown[] }
+export interface WriteResult { changes: number; insertedId?: unknown; insertedIds?: unknown[]; upsertedId?: unknown }
 
-type ExecResult = { results: unknown[] } | { aborted: number } | { duplicate: string };
+type ExecResult = { results: unknown[] } | { aborted: number } | { duplicate: string } | { frozen: string };
 
 /** Thrown by `batch()` when an op marked `.require()` matched nothing; nothing in the batch was saved. */
 export class BatchAborted extends Error {
@@ -77,12 +82,14 @@ const INDEXES: Record<string, { key: Record<string, 1 | -1>; unique?: boolean }[
   employee_pay: [{ key: { user_id: 1, month: 1 }, unique: true }],
   employee_goals: [{ key: { user_id: 1, done_at: 1, created_at: 1 } }],
   attendance_liveness: [{ key: { expires_at: 1 } }],
+  // The change journal (worker/journal.ts). Ids sort by time, so the newest come first on `_id: -1`.
+  change_log: [{ key: { c: 1, doc_id: 1, _id: -1 } }, { key: { user_id: 1, _id: -1 } }, { key: { actor_id: 1, _id: -1 } }, { key: { batch: 1 } }],
 };
 
 export const COLLECTIONS = [
   'counters', 'users', 'sessions', 'login_failures', 'sites', 'settings', 'attendance', 'requests', 'tasks',
   'attendance_faces', 'attendance_liveness', 'audit_log', 'idempotency_keys', 'employee_invites', 'employee_pay',
-  'employee_goals',
+  'employee_goals', 'change_log', 'freezes',
 ] as const;
 
 export async function ensureIndexes(db: Db) {
@@ -110,11 +117,18 @@ function out(doc: Document | null): Doc | null {
   return rest;
 }
 
-const write = (matched: number, upserted = 0): WriteResult => ({ changes: matched + upserted });
+const write = (matched: number, upserted = 0, upsertedId?: unknown): WriteResult =>
+  (upserted ? { changes: matched + upserted, upsertedId: plainId(upsertedId) } : { changes: matched });
 /** The driver fills in an ObjectId when no _id is given; those stay inside the Durable Object. */
 const plainId = (id: unknown) => (typeof id === 'number' || typeof id === 'string' ? id : undefined);
 
-async function run(db: Db, o: OpSpec, session?: ClientSession): Promise<unknown> {
+/** Runs one op. Writes to journaled collections go through `tracked`, which records them. */
+function run(db: Db, o: OpSpec, session?: ClientSession, journal?: Journal): Promise<unknown> {
+  if (journal && !READS.has(o.op) && JOURNALED.has(o.c)) return tracked(db, o, session!, journal);
+  return raw(db, o, session);
+}
+
+async function raw(db: Db, o: OpSpec, session?: ClientSession): Promise<unknown> {
   const col = db.collection(o.c);
   const a = o.args as [Filter, Doc?, Doc?];
   switch (o.op) {
@@ -147,14 +161,90 @@ async function run(db: Db, o: OpSpec, session?: ClientSession): Promise<unknown>
       if (docs.length) await col.insertMany(docs, { session });
       return { changes: docs.length, insertedIds: docs.map((d) => plainId(d._id)) } satisfies WriteResult;
     }
-    case 'updateOne': { const r = await col.updateOne(a[0], a[1]!, { ...a[2], session }); return write(r.matchedCount, r.upsertedCount); }
+    case 'updateOne': { const r = await col.updateOne(a[0], a[1]!, { ...a[2], session }); return write(r.matchedCount, r.upsertedCount, r.upsertedId); }
     case 'updateMany': { const r = await col.updateMany(a[0], a[1]!, { ...a[2], session }); return write(r.matchedCount, r.upsertedCount); }
-    case 'replaceOne': { const r = await col.replaceOne(a[0], a[1]!, { ...a[2], session }); return write(r.matchedCount, r.upsertedCount); }
+    case 'replaceOne': { const r = await col.replaceOne(a[0], a[1]!, { ...a[2], session }); return write(r.matchedCount, r.upsertedCount, r.upsertedId); }
     case 'deleteOne': return write((await col.deleteOne(a[0], { session })).deletedCount);
     case 'deleteMany': return write((await col.deleteMany(a[0], { session })).deletedCount);
     case 'findOneAndUpdate':
       return out(await col.findOneAndUpdate(a[0], a[1]!, { returnDocument: 'after', ...a[2], session }));
     case 'findOneAndDelete': return out(await col.findOneAndDelete(a[0], { session }));
+  }
+}
+
+/**
+ * The journal for one transaction attempt: checks freezes and keeps a before/after copy of every record written,
+ * saved with the change itself. A retried transaction starts a fresh one.
+ */
+class Journal {
+  readonly entries: Doc[] = [];
+  #freezes: Freeze[] | undefined;
+  constructor(private readonly db: Db, private readonly session: ClientSession, private readonly ctx: WriteContext | undefined, readonly batch: string) {}
+
+  async #check(c: string, doc: Doc | null) {
+    if (!doc || c === 'freezes') return;
+    this.#freezes ??= (await this.db.collection('freezes').find({}, { session: this.session }).toArray()) as unknown as Freeze[];
+    const hit = this.#freezes.find((f) => freezeCovers(f, c, doc));
+    if (hit) throw new Frozen(frozenMessage(hit));
+  }
+
+  async record(c: string, before: Doc | null, after: Doc | null) {
+    await this.#check(c, before);
+    await this.#check(c, after);
+    const [b, a] = await Promise.all([redact(c, before), redact(c, after)]);
+    const fields = changedFields(b, a);
+    if (before && after && !fields.length) return; // saved without changing anything
+    const now = Date.now();
+    this.entries.push({
+      _id: journalId(now), at: now, c, doc_id: (after ?? before)!._id, op: !before ? 'insert' : !after ? 'delete' : 'update',
+      before: b, after: a, fields, user_id: ownerOf(c, after ?? before), batch: this.batch,
+      actor_id: this.ctx?.actorId ?? null, actor_name: this.ctx?.actorName ?? 'System', request_id: this.ctx?.requestId ?? null,
+      method: this.ctx?.method ?? null, path: this.ctx?.path ?? null,
+    });
+  }
+
+  async flush() {
+    if (this.entries.length) await this.db.collection('change_log').insertMany(this.entries as Document[], { session: this.session });
+  }
+}
+
+/**
+ * A write to a journaled collection: read the records it will touch, pin the write to exactly those (so what is
+ * recorded is what changed), then read them back. Runs inside the batch's transaction, so the copy and the change
+ * are saved together, and a frozen record aborts the whole batch.
+ */
+async function tracked(db: Db, o: OpSpec, session: ClientSession, j: Journal): Promise<unknown> {
+  const col = db.collection(o.c);
+  const [filter, ...rest] = o.args as [Filter, ...unknown[]];
+  const pinned = (f: Filter): OpSpec => ({ ...o, args: [f, ...rest] });
+  switch (o.op) {
+    case 'insertOne':
+    case 'insertMany': {
+      const r = (await raw(db, o, session)) as WriteResult;
+      const ids = o.op === 'insertOne' ? [r.insertedId] : (r.insertedIds ?? []);
+      for (const d of await col.find({ _id: { $in: ids as never[] } }, { session }).toArray()) await j.record(o.c, null, d);
+      return r;
+    }
+    case 'updateMany':
+    case 'deleteMany': {
+      const before = await col.find(filter, { session }).toArray();
+      const ids = before.map((d) => d._id);
+      const r = await raw(db, pinned({ $and: [filter, { _id: { $in: ids } }] }), session);
+      const after = o.op === 'deleteMany' ? [] : await col.find({ _id: { $in: ids } }, { session }).toArray();
+      const now = new Map(after.map((d) => [d._id as unknown, d]));
+      for (const b of before) await j.record(o.c, b, now.get(b._id) ?? null);
+      return r;
+    }
+    default: {
+      // updateOne, replaceOne, deleteOne, findOneAndUpdate, findOneAndDelete
+      const before = await col.findOne(filter, { session });
+      const r = await raw(db, before ? pinned({ $and: [filter, { _id: before._id }] }) : o, session);
+      const removed = o.op === 'deleteOne' || o.op === 'findOneAndDelete';
+      const id = before ? before._id : ((r as WriteResult | null)?.upsertedId ?? (r as Doc | null)?._id);
+      const after = removed || id === undefined ? null : await col.findOne({ _id: id as never }, { session });
+      if (before || after) await j.record(o.c, before, after);
+      return r;
+    }
   }
 }
 
@@ -197,14 +287,20 @@ class Engine {
       return await this.#exec(ops);
     } catch (err) {
       if (isDriverDuplicate(err)) return { duplicate: String((err as Error).message).slice(0, 300) };
+      if (err instanceof Frozen) return { frozen: err.message };
       throw err;
     }
   }
 
-  async #exec(ops: OpSpec[]): Promise<ExecResult> {
+  async #exec(input: OpSpec[]): Promise<ExecResult> {
     const db = await this.#db();
+    // One id for everything this batch saves, so an activity entry leads to the record changes it made.
+    const batch = crypto.randomUUID();
+    const ops = input.map((o) => (o.c === 'audit_log' && o.op === 'insertOne' ? { ...o, args: [{ ...(o.args[0] as Doc), batch }] } : o));
     const writes = ops.filter((o) => !READS.has(o.op)).length;
-    if (writes <= 1 && !(writes === 1 && ops.length > 1 && ops.some((o) => o.require))) {
+    const journaled = ops.some((o) => !READS.has(o.op) && JOURNALED.has(o.c));
+    const ctx = scope.getStore()?.ctx;
+    if (!journaled && writes <= 1 && !(writes === 1 && ops.length > 1 && ops.some((o) => o.require))) {
       // Reads, or a single write: no transaction needed. Run in order so a read after the write sees it.
       const results: unknown[] = [];
       for (const [i, o] of ops.entries()) {
@@ -219,11 +315,13 @@ class Engine {
       let results: unknown[] = [];
       await session.withTransaction(async () => {
         results = [];
+        const journal = journaled ? new Journal(db, session, ctx, batch) : undefined;
         for (const [i, o] of ops.entries()) {
-          const r = await run(db, o, session);
+          const r = await run(db, o, session, journal);
           if (o.require && !affected(r)) throw new Abort(i);
           results.push(r);
         }
+        await journal?.flush();
       });
       return { results };
     } catch (err) {
@@ -274,11 +372,18 @@ class OneShot implements Executor {
   reset() { return this.#with((e) => e.reset()); }
 }
 
-const scope = new AsyncLocalStorage<{ engine?: Engine; env: Env }>();
+const scope = new AsyncLocalStorage<{ engine?: Engine; env: Env; ctx?: WriteContext }>();
+
+/** Tells the journal who is making changes in this request (and which request it is). */
+export function setWriteContext(patch: Partial<WriteContext>) {
+  const store = scope.getStore();
+  if (!store) return;
+  store.ctx = { actorId: null, actorName: 'System', requestId: null, method: null, path: null, ...store.ctx, ...patch };
+}
 
 /** Runs `fn` with one shared database connection, closed when it finishes. Wrap each request and cron run in it. */
 export async function withDatabase<R>(env: Env, fn: () => Promise<R>): Promise<R> {
-  const store: { engine?: Engine; env: Env } = { env };
+  const store: { engine?: Engine; env: Env; ctx?: WriteContext } = { env };
   try {
     return await scope.run(store, fn);
   } finally {
@@ -338,6 +443,7 @@ export class Mongo {
     const res = await this.stub.exec(ops.map((o) => o.spec));
     if ('aborted' in res) throw new BatchAborted(res.aborted);
     if ('duplicate' in res) throw new DuplicateKey(res.duplicate);
+    if ('frozen' in res) throw new Frozen(res.frozen);
     return res.results as Results<T>;
   }
 

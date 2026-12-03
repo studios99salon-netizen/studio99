@@ -10,7 +10,7 @@ import { basicFaceCheck } from './face-verifier';
 import { activeFaceModel, readScan, requireMatch } from './face-scan';
 import { consumeLiveness, startLiveness, submitLivenessStep } from './liveness';
 import { byId, database, type Database } from './db';
-import { AUTO, isDuplicate } from './mongo';
+import { BatchAborted, isDuplicate } from './mongo';
 import type { AppEnv } from './types';
 
 export const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
@@ -300,7 +300,11 @@ attendance.post('/check-in', sensitiveRateLimit('attendance'), async (c) => {
       distance_m: site.distance, face_score: faceScore, checked_out_at: null, checkout_photo_key: null, corrected_at: null, source: 'selfie',
     };
     const { id: _, ...fields } = doc;
-    const { insertedId } = await db.attendance.insertOne({ _id: AUTO, ...fields });
+    const insertedId = await db.nextId('attendance');
+    await db.batch([
+      db.attendance.insertOne({ _id: insertedId, ...fields }),
+      audit(db, user, { action: 'attendance.in', entity: 'attendance', entityId: insertedId, summary: `${user.name} clocked in at ${site.name} (${date})` }),
+    ]);
     return c.json({ record: presentRecord({ ...doc, id: insertedId as number, site_name: site.name }, policy, now) }, 201);
   } catch (err) {
     await c.env.PHOTOS.delete(key);
@@ -334,10 +338,16 @@ attendance.post('/check-out', sensitiveRateLimit('attendance'), async (c) => {
   await c.env.PHOTOS.put(key, bytes, { httpMetadata: { contentType: 'image/jpeg' } });
   let out: AttendanceRow | null;
   try {
-    out = await db.attendance.findOneAndUpdate(
-      { _id: row.id, checked_in_at: row.checked_in_at, checked_out_at: null },
-      { $set: { checked_out_at: Math.max(row.checked_in_at, now), checkout_photo_key: key } },
-    );
+    [out] = await db.batch([
+      db.attendance.findOneAndUpdate(
+        { _id: row.id, checked_in_at: row.checked_in_at, checked_out_at: null },
+        { $set: { checked_out_at: Math.max(row.checked_in_at, now), checkout_photo_key: key } },
+      ).require(),
+      audit(db, user, { action: 'attendance.out', entity: 'attendance', entityId: row.id, summary: `${user.name} clocked out (${row.date})` }),
+    ]).catch((err) => {
+      if (err instanceof BatchAborted) return [null] as const;
+      throw err;
+    });
     if (!out) throw new HTTPException(409, { message: 'Your shift changed. Refresh Attendance to see the latest record.' });
   } catch (err) {
     await c.env.PHOTOS.delete(key);

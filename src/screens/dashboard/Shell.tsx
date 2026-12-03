@@ -18,6 +18,7 @@ const NAV: { href: string; label: string; icon: IconName; adminOnly?: boolean }[
   { href: '/dashboard/attendance/', label: 'Attendance', icon: 'clock' },
   { href: '/dashboard/employees/', label: 'Employees', icon: 'user', adminOnly: true },
   { href: '/dashboard/people/', label: 'People & access', icon: 'shield', adminOnly: true },
+  { href: '/dashboard/history/', label: 'History & control', icon: 'history', adminOnly: true },
 ];
 
 /** Requests, tasks and branches still live in the app's team tools; the dashboard links out to them. */

@@ -8,7 +8,8 @@ const ITEMS = [
   { title: 'Your face scan', body: 'A face template (a list of numbers) and the photo from your scan, used to check it is you at each clock-in.' },
   { title: 'Your devices', body: 'For each device you sign in on: its name, the app version, and the approximate city of the network it uses. The network address itself is not kept. A device stays signed in for up to 30 days or until it signs out.' },
   { title: 'Pay and goals', body: 'Salary, targets and goals that an admin records for you.' },
-  { title: 'Who can see it', body: 'You see your own records. Branch managers see the people in their branches, and admins see everyone. Changes to records are kept in an activity log that admins can see.' },
+  { title: 'History of changes', body: 'Every sign-in, sign-out and failed sign-in attempt, with the approximate city, and every change to a record: what it was before, what it became, who changed it and when. This lets an admin check and undo mistakes. Passwords, face templates and network addresses are never kept in this history.' },
+  { title: 'Who can see it', body: 'You see your own records. Branch managers see the people in their branches, and admins see everyone, including the history of changes.' },
 ];
 
 export default function Privacy({ preview = false }: { preview?: boolean }) {

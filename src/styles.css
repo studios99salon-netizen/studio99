@@ -1107,6 +1107,29 @@ textarea { display: block; min-height: 96px; resize: vertical; line-height: 1.45
 .db-branch-checks legend { margin-bottom: 4px; font-size: .75rem; font-weight: 500; color: var(--muted); }
 .db-field-label { font-size: .75rem; font-weight: 500; color: var(--muted); margin-bottom: -6px; }
 .db-dialog-wide { min-width: min(520px, 100%); }
+/* History & control: field-by-field before/after, struck-through old value above the new one. */
+.db-split-wide.has-panel { grid-template-columns: minmax(0,1fr) 420px; }
+.db-history-what { display: inline-flex; align-items: center; gap: 8px; white-space: normal; }
+.db-diff-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.db-diff { display: flex; flex-direction: column; margin: 8px 0 0; font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.db-diff > div { display: grid; grid-template-columns: 120px minmax(0,1fr); gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.db-diff > div:first-child { border-top: 0; }
+.db-diff dt { grid-row: span 2; color: var(--muted); }
+.db-diff dd { margin: 0; overflow-wrap: anywhere; }
+.db-diff > div.changed dd.before { color: var(--muted); text-decoration: line-through; text-decoration-color: rgb(var(--ink-rgb) / .35); }
+.db-diff > div.changed dd.after { font-weight: 500; }
+.db-diff > div:not(.changed) dd.before { display: none; }
+.db-freezes { list-style: none; margin: 0; padding: 0; }
+.db-freezes li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.db-freezes li:first-child { border-top: 0; padding-top: 0; }
+.db-freezes li > svg { flex: none; color: var(--accent-text); }
+.db-freezes .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.db-freezes b { font-weight: 500; }
+.db-change { padding: 12px 0; border-top: 1px solid var(--line); }
+.db-change:first-of-type { border-top: 0; padding-top: 0; }
+.db-change > p { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: .875rem; }
+.db-panel-note { margin-top: 20px; }
+@media (max-width: 1100px) { .db-split-wide.has-panel { grid-template-columns: minmax(0,1fr); } }
 .db-panel-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .db-panel-note { margin-bottom: 10px; }
 .db-panel-field { margin-top: 16px; }

@@ -1,6 +1,7 @@
 // The app's collections and the shape of their documents. Field names match the old D1 columns, times are epoch
 // seconds unless noted, and money is in paise.
 import { mongo, type Collection, type Mongo } from './mongo';
+import type { Freeze } from './journal';
 import type { Role } from './types';
 
 export interface UserDoc {
@@ -55,6 +56,8 @@ export interface AuditDoc {
   [k: string]: unknown;
   _id: number; id: number; at: number; actor_id: number | null; actor_name: string | null; action: string; entity: string;
   entity_id: number | null; summary: string; before_json: string | null; after_json: string | null; reason: string | null;
+  /** Shared with the change_log entries saved in the same batch. */
+  batch?: string;
 }
 export interface IdempotencyDoc {
   [k: string]: unknown;
@@ -70,6 +73,15 @@ export interface GoalDoc {
   _id: number; id: number; user_id: number; title: string; target_quantity: number | null; progress: number;
   due_date: string | null; done_at: number | null; created_at: number;
 }
+
+/** One record change, written by worker/mongo.ts alongside the change itself (see worker/journal.ts). */
+export interface ChangeDoc {
+  [k: string]: unknown;
+  _id: string; at: number /* ms */; c: string; doc_id: number | string; op: 'insert' | 'update' | 'delete';
+  before: Record<string, unknown> | null; after: Record<string, unknown> | null; fields: string[]; user_id: number | null;
+  batch: string; actor_id: number | null; actor_name: string; request_id: string | null; method: string | null; path: string | null;
+}
+export type FreezeDoc = Freeze & { [k: string]: unknown };
 
 export interface Database extends Mongo {
   users: Collection<UserDoc>;
@@ -87,11 +99,14 @@ export interface Database extends Mongo {
   employee_invites: Collection<InviteDoc>;
   employee_pay: Collection<PayDoc>;
   employee_goals: Collection<GoalDoc>;
+  change_log: Collection<ChangeDoc>;
+  freezes: Collection<FreezeDoc>;
 }
 
 const NAMES = [
   'users', 'sessions', 'login_failures', 'sites', 'settings', 'attendance', 'requests', 'tasks', 'attendance_faces',
   'attendance_liveness', 'audit_log', 'idempotency_keys', 'employee_invites', 'employee_pay', 'employee_goals',
+  'change_log', 'freezes',
 ] as const;
 
 export function database(env: Env): Database {

@@ -51,6 +51,18 @@ Admins use **Profile → Manage team** for attendance, requests, tasks, accounts
 
 For existing installations, apply the pending migrations before deploying the updated app. Migration `0008_manual_attendance.sql` only adds a column, so it is safe on a live database. Migration `0006_targets_goals.sql` moves each month’s single target into the new targets table and keeps the salary, so the previous app version can’t save pay once it has run. Deploy the app right after it. Attendance writes require the [face verifier setup](#face-verifier) and an enrolled reference. Existing attendance records and photos remain readable.
 
+## History & control
+
+Admins open **Dashboard → History & control** to see, check, undo and freeze anything stored in the app.
+
+- **Activity** lists every action with who did it and the reason they gave: clock-ins and clock-outs, corrections, approvals, pay, access changes, settings, undo and freezes. Open an entry to see each record it changed, field by field, and undo the whole action.
+- **Sign-ins** lists every sign-in, sign-out and failed attempt, with the email used, why a failure failed (no such account, wrong password, access removed) and the approximate city. The password that was typed is never recorded, and neither is the network address.
+- **Record changes** is the change journal. Any write to people, branches, settings, attendance, requests, tasks, face references, invites, pay or goals saves the whole record before and after the change, who made it and the request ID, in the same MongoDB transaction as the write ([worker/journal.ts](worker/journal.ts), applied in [worker/mongo.ts](worker/mongo.ts)). A route can't skip this, and a change can't be saved without its copy. Open a change to undo it, see that record's full history, or freeze it.
+- **Undo** puts a record back the way it was before a change and requires a reason. If the record changed again afterwards, the app says so, and the admin can undo the newer change first or overwrite it. An undo is itself a logged change, so it can be undone too. Passwords, face templates and invite codes are not copied into history (only a short fingerprint that shows they changed), so undo leaves them as they are now. Use **Reset password** or **Face scan** for those instead.
+- **Freeze** locks a person (their account, attendance, pay, requests, tasks and goals, which also stops them clocking in), one month of attendance, pay or requests (for example once payroll is done), one record, or every record of one kind. While something is frozen, nobody can change it, admins included, and anyone who tries sees the reason (HTTP 423). Unfreezing is logged.
+
+History is append-only: the API has no way to edit or delete it. Scripts that write to MongoDB directly (`seed:dev`, `sandbox`, `create-admin`) bypass the journal. Selfie and face photos deleted from R2 (a replaced check-out photo, a face reset) are not brought back by undo; the record points to the old key again.
+
 ## Employee sandbox
 
 `npm run sandbox` starts an isolated app at [http://localhost:5299](http://localhost:5299). It keeps its records in the `studio99_sandbox` MongoDB database and its R2 photos in `.wrangler/employee-sandbox`. Use the sandbox admin `owner@sandbox.test` or employee `employee@sandbox.test` with the password `studio99-sandbox-123`.

@@ -9,13 +9,15 @@ import { compensation, compensationAdmin } from './compensation';
 import { appGate, appStatus, controlAdmin } from './control';
 import { employee } from './employee';
 import { goals, goalsAdmin } from './goals';
+import { history } from './history';
+import { Frozen } from './journal';
 import { idempotency } from './idempotency';
 import { healthReport, log, observe, runMaintenance } from './observe';
 import { apiRateLimit, bodySizeLimit } from './protect';
 import { work, workAdmin } from './work';
 import type { AppEnv } from './types';
 
-import { withDatabase } from './mongo';
+import { setWriteContext, withDatabase } from './mongo';
 
 export { MongoDO } from './mongo';
 
@@ -24,7 +26,11 @@ export const app = new Hono<AppEnv>().basePath('/api');
 // Order matters: tag and time the request, answer CORS, then protect, then de-duplicate retries.
 app.use('*', observe);
 // One database connection per request, opened on the first query and closed at the end.
-app.use('*', (c, next) => withDatabase(c.env, next));
+app.use('*', (c, next) => withDatabase(c.env, () => {
+  // Every record change this request makes is filed under its request id (the actor is added on sign-in).
+  setWriteContext({ requestId: c.get('requestId'), method: c.req.method, path: c.req.path.slice(0, 200) });
+  return next();
+}));
 // The web app is same-origin; the Android app (Capacitor) calls from https://localhost.
 app.use('*', (c, next) =>
   cors({
@@ -50,6 +56,7 @@ app.route('/app', appStatus);
 app.route('/admin', controlAdmin);
 app.route('/admin', compensationAdmin);
 app.route('/admin', goalsAdmin);
+app.route('/admin', history);
 app.route('/admin', workAdmin);
 app.route('/admin', admin);
 app.route('/', work);
@@ -62,6 +69,10 @@ app.get('/health', async (c) => {
 app.notFound((c) => c.json({ error: 'Not found' }, 404));
 app.onError((err, c) => {
   const requestId = c.get('requestId');
+  if (err instanceof Frozen) {
+    log('warn', 'frozen', { requestId, method: c.req.method, path: c.req.path, userId: c.get('user')?.id ?? null });
+    return c.json({ error: err.message, frozen: true, requestId }, 423);
+  }
   if (err instanceof HTTPException) {
     if (err.status === 429) c.header('Retry-After', '60');
     // Keep the reason a request was turned down (e.g. "You are 420 m from Studio99") so a failed clock-in can be

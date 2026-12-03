@@ -538,6 +538,11 @@ admin.get('/audit', requireCap('audit.view'), async (c) => {
   const entityId = Number(c.req.query('entityId') ?? 0);
   if (entityId > 0) filter.entity_id = entityId;
   if (Number.isSafeInteger(before) && before > 0) filter._id = { $lt: before };
+  const actorId = Number(c.req.query('actorId') ?? 0);
+  if (Number.isSafeInteger(actorId) && actorId > 0) filter.actor_id = actorId;
+  // "auth." lists sign-ins, sign-outs and failed attempts; "history." undo and freezes.
+  const action = c.req.query('action');
+  if (action && /^[a-z]+\.$/.test(action)) filter.action = { $regex: `^${action.replace('.', '\\.')}` };
   const results = await database(c.env).audit_log.find(filter, { sort: { _id: -1 }, limit: 51 });
   const page = results.slice(0, 50);
   return c.json({ entries: page.map(presentAudit), next: results.length > 50 ? page[page.length - 1].id : null });

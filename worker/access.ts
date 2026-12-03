@@ -15,7 +15,8 @@ export type Capability =
   | 'compensation.manage' // set pay and targets and view individual compensation
   | 'sites.manage' // add or remove work locations
   | 'settings.manage' // timezone and attendance rules
-  | 'audit.view'; // read the audit history
+  | 'audit.view' // read the audit history
+  | 'history.manage'; // undo changes from the journal, freeze and unfreeze records
 
 const MANAGER_CAPS: ReadonlySet<Capability> = new Set(['team.view', 'requests.review', 'tasks.manage', 'attendance.correct', 'attendance.export']);
 

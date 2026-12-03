@@ -101,6 +101,8 @@ export interface Rules { shiftStart: string; shiftEnd: string; graceMinutes: num
 export interface AuditEntry {
   id: number; at: number; actor: string; actorId: number | null; action: string; entity: string; entityId: number | null;
   summary: string; reason: string | null; before: unknown; after: unknown;
+  /** Links to the record changes this action saved (GET /api/admin/history?batch=). */
+  batch?: string | null;
 }
 export type RequestType = 'leave' | 'late' | 'remote' | 'other';
 export type RequestStatus = 'pending' | 'approved' | 'declined';

@@ -30,7 +30,8 @@ const PERMISSIONS: { label: string; staff: boolean; manager: boolean | 'branch';
   { label: 'Set salaries, bonuses and sales targets', staff: false, manager: false, admin: true },
   { label: 'Add people, reset passwords, change access', staff: false, manager: false, admin: true },
   { label: 'Add branches, change shift rules', staff: false, manager: false, admin: true },
-  { label: 'Read the activity log', staff: false, manager: false, admin: true },
+  { label: 'Read the activity log and record history', staff: false, manager: false, admin: true },
+  { label: 'Undo changes, freeze and unfreeze data', staff: false, manager: false, admin: true },
 ];
 
 export const levelOf = (u: Pick<AdminUser, 'role' | 'managedSiteIds'>): Level => (u.role === 'admin' ? 'admin' : u.managedSiteIds.length ? 'manager' : 'staff');

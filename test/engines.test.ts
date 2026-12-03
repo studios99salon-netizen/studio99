@@ -179,10 +179,12 @@ describe('audit history engine', () => {
     await call(`/api/admin/users/${staffId}`, { method: 'PATCH', body: JSON.stringify({ password: 'new-pass-123', name: 'Staff Person' }) }, owner);
     await call('/api/admin/settings', { method: 'PUT', body: JSON.stringify({ rules: { graceMinutes: 5 } }) }, owner);
     const { entries } = await json<{ entries: { action: string; actor: string; summary: string; before: Record<string, unknown>; after: Record<string, unknown> }[] }>(call('/api/admin/audit', {}, owner));
-    expect(entries.map((e) => e.action)).toEqual(['settings.update', 'user.update']);
-    expect(entries[0].after).toMatchObject({ rules: { graceMinutes: 5 } });
-    expect(entries[0].before).toMatchObject({ rules: { graceMinutes: 10 } });
-    expect(entries[1]).toMatchObject({ actor: 'owner', summary: expect.stringContaining('password reset') });
+    // The owner's sign-in is logged too (auth.login); this test is about the changes.
+    expect(entries.filter((e) => !e.action.startsWith('auth.')).map((e) => e.action)).toEqual(['settings.update', 'user.update']);
+    const [settings, user] = entries.filter((e) => !e.action.startsWith('auth.'));
+    expect(settings.after).toMatchObject({ rules: { graceMinutes: 5 } });
+    expect(settings.before).toMatchObject({ rules: { graceMinutes: 10 } });
+    expect(user).toMatchObject({ actor: 'owner', summary: expect.stringContaining('password reset') });
     const raw = await db().audit_log.find({});
     expect(raw.map((r) => `${r.before_json ?? ''}${r.after_json ?? ''}`).join('')).not.toMatch(/new-pass-123|password_hash|salt/);
   });
