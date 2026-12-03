@@ -46,8 +46,11 @@ export interface BrushaCta {
 export interface BrushaProps {
   /** Brand name, used for the logo's accessible name and as the text fallback when no logo is given. Default: empty */
   brand?: string
-  /** The red wordmark image, cropped to the ink on a transparent background (the intro draws it letter by letter). Omit for a text brand */
-  logo?: BrushaImage
+  /**
+   * The red wordmark image, cropped to the ink on a transparent background (the intro draws it letter by letter). Omit for a text brand.
+   * letterEdges are the gaps between its letters in px of its width, from 0 to the width; default: the Brusha wordmark's
+   */
+  logo?: BrushaImage & { letterEdges?: number[] }
   /** The girl on the stone, cropped to her outline; hoverSrc is a copy with the sweater recoloured that fades in on hover. Omit to hide her */
   girl?: BrushaImage & { hoverSrc: string }
   /** Navigation links; they sit before the call-to-action on desktop and in a menu on phones. Default: none */
@@ -200,7 +203,7 @@ const ILLUSTRATION_LAYOUT = {
 interface BrushaContextValue {
   BRAND: string
   GIRL: BrushaImage & { hoverSrc: string }
-  LOGO: BrushaImage
+  LOGO: BrushaImage & { letterEdges?: number[] }
   NAV_LINKS: Array< { label: string; href: string } >
   COPY: NonNullable< BrushaProps['copy'] >
   REDUCED: boolean | undefined
@@ -1858,8 +1861,6 @@ const useCursorGaze = (anchorRef: RefObject< HTMLElement | null >) => {
 
 
 
-const LETTERS = ['b', 'r', 'u', 's', 'h', 'a']
-
 /**
  * Brand intro and navbar logo as one element: the wordmark is measured in its navbar slot, offset to a larger
  * size at the screen centre, formed from slices of the real logo as a coral line erases, then animated back
@@ -1879,7 +1880,10 @@ const LogoIntro = () => {
 
   // Vars
   const t = (delay: number, duration: number) => (reduce ? { duration: 0 } : { delay, duration, ease: EASE })
-  const edges = NAV_INTRO.letterEdges.map(e => (e / LOGO.width) * 100)
+  const edges = (LOGO.letterEdges ?? NAV_INTRO.letterEdges).map(e => (e / LOGO.width) * 100)
+
+  // How far along the erase each letter starts forming: the Brusha timings, or by where the letter begins
+  const letterAt = LOGO.letterEdges ? edges.slice(0, -1).map(e => 0.22 + 0.0072 * e) : NAV_INTRO.letterAt
   const size = 'h-5 w-auto md:h-[max(19px,calc(1.5*var(--u)))]'
 
   // Measures the navbar slot before the first paint and starts from the screen centre
@@ -1940,18 +1944,18 @@ const LogoIntro = () => {
       {/* The final image holds the navbar space; it shows once the intro is done */}
       {img(cn('block opacity-0', size), undefined, LOGO.alt)}
 
-      <LumoraIntroLine className='pointer-events-none absolute inset-0 h-full w-full overflow-visible' />
+      <LumoraIntroLine preserveAspectRatio='none' className='pointer-events-none absolute inset-0 h-full w-full overflow-visible' />
 
       {/* The letters: slices of the real wordmark, forming where the line passes */}
       <span id='brusha-letters' className='absolute inset-0'>
-        {LETTERS.map((l, i) => {
+        {letterAt.map((at, i) => {
           const first = i === 0
-          const delay = NAV_INTRO.transform.start + NAV_INTRO.letterAt[i] * NAV_INTRO.transform.duration
+          const delay = NAV_INTRO.transform.start + at * NAV_INTRO.transform.duration
 
           return (
             <m.span
-              key={l}
-              id={`letter-${l}`}
+              key={i}
+              id={`letter-${i}`}
               className='absolute inset-0'
               initial={{ opacity: 0, transform: `translateY(4px) scale(${first ? 0.9 : 0.94})` }}
               animate={{ opacity: 1, transform: 'translateY(0px) scale(1)' }}

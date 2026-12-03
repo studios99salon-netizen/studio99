@@ -25,6 +25,7 @@ export default function Welcome() {
     <Brusha
       className="s99-landing"
       brand="Studio99"
+      logo={{ src: '/landing/studio99-wordmark.webp', alt: 'Studio99', width: 885, height: 184, letterEdges: [0, 133, 199, 319, 444, 486, 606, 746, 885] }}
       girl={{ src: '/landing/girl.webp', hoverSrc: '/landing/girl-hover.webp', alt: '', width: 640, height: 721 }}
       copy={{
         headline: ['Good hair days', 'start here'],
