@@ -1,0 +1,64 @@
+'use client';
+
+import { useEffect } from 'react';
+
+const CURRENT = process.env.NEXT_PUBLIC_BUILD_ID;
+const CHECK_EVERY_MS = 5 * 60_000;
+const MIN_GAP_MS = 15_000;
+const RELOADED_KEY = 'studio99.reloaded-for';
+
+/** Reloading now would lose something: the camera is on, a dialog or the tour is open, or someone is typing. */
+function busy() {
+  if (document.querySelector('video, dialog[open], [role="dialog"], [aria-modal="true"]')) return true;
+  const el = document.activeElement;
+  return !!el && (el.matches('input, textarea, select') || (el as HTMLElement).isContentEditable);
+}
+
+/**
+ * Loads the new version after a deploy. A page that stays open never fetches new code by itself: the Android app
+ * resumed from the background keeps the screens it loaded days ago. So whenever the app comes back to the
+ * foreground, and every few minutes while it is open, it compares its build with /version.json and reloads when
+ * they differ, waiting until nothing is in progress.
+ */
+export default function VersionCheck() {
+  useEffect(() => {
+    if (process.env.NODE_ENV !== 'production' || !CURRENT || CURRENT === 'unknown') return;
+    let last = 0;
+    let pending = false;
+    const check = async () => {
+      if (document.visibilityState !== 'visible') return;
+      if (!pending && Date.now() - last < MIN_GAP_MS) return;
+      last = Date.now();
+      try {
+        if (!pending) {
+          const res = await fetch('/version.json', { cache: 'no-store' });
+          if (!res.ok) return;
+          const { build } = (await res.json()) as { build?: string };
+          if (!build || build === CURRENT) return;
+          // Reload at most once per new build, so a stale cache somewhere can never cause a reload loop.
+          if (sessionStorage.getItem(RELOADED_KEY) === build) return;
+          sessionStorage.setItem(RELOADED_KEY, build);
+          pending = true;
+        }
+        if (busy()) return;
+        window.location.reload();
+      } catch { /* offline or storage unavailable: try again next time */ }
+    };
+    void check();
+    const onVisible = () => void check();
+    const onFocusOut = () => { if (pending) window.setTimeout(onVisible, 300); };
+    const timer = window.setInterval(onVisible, CHECK_EVERY_MS);
+    // Capacitor fires 'resume' on the document when the Android app returns to the foreground.
+    document.addEventListener('visibilitychange', onVisible);
+    document.addEventListener('resume', onVisible);
+    // A pending reload goes ahead as soon as the person leaves a field or closes the camera.
+    document.addEventListener('focusout', onFocusOut);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      document.removeEventListener('resume', onVisible);
+      document.removeEventListener('focusout', onFocusOut);
+    };
+  }, []);
+  return null;
+}
