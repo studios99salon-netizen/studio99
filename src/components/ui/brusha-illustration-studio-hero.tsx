@@ -1949,7 +1949,6 @@ const LogoIntro = () => {
       {/* The letters: slices of the real wordmark, forming where the line passes */}
       <span id='brusha-letters' className='absolute inset-0'>
         {letterAt.map((at, i) => {
-          const first = i === 0
           const delay = NAV_INTRO.transform.start + at * NAV_INTRO.transform.duration
 
           return (
@@ -1957,8 +1956,8 @@ const LogoIntro = () => {
               key={i}
               id={`letter-${i}`}
               className='absolute inset-0'
-              initial={{ opacity: 0, transform: `translateY(4px) scale(${first ? 0.9 : 0.94})` }}
-              animate={{ opacity: 1, transform: 'translateY(0px) scale(1)' }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
               transition={t(delay, NAV_INTRO.letterDuration)}
               style={{ clipPath: `inset(-20% ${100 - edges[i + 1]}% -20% ${edges[i]}%)` }}
             >
@@ -2014,7 +2013,7 @@ const HeroNavbar = () => {
   return (
     <header className='lm-pad-x relative z-20 flex items-center justify-between pt-[max(16px,calc(1.7*var(--u)))]'>
       <a href='#top' className='lm-nav-logo flex shrink-0 items-center' aria-label={`${BRAND} home`}>
-        {LOGO.src ? <LogoIntro /> : <span style={revealStyle({ delay: NAV_INTRO.links.start, y: 6, duration: 0.4 })} className='lm-enter lm-brand'>{BRAND}</span>}
+        {LOGO.src ? <LogoIntro /> : <span style={revealStyle({ delay: NAV_INTRO.links.start, y: 0, duration: 0.4 })} className='lm-enter lm-brand'>{BRAND}</span>}
       </a>
 
       {/* Links sit on the right, just before the Get in touch button */}
@@ -2024,7 +2023,7 @@ const HeroNavbar = () => {
             {NAV_LINKS.map((link, i) => (
               <li
                 key={link.label}
-                style={revealStyle({ delay: NAV_INTRO.links.start + i * NAV_INTRO.links.stagger, y: 6, duration: 0.4 })}
+                style={revealStyle({ delay: NAV_INTRO.links.start + i * NAV_INTRO.links.stagger, y: 0, duration: 0.4 })}
                 className='lm-enter'
               >
                 <a href={link.href} className='lm-nav-link'>
@@ -2036,7 +2035,7 @@ const HeroNavbar = () => {
         </nav>
 
         {/* The wrapper animates, so the button's own hover lift (CSS transform) stays intact */}
-        <div style={revealStyle({ delay: NAV_INTRO.cta, y: 5, scale: 0.96, duration: 0.45 })} className='lm-enter'>
+        <div style={revealStyle({ delay: NAV_INTRO.cta, y: 0, duration: 0.45 })} className='lm-enter'>
           <a
             href={COPY.navCta.href}
             className='lm-nav-cta bg-lm-primary flex h-10 items-center gap-2 rounded-full px-4 text-[0.875rem] font-medium text-white sm:gap-2.5 sm:px-[18px] md:h-[max(36px,calc(2.65*var(--u)))] md:px-[max(18px,calc(1.4*var(--u)))] md:text-[max(14px,calc(1.06*var(--u)))]'
@@ -2053,7 +2052,7 @@ const HeroNavbar = () => {
           aria-expanded={open}
           aria-controls='lm-mobile-menu'
           onClick={handleToggle}
-          style={revealStyle({ delay: NAV_INTRO.cta, y: 5, duration: 0.45 })}
+          style={revealStyle({ delay: NAV_INTRO.cta, y: 0, duration: 0.45 })}
           className='lm-enter border-lm-ink/15 text-lm-ink flex size-10 shrink-0 items-center justify-center rounded-full border md:hidden'
         >
           {open ? <X aria-hidden className='size-[18px]' /> : <Menu aria-hidden className='size-[18px]' />}
@@ -2101,21 +2100,17 @@ const HeroContent = () => {
   return (
     <div className='lm-copy lm-pad-x relative z-10 pt-[max(40px,calc(3*var(--u)))]'>
       <h1 className='lm-headline flex flex-col'>
-        {/**
-         * Each line slides up from behind its own mask; the small padding keeps the glyph tops
-         * from being clipped by the tight line-height, and the flex column lets the negative
-         * margins cancel it exactly instead of collapsing
-         */}
+        {/* Each line fades in, one after the other */}
         {COPY.headline.map((line, i) => (
-          <span key={line} className='-my-[0.06em] block overflow-hidden py-[0.06em] md:whitespace-nowrap'>
-            <HeroReveal as='span' delay={INTRO.headline[i] ?? 0} y='100%' className='block'>
+          <span key={line} className='block md:whitespace-nowrap'>
+            <HeroReveal as='span' delay={INTRO.headline[i] ?? 0} y={0} className='block'>
               {line}
             </HeroReveal>
           </span>
         ))}
       </h1>
 
-      <HeroReveal delay={INTRO.description}>
+      <HeroReveal delay={INTRO.description} y={0}>
         <p className='lm-description text-lm-body mt-[max(16px,calc(1.1*var(--u)))] max-w-[550px] md:w-fit md:max-w-none md:pl-[calc(0.15*var(--u))]'>
           {COPY.description.map(line => (
             <span key={line} className='md:block'>
@@ -2125,7 +2120,7 @@ const HeroContent = () => {
         </p>
       </HeroReveal>
 
-      <HeroReveal delay={INTRO.cta}>
+      <HeroReveal delay={INTRO.cta} y={0}>
         <div className='mt-[max(20px,calc(1.4*var(--u)))] flex flex-wrap items-center gap-x-[max(24px,calc(2.3*var(--u)))] gap-y-4'>
           <a
             href={COPY.primaryCta.href}
