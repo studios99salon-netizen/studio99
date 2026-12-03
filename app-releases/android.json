@@ -1,16 +1,16 @@
 {
-  "version": "1.22",
-  "build": 23,
-  "published": "2026-12-03T09:19:40.573Z",
+  "version": "1.23",
+  "build": 24,
+  "published": "2026-12-03T10:08:07.192Z",
   "notes": [
-    "New Studio99 logo"
+    "Logo now shows its background design"
   ],
   "minBuild": 0,
   "signer": "7c47d69a1ad711322feef797e4b0cbd630946fd8b0c4b60b745b965a26012969",
   "apk": {
-    "file": "studio99-1.22-23.apk",
-    "sha256": "2dc357f69dbf58ef4a22456736e94ad63872e0250022f774b1fb43ae1c3510aa",
-    "size": 22126208
+    "file": "studio99-1.23-24.apk",
+    "sha256": "358ce6ea1dcb54dd837383439a3cce9b230827031f1a5b0b43b9ff98bfb6bbd0",
+    "size": 22276892
   },
   "releases": [
     {
@@ -76,6 +76,14 @@
       "published": "2026-12-03T09:19:40.573Z",
       "notes": [
         "New Studio99 logo"
+      ]
+    },
+    {
+      "version": "1.23",
+      "build": 24,
+      "published": "2026-12-03T10:08:07.192Z",
+      "notes": [
+        "Logo now shows its background design"
       ]
     }
   ]
