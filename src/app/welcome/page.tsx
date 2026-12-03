@@ -3,7 +3,7 @@ import Brusha from '../../components/ui/brusha-illustration-studio-hero';
 
 export const metadata: Metadata = {
   title: 'Studio99',
-  description: 'Studio99 salon. Staff sign in to the attendance app here.',
+  description: 'Good hair days start here. Cuts, colour and care from a team that loves the craft.',
 };
 
 const APP = 'https://app.salon99.studio';
@@ -23,8 +23,8 @@ export default function Welcome() {
       brand="Studio99"
       girl={{ src: '/landing/girl.webp', hoverSrc: '/landing/girl-hover.webp', alt: '', width: 640, height: 721 }}
       copy={{
-        headline: ['Studio99', 'Salon'],
-        description: ['Good hair days, made by a team that loves the craft.', 'Studio99 staff can sign in here to start their day.'],
+        headline: ['Good hair days', 'start here'],
+        description: ['Cuts, colour and care from a team that loves the craft.', 'On the team? Sign in to start your day.'],
         navCta: { label: 'Staff sign in', href: `${APP}/login/` },
         primaryCta: { label: 'Open the staff app', href: `${APP}/` },
         secondaryCta: { label: 'Owner dashboard', href: `${DASHBOARD}/` },
