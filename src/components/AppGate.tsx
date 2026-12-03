@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSelectedLayoutSegment } from 'next/navigation';
 import { api, APP_STATUS_EVENT, type AppStatus } from '../api';
 import { useAuth } from '../auth';
 import DotMark from './DotMark';
@@ -70,7 +70,13 @@ function Banner({ text }: { text: string }) {
   </div>;
 }
 
+/** The public landing page is not part of the app: it stays up when the app is paused and shows no app banners. */
 export default function AppGate({ children }: { children: ReactNode }) {
+  // The route, not the address: the Worker serves this page at / on salon99.studio.
+  return useSelectedLayoutSegment() === 'welcome' ? children : <Gate>{children}</Gate>;
+}
+
+function Gate({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const { status, check } = useAppStatus();
   const router = useRouter();
