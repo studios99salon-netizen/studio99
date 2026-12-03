@@ -24,7 +24,8 @@
     "predev:web": "node scripts/copy-mediapipe.mjs && node scripts/copy-dotlottie.mjs && npm run styles",
     "test:performance": "node --experimental-strip-types --test test/visibility.test.mjs",
     "db:copy-from-d1": "node scripts/copy-d1-to-mongo.mjs",
-    "release:android": "node scripts/release-android.mjs"
+    "release:android": "node scripts/release-android.mjs",
+    "ship:logo": "node scripts/ship-logo.mjs"
   },
   "dependencies": {
     "@capacitor/core": "^8.6.0",
@@ -33,7 +34,7 @@
     "@vladmandic/human": "^3.3.6",
     "gsap": "^3.15.1",
     "hono": "^4.13.16",
-    "lucide-react": "^1.81.0",
+    "lucide-react": "^1.87.0",
     "mongodb": "^6.22.0",
     "motion": "^14.10.1",
     "next": "^16.4.5",

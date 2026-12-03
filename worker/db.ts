@@ -1,7 +1,9 @@
 // The app's collections and the shape of their documents. Field names match the old D1 columns, times are epoch
 // seconds unless noted, and money is in paise.
 import { mongo, type Collection, type Mongo } from './mongo';
+import type { Freeze } from './journal';
 import type { Role } from './types';
+import { NO_CONSENT, type Consent } from '../src/consent';
 
 export interface UserDoc {
   [k: string]: unknown;
@@ -11,6 +13,15 @@ export interface UserDoc {
   managed_site_ids: number[];
   /** YYYY-MM-DD, set by an admin; age is worked out from it. */
   date_of_birth: string | null;
+  /** What this person agreed to in onboarding (worker/consent.ts). Missing until they first go through it. */
+  consent?: ConsentDoc;
+}
+/** Each answer with when it was given. The change journal keeps every earlier version, which is the consent record. */
+export interface ConsentDoc {
+  terms_version?: string | null; terms_at?: number | null;
+  team_version?: string | null; team_at?: number | null;
+  face?: boolean | null; face_at?: number | null;
+  location?: boolean | null; location_at?: number | null;
 }
 export type DevicePlatform = 'android' | 'web';
 /**
@@ -55,6 +66,8 @@ export interface AuditDoc {
   [k: string]: unknown;
   _id: number; id: number; at: number; actor_id: number | null; actor_name: string | null; action: string; entity: string;
   entity_id: number | null; summary: string; before_json: string | null; after_json: string | null; reason: string | null;
+  /** Shared with the change_log entries saved in the same batch. */
+  batch?: string;
 }
 export interface IdempotencyDoc {
   [k: string]: unknown;
@@ -70,6 +83,15 @@ export interface GoalDoc {
   _id: number; id: number; user_id: number; title: string; target_quantity: number | null; progress: number;
   due_date: string | null; done_at: number | null; created_at: number;
 }
+
+/** One record change, written by worker/mongo.ts alongside the change itself (see worker/journal.ts). */
+export interface ChangeDoc {
+  [k: string]: unknown;
+  _id: string; at: number /* ms */; c: string; doc_id: number | string; op: 'insert' | 'update' | 'delete';
+  before: Record<string, unknown> | null; after: Record<string, unknown> | null; fields: string[]; user_id: number | null;
+  batch: string; actor_id: number | null; actor_name: string; request_id: string | null; method: string | null; path: string | null;
+}
+export type FreezeDoc = Freeze & { [k: string]: unknown };
 
 export interface Database extends Mongo {
   users: Collection<UserDoc>;
@@ -87,11 +109,14 @@ export interface Database extends Mongo {
   employee_invites: Collection<InviteDoc>;
   employee_pay: Collection<PayDoc>;
   employee_goals: Collection<GoalDoc>;
+  change_log: Collection<ChangeDoc>;
+  freezes: Collection<FreezeDoc>;
 }
 
 const NAMES = [
   'users', 'sessions', 'login_failures', 'sites', 'settings', 'attendance', 'requests', 'tasks', 'attendance_faces',
   'attendance_liveness', 'audit_log', 'idempotency_keys', 'employee_invites', 'employee_pay', 'employee_goals',
+  'change_log', 'freezes',
 ] as const;
 
 export function database(env: Env): Database {
@@ -114,5 +139,17 @@ export async function byId<T extends { _id: number }>(col: Collection<T>, ids: (
 export function newUser(f: Pick<UserDoc, 'email' | 'name' | 'password_hash' | 'salt' | 'role'> & Partial<Omit<UserDoc, '_id' | 'id'>> & { _id: number | string }) {
   return {
     active: true, created_at: nowSeconds(), phone: '', site_id: null, managed_site_ids: [], date_of_birth: null, ...f,
+  };
+}
+
+/** A person's consent as the app sees it (kept here, not in consent.ts, so auth.ts can use it without an import cycle). */
+export function presentConsent(doc: ConsentDoc | undefined | null): Consent {
+  if (!doc) return NO_CONSENT;
+  return {
+    terms: doc.terms_version ?? null,
+    termsAt: doc.terms_at ? doc.terms_at * 1000 : null,
+    team: doc.team_version ?? null,
+    face: typeof doc.face === 'boolean' ? doc.face : null,
+    location: typeof doc.location === 'boolean' ? doc.location : null,
   };
 }

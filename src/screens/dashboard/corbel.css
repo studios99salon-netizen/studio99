@@ -1,0 +1,111 @@
+/*
+ * The dashboard's visual language, adapted from "Corbel", a free sales-dashboard piece by Code and Chill
+ * (codeandchill.store). Glass panes on a soft drifting mesh, solid tiles for the key figures, an ink dock and pill
+ * tabs. Recoloured to the Studio99 blue: blue for filled tiles and controls, ink only for text. Tokens live on `.cb`; a tile
+ * re-points the tokens its contents read. Light theme only. Component classes sit in the components layer so utilities win.
+ */
+.cb {
+  --cb-bg: #f1f3f7; --cb-mesh-a: #dde5fb; --cb-mesh-b: #fbfcff; --cb-mesh-c: #e4e9f8;
+  --cb-glass: rgba(255,255,255,.64); --cb-glass-2: rgba(255,255,255,.78); --cb-glass-3: rgba(255,255,255,.94); --cb-rim: rgba(255,255,255,.92);
+  --cb-float: #fcfcfb; --cb-surface: #fcfcfb; --cb-surface-2: rgba(255,255,255,.55);
+  --cb-well: rgba(20,30,60,.06); --cb-line: rgba(20,30,60,.09); --cb-line-2: rgba(20,30,60,.17);
+  --cb-shadow: 0 1px 0 rgba(255,255,255,.8) inset, 0 22px 44px -30px rgba(27,49,146,.24);
+  --cb-shadow-pop: 0 24px 60px -18px rgba(27,49,146,.3), 0 2px 6px rgba(20,30,60,.06);
+  --cb-text: #121212; --cb-muted: #4d5466; --cb-faint: #5f6678;
+  --cb-primary: #2f5bea; --cb-primary-2: #8aa3ff; --cb-primary-ink: #2349c8; --cb-primary-soft: #e8edff;
+  --cb-pill: #2f5bea; --cb-on-pill: #ffffff; --cb-dock: rgba(255,255,255,.94); --cb-on-dock: #4d5466;
+  --cb-sky: #2f5bea; --cb-mint: #ffffff; --cb-lemon: #e8edff; --cb-coral: #dfe4ee;
+  --cb-ocean: #2447c6; --cb-oc-1: #ffffff; --cb-oc-2: #9fb3ff; --cb-oc-3: #c9d5ff;
+  --cb-c1: #2f5bea; --cb-c2: #b8c7f7; --cb-c3: #6b7fc0; --cb-c4: #8fa5ee; --cb-c5: #d3dcf7;
+  --cb-hatch: rgba(35,73,200,.18); --cb-hatch-bg: rgba(35,73,200,.04);
+  --cb-heat-0: #e9edf7; --cb-heat-1: #c9d4f6; --cb-heat-2: #93a8ef; --cb-heat-3: #5677e6; --cb-heat-4: #2349c8;
+  --cb-up: #22735c; --cb-up-soft: #d5eee4; --cb-down: #b1412a; --cb-down-soft: #f8e1da;
+  --cb-warn: #85580a; --cb-warn-soft: #f5ead2; --cb-sea: #3f3f3c; --cb-sea-soft: #e4e4e1;
+  /* The app's own tokens, re-pointed so the dashboard's existing pages sit on the same canvas. */
+  --bg: var(--cb-bg); --surface: var(--cb-glass-2); --surface-raised: var(--cb-float); --text: var(--cb-text);
+  /* SF Pro at Corbel's 600/700 reads too heavy; keep the app's medium-weight voice. */
+  --font-weight-semibold: 550; --font-weight-bold: 650;
+  color-scheme: light; color: var(--cb-text); background: var(--cb-bg);
+  font-size: 14px; font-weight: 450; line-height: 1.45; font-variant-numeric: tabular-nums;
+}
+@layer components {
+  .cb *, .cb *::before, .cb *::after { box-sizing: border-box; }
+  .cb :focus-visible { outline: 2px solid var(--cb-primary); outline-offset: 2px; }
+  .cb ::selection { background: var(--cb-lemon); color: #121212; }
+  .cb-muted { color: var(--cb-muted); }
+  .cb-faint { color: var(--cb-faint); }
+  .cb-pane { position: relative; min-width: 0; border-radius: 22px; background: var(--cb-glass); box-shadow: inset 0 0 0 1px var(--cb-rim), var(--cb-shadow); }
+  .cb-float { background: var(--cb-float); box-shadow: var(--cb-shadow-pop), inset 0 0 0 1px var(--cb-line); }
+  .cb-well { background: var(--cb-well); }
+  .cb-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 40px; padding: 0 16px; border-radius: 999px; background: var(--cb-glass-2); box-shadow: inset 0 0 0 1px var(--cb-line-2); color: var(--cb-text); font-weight: 550; font-size: 13.5px; white-space: nowrap; transition: background-color .2s, color .2s; }
+  .cb-btn:hover { background: var(--cb-glass-3); }
+  .cb-btn-ink { background: var(--cb-pill); color: var(--cb-on-pill); box-shadow: none; }
+  .cb-btn-ink:hover { background: color-mix(in srgb, var(--cb-pill) 86%, var(--cb-bg)); }
+  .cb-btn:disabled { opacity: .55; }
+  .cb-av { display: inline-grid; place-items: center; flex: none; border-radius: 50%; font-weight: 650; letter-spacing: .02em; background: var(--cb-primary-soft); color: var(--cb-text); }
+  .cb-delta { display: inline-flex; align-items: center; gap: 2px; height: 20px; padding: 0 7px 0 5px; border-radius: 999px; background: var(--cb-up-soft); color: var(--cb-up); font-size: 11px; font-weight: 650; }
+  .cb-delta.is-down { background: var(--cb-down-soft); color: var(--cb-down); }
+  .cb-delta.is-flat { background: var(--cb-well); color: var(--cb-muted); }
+
+  /* Solid tiles. */
+  .cb-tile {
+    --cb-text: #121212; --cb-muted: rgba(18,18,18,.76); --cb-faint: rgba(18,18,18,.7);
+    --cb-well: rgba(20,30,60,.08); --cb-line: rgba(20,30,60,.12); --cb-line-2: rgba(20,30,60,.2);
+    --cb-surface: rgba(255,255,255,.7); --cb-up: #1b5e4a; --cb-up-soft: rgba(255,255,255,.55); --cb-down: #8f3220; --cb-down-soft: rgba(255,255,255,.55);
+    --cb-primary: #2f5bea; --cb-primary-ink: #2349c8; --cb-c1: #2f5bea; --cb-c2: rgba(47,91,234,.3); --cb-c3: #2349c8; --cb-rim: rgba(255,255,255,.4);
+    color: var(--cb-text); border-radius: 22px;
+  }
+  .cb-mint { background: var(--cb-mint); box-shadow: inset 0 0 0 1px var(--cb-line); }
+  .cb-lemon { background: var(--cb-lemon); }
+  .cb-coral { background: var(--cb-coral); }
+  .cb-sky { background: var(--cb-sky); }
+  /* Blue tiles: the first figure tile and the score panel carry white text. */
+  .cb-ocean, .cb-sky {
+    --cb-text: #ffffff; --cb-muted: rgba(255,255,255,.84); --cb-faint: rgba(255,255,255,.78);
+    --cb-well: rgba(255,255,255,.16); --cb-line: rgba(255,255,255,.18); --cb-line-2: rgba(255,255,255,.28);
+    --cb-surface: var(--cb-ocean); --cb-up: #8fe3c4; --cb-up-soft: rgba(143,227,196,.16); --cb-down: #ffb3a1; --cb-down-soft: rgba(255,179,161,.16);
+    --cb-primary: #ffffff; --cb-primary-ink: #ffffff; --cb-c1: var(--cb-oc-1); --cb-c2: var(--cb-oc-2); --cb-c4: var(--cb-oc-3); --cb-rim: rgba(255,255,255,.1);
+    color: var(--cb-text);
+  }
+  .cb-ocean { background: linear-gradient(160deg, #3d68f4, var(--cb-ocean) 70%); border-radius: 22px; }
+  .cb-hatch { background: repeating-linear-gradient(-45deg, var(--cb-hatch) 0 2px, transparent 2px 7px), var(--cb-hatch-bg); }
+  .cb-hatch-now { border: 1.5px dashed color-mix(in srgb, var(--cb-primary) 50%, transparent); background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--cb-hatch) 55%, transparent) 0 2px, transparent 2px 7px); }
+  .cb-lens { background: linear-gradient(180deg, var(--cb-primary-2), var(--cb-primary) 40%, var(--cb-primary-ink)); box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
+  .cb-tip { background: #1b2a5c; color: #ffffff; box-shadow: var(--cb-shadow-pop); }
+  .cb-tip .is-up { color: #5ee6b4; }
+  .cb-tip .is-down { color: #ff9ea2; }
+
+  /* The drifting mesh behind everything. */
+  .cb-mesh i { position: absolute; border-radius: 50%; filter: blur(60px); opacity: .95; }
+  .cb-mesh i:nth-child(1) { width: 62vmax; height: 62vmax; left: -18vmax; top: -24vmax; background: radial-gradient(closest-side, var(--cb-mesh-a), transparent); animation: cb-drift-a 26s ease-in-out infinite alternate; }
+  .cb-mesh i:nth-child(2) { width: 70vmax; height: 70vmax; right: -24vmax; bottom: -30vmax; background: radial-gradient(closest-side, var(--cb-mesh-b), transparent); animation: cb-drift-b 32s ease-in-out infinite alternate; }
+  .cb-mesh i:nth-child(3) { width: 46vmax; height: 46vmax; right: 8vmax; top: -16vmax; background: radial-gradient(closest-side, var(--cb-mesh-c), transparent); animation: cb-drift-c 22s ease-in-out infinite alternate; }
+  [data-perf="lite"] .cb-mesh i { filter: none; animation: none; }
+  @keyframes cb-drift-a { to { transform: translate3d(8vmax, 6vmax, 0) scale(1.08); } }
+  @keyframes cb-drift-b { to { transform: translate3d(-7vmax, -5vmax, 0) scale(1.1); } }
+  @keyframes cb-drift-c { to { transform: translate3d(-6vmax, 7vmax, 0) scale(.92); } }
+  .cb-ping::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 1.5px solid currentColor; opacity: 0; animation: cb-ping 2.2s cubic-bezier(.2,.6,.3,1) infinite; }
+  @keyframes cb-ping { 0% { transform: scale(.4); opacity: .9; } 80%, 100% { transform: scale(1.5); opacity: 0; } }
+
+  /* The dock. */
+  .cb-dock-btn { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: inherit; opacity: .74; transition: opacity .2s, background-color .2s; }
+  .cb-dock-btn:hover, .cb-dock-btn:focus-visible, .cb-dock-btn[aria-current="page"], .cb-dock-btn[aria-expanded="true"] { opacity: 1; background: var(--cb-primary-soft); color: var(--cb-primary-ink); }
+  .cb-dock-btn:focus-visible { outline-color: var(--cb-primary); }
+  .cb-dock-btn[aria-current="page"]::after { content: ''; position: absolute; right: 3px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: var(--cb-primary); }
+  .cb-tipr { position: absolute; left: calc(100% + 14px); top: 50%; translate: 0 -50%; padding: 6px 10px; border-radius: 10px; background: var(--cb-float); color: var(--cb-text); box-shadow: var(--cb-shadow-pop); font-size: 12.5px; font-weight: 550; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .18s; }
+  .cb-dock-btn:hover .cb-tipr, .cb-dock-btn:focus-visible .cb-tipr { opacity: 1; }
+  @media (max-width: 1023.98px) {
+    .cb-dock-btn[aria-current="page"]::after { right: auto; left: 50%; top: auto; bottom: 3px; margin: 0 0 0 -2.5px; }
+    .cb-tipr { display: none; }
+  }
+  .cb-scroll { scrollbar-width: thin; scrollbar-color: var(--cb-line-2) transparent; }
+  .cb-noscroll { scrollbar-width: none; }
+  .cb-noscroll::-webkit-scrollbar { display: none; }
+  .cb-row { transition: background-color .15s; }
+  .cb-row:hover { background: var(--cb-surface-2); }
+
+  /* The dashboard's other pages keep their own layout; give them the same canvas and ink buttons. */
+  .cb .db-page { max-width: none; }
+  .cb .db-page .btn.primary { background: var(--cb-pill); color: var(--cb-on-pill); }
+  @media (prefers-reduced-motion: reduce) { .cb-mesh i, .cb-ping::after { animation: none; } }
+}

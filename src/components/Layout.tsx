@@ -9,6 +9,7 @@ import { useMotionPreference } from '../motion/use-motion-preference';
 import InstallHint from './InstallHint';
 import Icon, { type IconName } from './Icon';
 import PullToRefresh from './PullToRefresh';
+import Tour, { startTour, type TourStep } from './Tour';
 
 const tabs: { path: string; label: string; icon: IconName }[] = [
   { path: '', label: 'Home', icon: 'home' },
@@ -16,6 +17,16 @@ const tabs: { path: string; label: string; icon: IconName }[] = [
   { path: '/requests', label: 'Requests', icon: 'history' },
   { path: '/tasks', label: 'Tasks', icon: 'clipboard' },
   { path: '/settings', label: 'Profile', icon: 'user' },
+];
+
+/** The first-run guide: a few stops, one sentence each, so the app never needs a manual. */
+const APP_TOUR: TourStep[] = [
+  { title: 'Welcome to Studio99', body: 'A quick look around. It takes under a minute, and you can skip it at any time.' },
+  { target: 'tab-attendance', title: 'Clock in and out', body: 'Open Attendance when you arrive and when you leave. A quick selfie confirms it is you, and your hours add up on their own.' },
+  { target: 'home-requests', title: 'Your requests at a glance', body: 'Leave and work-from-home requests waiting, approved or declined. Tap a number to see them.' },
+  { target: 'tab-requests', title: 'Ask for time off', body: 'Request leave or a day working from home here. Your manager’s answer shows up in the same place.' },
+  { target: 'tab-tasks', title: 'Your tasks', body: 'Work your manager has given you. Mark each one done as you finish it.' },
+  { target: 'tab-profile', title: 'Pay, targets and help', body: 'Your pay, sales targets, devices and help live in Profile. You can take this tour again from there.' },
 ];
 
 /** A small pill snapping between tabs: quick, with a little bounce. */
@@ -41,6 +52,13 @@ export default function Layout({ children }: { children: ReactNode }) {
   const [pressed, setPressed] = useState<{ index: number; from: string } | null>(null);
   const activeIndex = pressed && pressed.from === pathname ? pressed.index : routeIndex;
   const hrefFor = (index: number) => `${prefix}${tabs[index].path}` || '/';
+
+  // "Take the tour" in Profile links to Home with ?tour; start it once Home has drawn, then tidy the address.
+  useEffect(() => {
+    if (activePath !== '/' || !new URLSearchParams(window.location.search).has('tour')) return;
+    const t = window.setTimeout(() => { window.history.replaceState(null, '', window.location.pathname); startTour('app'); }, 600);
+    return () => window.clearTimeout(t);
+  }, [activePath]);
 
   const dock = useRef<HTMLElement>(null);
   const track = useRef<HTMLSpanElement>(null);
@@ -214,11 +232,12 @@ export default function Layout({ children }: { children: ReactNode }) {
       <span ref={track} className="tab-track" aria-hidden="true"><span ref={indicator} className="tab-indicator" style={{ clipPath: 'inset(0 100% 0 0)' }} /></span>
       {tabs.map((tab, index) => {
         const active = index === activeIndex;
-        return <Link key={tab.label} href={hrefFor(index)} className={`tab${active ? ' active' : ''}`} aria-current={index === routeIndex ? 'page' : undefined} draggable={false}
+        return <Link key={tab.label} href={hrefFor(index)} data-tour={`tab-${tab.label.toLowerCase()}`} className={`tab${active ? ' active' : ''}`} aria-current={index === routeIndex ? 'page' : undefined} draggable={false}
           onClick={(event) => { if (!event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setPressed({ index, from: pathname }); }}>
           <span className="tab-icon"><Icon name={tab.icon} size={22} /></span><span className="tab-label">{tab.label}</span>
         </Link>;
       })}
     </nav>
+    <Tour id="app" steps={APP_TOUR} autoStart={!prefix && activePath === '/'} />
   </div></div>;
 }

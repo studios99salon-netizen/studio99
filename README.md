@@ -6,25 +6,31 @@ Next links prefetch routes in production. The app shell and dock stay mounted be
 
 ## Design principles
 
-Apply these rules to every employee and admin screen, including dialogs, loading states, sign-in, and Android.
+Apply these rules to every employee and admin screen, including dialogs, loading states, sign-in, and Android. The app is light only: there is no dark theme.
 
 1. **Show the work.** Lead with the feature's real output or next action. The live clock and recorded times carry Attendance, while task titles, request counts, and progress figures carry their own screens. Show loading, empty, error, and success states in the same layout.
 2. **Use one typeface.** Use the SF Pro Display system stack from [the shared stylesheet](src/styles.css). Build hierarchy with large, tightly tracked titles and tabular figures, smaller labels, and muted secondary text. Keep weights at regular or medium.
-3. **Give blue a purpose.** Start with white and soft grey (`#F7F7F7`) surfaces and dark ink for legibility. Use deep blue for filled primary actions and selected controls in light mode. On the `#060C20` dark canvas, use white primary pills with night-blue text. Keep floating navigation and camera controls white in both themes. Reserve large color panels for key product states, such as clock-in, at work, and day complete. Use blue status markers for pending, in-progress, and timing states. Reserve green and red for success and errors or destructive actions. Keep a text label alongside each status color.
-4. **Keep pages flat.** Put content straight on the canvas, not inside rounded cards or grey boxes. Separate groups with thin rules, spacing, and small square-dot section labels, with a left-hand label column where space allows. Save rounded surfaces for things that float or frame live content: the clock panel, sheets and dialogs, the dock, the camera, photos, and input fields. Keep buttons, tabs, filters, and status chips pill-shaped.
-5. **Reveal type consistently.** Use the shared blue heading reveal through `PageHeader` or `FlashText`. Keep other transitions brief and respect reduced-motion preferences.
+3. **Keep the brand blue on light grey.** Use a cool light-grey canvas (`#F1F3F7`), white panes, `#2F5BEA` blue for filled primary actions, selected controls and key tiles, and `#121212` ink for text only — no large black surfaces. The dock is white with a blue pill for the current tab. Keep camera controls white. Reserve blue panels for key product states, such as clock-in, at work, and day complete. Reserve green and red for success and errors or destructive actions. Keep a text label alongside each status color.
+4. **Group with white panes, not decoration.** Put each section in one white rounded pane (22px) on the grey canvas; never nest panes. Use short semibold section headings instead of rules or dots. The request counts are solid tiles (blue, white, blue mist). Save shadows for things that float: the dock, sheets and dialogs, and the tour card. Keep buttons, tabs, filters, and status chips pill-shaped.
+5. **Reveal type consistently.** Use the shared heading reveal through `PageHeader` or `FlashText` (the dashboard uses its own rising title). Keep other transitions brief and respect reduced-motion preferences.
 6. **Carry the same system across surfaces.** Reuse the shared tokens and components before adding a variant. Use the S99 dot mark, palette, and shape language across sign-in, the employee workspace, admin tools, and installed app branding.
 7. **Adapt to the phone, not a breakpoint.** Space pages with `--gutter`, `--page-start`/`--page-end` and `--space-section`, which scale with screen width and include the safe-area insets. Size type in rem so it follows the phone's text-size setting. Give every control a 44px hit area (`--hit`). Animate only opacity and transform; budget phones (`data-perf="lite"`, set in [device-profile.ts](src/adaptive/device-profile.ts)) get the same motion without blur. The dock hides while the keyboard is open ([useKeyboard.ts](src/adaptive/useKeyboard.ts)).
 
 | Token | Color | Role |
 | --- | --- | --- |
-| `--brand-blue-deep` | `#0353E3` | Filled backgrounds, primary controls, and small links on white |
-| `--brand-blue` | `#0780FD` | Accents, borders, and heading reveals |
-| `--brand-blue-light` | `#3B9BFC` | Dark-theme accents and lighter panel states |
-| `--brand-blue-night` | `#0A2A8C` | Deep panel states and ink on white pills |
-| `--brand-navy` | `#060C20` | Dark-theme canvas |
+| `--brand-blue` | `#2F5BEA` | Filled backgrounds, primary controls, the dock pill, and links |
+| `--brand-blue-deep` | `#2349C8` | Hover and pressed states, text on light blue, panel gradients |
+| `--brand-blue-light` | `#8AA3FF` | Heading reveals and lighter accents |
+| `--brand-blue-night` | `#1B3192` | The deepest panel state (day complete) |
+| `--brand-blue-mist` | `#E8EDFF` | Soft fills: tiles, avatars, selected-row wells |
+| `--brand-ink` | `#121212` | Text only |
+| `--bg` | `#F1F3F7` | App canvas, status bars, and Android system bars |
 
-Before merging a feature, review it at phone and desktop widths in both themes. Check text and control contrast, keyboard focus, reduced motion, and the loading, empty, error, and success states that apply.
+**The dashboard** (`/dashboard`) goes further than rule 4. It uses the Corbel layout in [corbel.css](src/screens/dashboard/corbel.css) and [corbel.tsx](src/screens/dashboard/corbel.tsx): glass panes on a soft blue-grey mesh, solid figure tiles, a white dock and blue pill tabs, built with Tailwind utilities. Build new dashboard views from those pieces.
+
+**The guided tour** ([Tour.tsx](src/components/Tour.tsx)) runs once for each person after onboarding: in the app on Home, and in the dashboard on Overview. Point a step at an element with `data-tour="…"`, keep each step to one sentence or two, and keep the tours short. People replay it from **Profile → Take the tour** or the dock's question mark. When a feature moves, update its step.
+
+Before merging a feature, review it at phone and desktop widths. Check text and control contrast, keyboard focus, reduced motion, and the loading, empty, error, and success states that apply.
 
 ## Local development
 
@@ -50,6 +56,18 @@ Stop the development server before running `npm run preview`, since both use por
 Admins use **Profile → Manage team** for attendance, requests, tasks, accounts, locations, timezone, and CSV export. Branch managers can review attendance, requests, and tasks for their assigned branches. When someone worked but couldn’t clock in (a dead phone, no GPS, a face check that wouldn’t pass), an admin or their branch manager chooses **Add attendance** next to their name in **Manage team → Attendance** and gives a reason. The day is marked **Added by manager** on every screen and in the CSV export, and the reason is kept in the activity log. People with approved leave or work-from-home for the day are listed under **On leave** instead of **Absent**.
 
 For existing installations, apply the pending migrations before deploying the updated app. Migration `0008_manual_attendance.sql` only adds a column, so it is safe on a live database. Migration `0006_targets_goals.sql` moves each month’s single target into the new targets table and keeps the salary, so the previous app version can’t save pay once it has run. Deploy the app right after it. Attendance writes require the [face verifier setup](#face-verifier) and an enrolled reference. Existing attendance records and photos remain readable.
+
+## History & control
+
+Admins open **Dashboard → History & control** to see, check, undo and freeze anything stored in the app.
+
+- **Activity** lists every action with who did it and the reason they gave: clock-ins and clock-outs, corrections, approvals, pay, access changes, settings, undo and freezes. Open an entry to see each record it changed, field by field, and undo the whole action.
+- **Sign-ins** lists every sign-in, sign-out and failed attempt, with the email used, why a failure failed (no such account, wrong password, access removed) and the approximate city. The password that was typed is never recorded, and neither is the network address.
+- **Record changes** is the change journal. Any write to people, branches, settings, attendance, requests, tasks, face references, invites, pay or goals saves the whole record before and after the change, who made it and the request ID, in the same MongoDB transaction as the write ([worker/journal.ts](worker/journal.ts), applied in [worker/mongo.ts](worker/mongo.ts)). A route can't skip this, and a change can't be saved without its copy. Open a change to undo it, see that record's full history, or freeze it.
+- **Undo** puts a record back the way it was before a change and requires a reason. If the record changed again afterwards, the app says so, and the admin can undo the newer change first or overwrite it. An undo is itself a logged change, so it can be undone too. Passwords, face templates and invite codes are not copied into history (only a short fingerprint that shows they changed), so undo leaves them as they are now. Use **Reset password** or **Face scan** for those instead.
+- **Freeze** locks a person (their account, attendance, pay, requests, tasks and goals, which also stops them clocking in), one month of attendance, pay or requests (for example once payroll is done), one record, or every record of one kind. While something is frozen, nobody can change it, admins included, and anyone who tries sees the reason (HTTP 423). Unfreezing is logged.
+
+History is append-only: the API has no way to edit or delete it. Scripts that write to MongoDB directly (`seed:dev`, `sandbox`, `create-admin`) bypass the journal. Selfie and face photos deleted from R2 (a replaced check-out photo, a face reset) are not brought back by undo; the record points to the old key again.
 
 ## Employee sandbox
 

@@ -2,10 +2,11 @@ import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { HTTPException } from 'hono/http-exception';
 import { accessLevel } from './access';
-import { database, type DevicePlatform, type SessionDoc, type UserDoc } from './db';
+import { database, presentConsent, type DevicePlatform, type SessionDoc, type UserDoc } from './db';
 import { hashPassword, newSessionToken, sha256Hex, verifyPassword } from './crypto';
 import { audit } from './audit';
 import { closedMessage, getControl, latestAndroid } from './app-state';
+import { setWriteContext } from './mongo';
 import { jsonBody, sensitiveRateLimit } from './protect';
 import type { AppEnv, SessionUser } from './types';
 
@@ -25,7 +26,7 @@ const sessionUser = (u: UserDoc): SessionUser => {
   const managedSiteIds = u.managed_site_ids ?? [];
   return {
     id: u.id, email: u.email, name: u.name, role: u.role, siteId: u.site_id, managedSiteIds,
-    access: accessLevel(u.role, managedSiteIds),
+    access: accessLevel(u.role, managedSiteIds), consent: presentConsent(u.consent),
   };
 };
 
@@ -48,6 +49,7 @@ export async function authenticate(c: Context<AppEnv>): Promise<SessionUser> {
   const user = sessionUser({ ...row.user, id: row.user._id });
   c.set('user', user);
   c.set('tokenHash', tokenHash);
+  setWriteContext({ actorId: user.id, actorName: user.name });
   return user;
 }
 
@@ -77,9 +79,15 @@ auth.post('/login', sensitiveRateLimit('login'), async (c) => {
 
   const ok = user ? await verifyPassword(password, user.password_hash, user.salt) : false;
   if (!user || !ok || !user.active) {
+    const why = !user ? 'no account with this email' : !ok ? 'wrong password' : 'access removed';
     await db.batch([
       db.login_failures.insertOne({ email, at: now() }),
       db.login_failures.deleteMany({ at: { $lt: now() - 86_400 } }),
+      // The attempt is kept, never the password that was typed.
+      audit(db, null, {
+        action: 'auth.failed', entity: 'auth', entityId: user?.id ?? null, actorName: email,
+        summary: `Failed sign-in as ${email}: ${why}${where(c)}`, after: { email, reason: why, ...place(c) },
+      }),
     ]);
     throw new HTTPException(401, { message: user && ok ? 'This account has been deactivated' : 'Wrong email or password' });
   }
@@ -90,18 +98,29 @@ auth.post('/login', sensitiveRateLimit('login'), async (c) => {
   }
 
   const token = newSessionToken();
+  const signedIn = sessionUser(user);
+  const tokenHash = await sha256Hex(token);
   await db.batch([
     db.sessions.insertOne({
-      _id: await sha256Hex(token), user_id: user.id, expires_at: now() + SESSION_DAYS * 86_400,
+      _id: tokenHash, user_id: user.id, expires_at: now() + SESSION_DAYS * 86_400,
       created_at: now(), last_seen_at: now(), ...place(c),
     }),
     db.login_failures.deleteMany({ email }),
+    audit(db, signedIn, {
+      action: 'auth.login', entity: 'auth', entityId: user.id, summary: `${user.name} signed in${where(c)}`,
+      after: { session: publicId(tokenHash), ...place(c) },
+    }),
   ]);
   return c.json({ token, user: sessionUser(user) });
 });
 
 auth.post('/logout', requireAuth, async (c) => {
-  await database(c.env).sessions.deleteOne({ _id: c.get('tokenHash') });
+  const user = c.get('user');
+  const db = database(c.env);
+  await db.batch([
+    db.sessions.deleteOne({ _id: c.get('tokenHash') }),
+    audit(db, user, { action: 'auth.logout', entity: 'auth', entityId: user.id, summary: `${user.name} signed out`, after: { session: publicId(c.get('tokenHash')) } }),
+  ]);
   return c.json({ ok: true });
 });
 
@@ -115,6 +134,13 @@ function place(c: Context<AppEnv>): Pick<SessionDoc, 'city' | 'region' | 'countr
   const cf = (c.req.raw as Request & { cf?: IncomingRequestCfProperties }).cf;
   const field = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 80) : null);
   return { city: field(cf?.city), region: field(cf?.region), country: field(cf?.country) };
+}
+
+/** " from Pune, Maharashtra" for log lines, or nothing when the place is unknown. */
+function where(c: Context<AppEnv>): string {
+  const p = place(c);
+  const text = [p.city, p.region ?? p.country].filter(Boolean).join(', ');
+  return text ? ` from ${text}` : '';
 }
 
 const plain = (v: unknown, max: number) =>
@@ -226,7 +252,10 @@ auth.post('/password', requireAuth, sensitiveRateLimit('login'), async (c) => {
   if (failures >= MAX_FAILURES) throw new HTTPException(429, { message: 'Too many failed attempts. Try again in 15 minutes.' });
   const ok = row && current.length <= MAX_PASSWORD ? await verifyPassword(current, row.password_hash, row.salt) : false;
   if (!ok) {
-    await db.login_failures.insertOne({ email: user.email, at: now() });
+    await db.batch([
+      db.login_failures.insertOne({ email: user.email, at: now() }),
+      audit(db, user, { action: 'auth.failed', entity: 'auth', entityId: user.id, summary: `${user.name} entered a wrong current password while changing their password` }),
+    ]);
     // 403, not 401: a wrong current password must not sign the person out of the app.
     throw new HTTPException(403, { message: 'Your current password is not correct' });
   }

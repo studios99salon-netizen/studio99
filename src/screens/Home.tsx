@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useAuth } from '../auth';
 import { todayLocal } from '../format';
 import TaskCards from '../components/TaskCards';
-import ThemeToggle from '../components/ThemeToggle';
 import { RequestGridSkeleton } from '../components/Skeleton';
 import { previewRequestCounts, previewTasks, previewUser } from '../reference-data';
 import { useMyRequests, useMyTasks, useTaskStatus } from '../work-data';
@@ -36,12 +35,12 @@ export default function Home({ preview = false }: { preview?: boolean }) {
   return <div className="home-page">
     <header className="home-top">
       <div><time className="eyebrow" dateTime={today}>{longDate(today)}</time><FlashText as="h1" stagger={STAGGER.hero} text={[`${greeting(preview ? 9 : new Date().getHours())},`, firstName]} /></div>
-      <div className="home-actions" {...actions}><ThemeToggle /><Link href={`${prefix}/settings`} className="avatar" aria-label="Your profile">{initials}</Link></div>
+      <div className="home-actions" {...actions}><Link href={`${prefix}/settings`} className="avatar" aria-label="Your profile">{initials}</Link></div>
     </header>
 
     <p className="muted">Your tasks and requests in one place.</p>
 
-    <section className="section">
+    <section className="section" data-tour="home-requests">
       <div className="section-heading"><FlashText as="h2" text="Requests" trigger="visible" /><Link href={`${prefix}/requests`}><HoverStagger text="See all" /></Link></div>
       {!counts && requests.error ? <div className="empty-card">
         <strong>Requests unavailable</strong>

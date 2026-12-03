@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ApiError, api, photoUrl, type AttendanceRecord } from '../api';
 import { useSWRConfig } from 'swr';
 import { useTodayAttendance } from '../attendance-data';
+import { useAuth } from '../auth';
 import dynamic from 'next/dynamic';
 import type { GeoFix } from '../components/CameraCapture';
 import type { FaceCaptureResult } from '../components/LiveFaceCapture';
@@ -179,6 +180,10 @@ export default function CheckIn({ preview = false }: { preview?: boolean }) {
     if (window.location.hash === '#check-in') window.history.replaceState(null, '', window.location.pathname + window.location.search);
   };
 
+  // Someone who said no to face check or location in Privacy has their attendance added by their manager.
+  const { user } = useAuth();
+  const optedOut = !preview && (user?.consent?.face === false || user?.consent?.location === false);
+  const optedOutWhat = user?.consent?.face === false ? (user?.consent?.location === false ? 'face check and location' : 'face check') : 'location';
   const basic = !preview && liveToday?.faceCheck === 'basic';
   // Basic mode: each employee scans their own face once before their first clock-in.
   const needsScan = basic && liveToday?.faceEnrolled === false;
@@ -345,12 +350,14 @@ export default function CheckIn({ preview = false }: { preview?: boolean }) {
           {!today ? (loadError ? 'Attendance unavailable' : 'Checking attendance…')
             : finished ? <>Day complete<span className="muted">Clocked out at {formatTime(record!.checkedOutAt!, timeZone)} · {formatDuration(record!.workMinutes)} worked</span></>
             : record ? <>Clocked in at {formatTime(record.checkedInAt, timeZone)}<span className="muted">{record.siteName ?? 'Work location'} · clock out when you leave</span></>
+            : optedOut && !record ? <>Clocking in from the app is off<span className="muted">You turned off {optedOutWhat} in Privacy, so your manager adds your attendance.</span></>
             : needsScan ? <>Scan your face to get started<span className="muted">One time only. You’ll turn your head and blink so the app can recognise you at every clock-in.</span></>
             : <>Not clocked in yet<span className="muted">{rules ? `Shift ${formatClock(rules.shiftStart)}–${formatClock(rules.shiftEnd)} · clock in at your work location` : 'Take a selfie at your work location to clock in'}</span></>}
         </p>
         {record && <DayStatusTags record={record} />}
         {!today ? null
           : finished ? <button className="btn secondary block" disabled><Icon name="check" size={20} />Day complete</button>
+          : optedOut ? <Link className="btn secondary block" href="/settings/privacy">Change in Privacy</Link>
           : needsScan ? <button className="btn primary block" onClick={startScan}><Icon name="camera" size={20} />Scan my face</button>
           : <button className="btn primary block" onClick={start}><Icon name="camera" size={20} />{record ? 'Clock out with face check' : 'Clock in with face check'}</button>}
       </section>}

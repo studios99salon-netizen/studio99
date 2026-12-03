@@ -21,8 +21,8 @@ function field(shape: 'mark' | 'heart'): Set<string> {
 }
 
 /**
- * The Studio99 pixel mark: a grid of grey dots with the letters lit in blue. It flickers on like a pixel display,
- * dots swell and flare bright blue under the pointer, and a tap swaps the mark for a heart. Decorative only.
+ * The Studio99 pixel mark: a grid of grey dots with the letters lit in ink. It flickers on like a pixel display,
+ * dots swell and flare under the pointer, and a tap swaps the mark for a heart. Decorative only.
  */
 export default function DotMark({ className = '' }: { className?: string }) {
   const [shape, setShape] = useState<'mark' | 'heart'>('mark');

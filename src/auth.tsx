@@ -9,6 +9,8 @@ interface AuthState {
   login: (email: string, password: string) => Promise<void>;
   updateProfile: (name: string, phone: string) => Promise<{ phone: string }>;
   logout: () => Promise<void>;
+  /** Take a fresher copy of the signed-in account from the server, such as after agreeing to the terms. */
+  applyUser: (user: User) => void;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -113,7 +115,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { phone: r.phone };
   }, []);
 
-  const value = useMemo(() => ({ user, loading, login, logout, updateProfile }), [user, loading, login, logout, updateProfile]);
+  const applyUser = useCallback((next: User) => {
+    cacheUser(next);
+    setUser(next);
+  }, []);
+
+  const value = useMemo(() => ({ user, loading, login, logout, updateProfile, applyUser }), [user, loading, login, logout, updateProfile, applyUser]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

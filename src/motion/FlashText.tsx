@@ -32,8 +32,8 @@ export default function FlashText({ text, as: Tag = 'span', className, trigger =
     if (!el) return;
     return attachMotion(el, (tl, node, gsap) => {
       const targets = Array.from(node.querySelectorAll<HTMLElement>('.flash-word'));
-      const a = cssVar(node, '--flash-a', '#0780fd');
-      const b = cssVar(node, '--flash-b', '#3b9bfc');
+      const a = cssVar(node, '--flash-a', '#2f5bea');
+      const b = cssVar(node, '--flash-b', '#8aa3ff');
       // Read each word's settled colour before overriding it; muted parts keep their own tone.
       const settled = targets.map((word) => getComputedStyle(word).color);
       gsap.set(targets, { autoAlpha: 0, color: a });
