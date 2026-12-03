@@ -2,32 +2,45 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { MotionConfig, motion } from 'motion/react';
+import { CircleHelp, Inbox, ListChecks, LogOut, MapPin, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { accessOf } from '../../api';
 import { useAuth } from '../../auth';
 import DotMark from '../../components/DotMark';
-import Icon, { type IconName } from '../../components/Icon';
-import NavLink from '../../components/NavLink';
 import Onboarding, { useOnboardingGate } from '../../components/Onboarding';
 import { Skeleton } from '../../components/Skeleton';
+import Tour, { startTour, type TourStep } from '../../components/Tour';
+import { Avatar, EXPO, PillTabs } from './corbel';
 
 export const DASHBOARD = '/dashboard/';
 export const DASHBOARD_LOGIN = '/dashboard/login/';
 
-const NAV: { href: string; label: string; icon: IconName; adminOnly?: boolean }[] = [
-  { href: '/dashboard/', label: 'Overview', icon: 'home' },
-  { href: '/dashboard/attendance/', label: 'Attendance', icon: 'clock' },
-  { href: '/dashboard/employees/', label: 'Employees', icon: 'user', adminOnly: true },
-  { href: '/dashboard/people/', label: 'People & access', icon: 'shield', adminOnly: true },
-  { href: '/dashboard/history/', label: 'History & control', icon: 'history', adminOnly: true },
+const NAV: { href: string; label: string; adminOnly?: boolean }[] = [
+  { href: '/dashboard/', label: 'Overview' },
+  { href: '/dashboard/attendance/', label: 'Attendance' },
+  { href: '/dashboard/employees/', label: 'Employees', adminOnly: true },
+  { href: '/dashboard/people/', label: 'People & access', adminOnly: true },
+  { href: '/dashboard/history/', label: 'History & control', adminOnly: true },
 ];
 
-/** Requests, tasks and branches still live in the app's team tools; the dashboard links out to them. */
-const TEAM_TOOLS: { href: string; label: string; adminOnly?: boolean }[] = [
-  { href: '/admin/requests/', label: 'Requests' },
-  { href: '/admin/tasks/', label: 'Tasks' },
-  { href: '/admin/sites/', label: 'Branches', adminOnly: true },
-  { href: '/settings/privacy/', label: 'Privacy & consent' },
+/** Requests, tasks and branches still live in the app's team tools; the dock links out to them. */
+const TEAM_TOOLS: { href: string; label: string; icon: LucideIcon; adminOnly?: boolean }[] = [
+  { href: '/admin/requests/', label: 'Requests', icon: Inbox },
+  { href: '/admin/tasks/', label: 'Tasks', icon: ListChecks },
+  { href: '/admin/sites/', label: 'Branches', icon: MapPin, adminOnly: true },
+  { href: '/settings/privacy/', label: 'Privacy & consent', icon: ShieldCheck },
+];
+
+/** The first-visit guide to the dashboard: what each part answers, one sentence each. */
+const DASH_TOUR: TourStep[] = [
+  { title: 'Your team at a glance', body: 'This page answers who is in, who is late and how the month is going. Here is where to look.' },
+  { target: 'dash-kpis', title: 'Today in four numbers', body: 'Who is in, who was late, and who has not arrived yet. The small arrow compares with a normal day.' },
+  { target: 'dash-punctuality', title: 'Punctuality', body: 'The share of arrivals on time this month, against last month.' },
+  { target: 'dash-days', title: 'Days worked', body: 'Each month against the same month last year. Hover or tap a bar for hours, people and late arrivals.' },
+  { target: 'dash-today', title: 'Today’s list', body: 'Everyone who has clocked in, with their times and any notes from the day.' },
+  { target: 'dash-nav', title: 'More pages', body: 'Attendance has the full register and the monthly export. Owners also manage employees, access and history here.' },
+  { target: 'dash-dock', title: 'Team tools', body: 'Requests and tasks waiting for you, plus privacy. The question mark replays this tour.' },
 ];
 
 function ShellSkeleton() {
@@ -52,17 +65,21 @@ function StaffOnly({ name, onSignOut }: { name: string; onSignOut: () => void })
   </div></div>;
 }
 
+const same = (a: string, b: string) => a.replace(/\/$/, '') === b.replace(/\/$/, '');
+
 export default function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, loading, logout } = useAuth();
-  const onLogin = pathname.replace(/\/$/, '') === DASHBOARD_LOGIN.replace(/\/$/, '');
+  const mainRef = useRef<HTMLElement>(null);
+  const onLogin = same(pathname, DASHBOARD_LOGIN);
   const access = accessOf(user);
   const onboarding = useOnboardingGate(user);
 
   useEffect(() => {
     if (!onLogin && !loading && !user) router.replace(DASHBOARD_LOGIN);
   }, [onLogin, loading, user, router]);
+  useEffect(() => { mainRef.current?.scrollTo({ top: 0 }); }, [pathname]);
 
   if (onLogin) return children;
   if (loading || !user) return <ShellSkeleton />;
@@ -70,27 +87,61 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
   if (onboarding.active) return <Onboarding surface="dashboard" onDone={onboarding.done} />;
 
   const isAdmin = access === 'admin';
-  return <div className="db-shell">
-    <aside className="db-side">
-      <div className="db-brand">
-        <DotMark className="db-dot" />
-        <Link href={DASHBOARD}><b>Studio99</b><span className="muted">Dashboard</span></Link>
+  const nav = NAV.filter((item) => isAdmin || !item.adminOnly);
+  const current = nav.find((item) => same(pathname, item.href))?.href ?? null;
+
+  return <MotionConfig reducedMotion="user">
+    <div data-theme="light" className="cb relative isolate w-full min-w-0 overflow-x-clip lg:h-[100dvh] lg:overflow-hidden">
+      <div className="cb-mesh pointer-events-none fixed inset-0 -z-10 overflow-hidden lg:absolute" aria-hidden="true"><i /><i /><i /></div>
+
+      <div className="relative mx-auto flex w-full max-w-[100rem] flex-col lg:h-full">
+        {/* The dock: a white pill at the left edge on wide screens, a bar at the bottom on phones. */}
+        <div className="fixed inset-x-0 bottom-[max(12px,env(safe-area-inset-bottom))] z-40 flex justify-center lg:absolute lg:inset-x-auto lg:bottom-0 lg:left-5 lg:top-0 lg:items-center">
+          <motion.nav aria-label="Team tools" data-tour="dash-dock"
+            className="relative flex gap-1 rounded-full bg-[var(--cb-dock)] p-1.5 text-[var(--cb-on-dock)] shadow-[inset_0_0_0_1px_rgba(255,255,255,.9),0_0_0_1px_rgba(20,30,60,.06),0_20px_40px_-18px_rgba(27,49,146,.35)] lg:flex-col lg:p-2"
+            initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.7, ease: EXPO, delay: 0.1 }}>
+            {TEAM_TOOLS.filter((t) => isAdmin || !t.adminOnly).map((t) => <Link key={t.href} href={t.href} aria-label={t.label} className="cb-dock-btn">
+              <t.icon size={18} aria-hidden="true" /><span className="cb-tipr">{t.label}</span>
+            </Link>)}
+            <button type="button" className="cb-dock-btn" onClick={() => startTour('dashboard')} aria-label="Take the tour">
+              <CircleHelp size={18} aria-hidden="true" /><span className="cb-tipr">Take the tour</span>
+            </button>
+            <span className="mx-1 my-2.5 w-px bg-[var(--cb-line-2)] lg:mx-2.5 lg:my-1 lg:h-px lg:w-auto" aria-hidden="true" />
+            <button type="button" className="cb-dock-btn" onClick={() => void logout()} aria-label="Sign out">
+              <LogOut size={18} aria-hidden="true" /><span className="cb-tipr">Sign out</span>
+            </button>
+          </motion.nav>
+        </div>
+
+        {/* Top bar: the mark, the pages and who is signed in. */}
+        <motion.header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-3 px-4 pb-3 pt-[calc(16px+env(safe-area-inset-top))] sm:px-6 lg:grid-cols-[auto_1fr_auto] lg:gap-5 lg:pb-5 lg:pl-[104px] lg:pr-7 lg:pt-[22px]"
+          initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: EXPO }}>
+          <Link href={DASHBOARD} className="inline-flex min-w-0 items-center gap-3 rounded-[14px]" aria-label="Studio99 dashboard">
+            <span className="grid h-10 w-[64px] flex-none place-items-center rounded-[13px] bg-[var(--cb-glass-2)] px-2 shadow-[inset_0_0_0_1px_var(--cb-rim)]"><DotMark /></span>
+            <span className="grid min-w-0 leading-[1.2]">
+              <b className="truncate text-[17px] font-bold tracking-[-0.02em] max-md:text-[15px]">Studio99</b>
+              <small className="cb-muted whitespace-nowrap text-xs">Dashboard</small>
+            </span>
+          </Link>
+          <div data-tour="dash-nav" className="col-span-2 row-start-2 min-w-0 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:justify-self-center">
+            <PillTabs label="Dashboard" items={nav} value={current} />
+          </div>
+          <div className="flex items-center gap-2.5 justify-self-end lg:col-start-3">
+            <span className="grid text-right leading-[1.2] max-xl:hidden">
+              <b className="text-[13.5px] font-semibold">{user.name}</b>
+              <small className="cb-muted text-xs">{isAdmin ? 'Owner · admin' : 'Branch manager'}</small>
+            </span>
+            <span className="grid h-11 w-11 place-items-center rounded-full bg-[var(--cb-glass-2)] p-0.5 shadow-[inset_0_0_0_1px_var(--cb-rim)]" title={user.name}>
+              <Avatar name={user.name} size={38} /><span className="sr-only">Signed in as {user.name}</span>
+            </span>
+          </div>
+        </motion.header>
+
+        <main ref={mainRef} className="cb-scroll min-w-0 flex-1 px-4 pb-[120px] sm:px-6 lg:overflow-y-auto lg:pb-10 lg:pl-[104px] lg:pr-7">
+          {children}
+        </main>
       </div>
-      <nav className="db-nav" aria-label="Dashboard">
-        {NAV.filter((item) => isAdmin || !item.adminOnly).map((item) => <NavLink key={item.href} href={item.href} end={item.href === DASHBOARD}>
-          <Icon name={item.icon} size={18} />{item.label}
-        </NavLink>)}
-      </nav>
-      <div className="db-side-group">
-        <span className="eyebrow">Team tools</span>
-        {TEAM_TOOLS.filter((item) => isAdmin || !item.adminOnly).map((item) => <Link key={item.href} href={item.href}>{item.label}<Icon name="chevron" size={14} /></Link>)}
-      </div>
-      <div className="db-account">
-        <span className="db-avatar" aria-hidden="true">{user.name.trim().charAt(0).toUpperCase() || '?'}</span>
-        <span className="grow"><b>{user.name}</b><span className="muted small">{isAdmin ? 'Owner · admin' : 'Branch manager'}</span></span>
-        <button className="icon-button" onClick={() => void logout()} aria-label="Sign out" title="Sign out"><Icon name="logout" size={18} /></button>
-      </div>
-    </aside>
-    <main className="db-main">{children}</main>
-  </div>;
+      <Tour id="dashboard" steps={DASH_TOUR} autoStart={current === DASHBOARD} />
+    </div>
+  </MotionConfig>;
 }

@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import type { AttendanceRecord } from '../../api';
-import FlashText from '../../motion/FlashText';
+import { RiseTitle } from './corbel';
 import type { DayData, Person } from '../admin/Dashboard';
 
 const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
@@ -12,9 +12,10 @@ export const percent = (done: number, of: number) => (of > 0 ? Math.round((done 
 export const monthLabel = (ym: string) => new Date(`${ym}-01T12:00:00`).toLocaleDateString([], { month: 'long', year: 'numeric' });
 export const longDate = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
+/** The page head: a small date or context line over a title whose letters rise out of their mask. */
 export function DashHeader({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) {
-  return <header className="db-header">
-    <div className="grow"><span className="eyebrow">{eyebrow}</span><FlashText key={title} as="h1" text={title} delay={0.05} /></div>
+  return <header className="db-header mb-5 flex min-h-12 flex-wrap items-end gap-x-6 gap-y-3 max-md:mb-4">
+    <div className="grid min-w-0 flex-1 gap-1.5"><span className="cb-muted text-[12.5px] font-semibold">{eyebrow}</span><RiseTitle key={title} text={title} /></div>
     {children && <div className="db-header-actions">{children}</div>}
   </header>;
 }

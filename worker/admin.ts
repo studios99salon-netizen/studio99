@@ -10,7 +10,7 @@ import { basicFaceCheck, isEmbedding, unavailable, verifyFace } from './face-ver
 import { dateInTimezone, isValidDate, isValidTimezone } from './geo';
 import { healthReport } from './observe';
 import { jsonBody, positiveId, text } from './protect';
-import { shiftDate, validateRules } from './rules';
+import { evaluateDay, shiftDate, validateRules, zonedEpoch } from './rules';
 import { forgetPolicy, getPolicy } from './settings';
 import { byId, database, newUser, nowSeconds, presentConsent, type Database, type FaceDoc, type UserDoc } from './db';
 import { isDuplicate, type Doc, type Op } from './mongo';
@@ -358,6 +358,61 @@ admin.get('/attendance', requireCap('team.view'), async (c) => {
       missedCheckout: present.filter((p) => p.record.status.missedCheckout).length,
     },
   });
+});
+
+/**
+ * The dashboard's charts: days worked per month for this year and last, the last two weeks day by day, and when
+ * people arrived over the last four weeks (by weekday, against the shift start). Read-only and scoped to the team.
+ */
+admin.get('/trends', requireCap('team.view'), async (c) => {
+  const policy = await getPolicy(c.env);
+  const { rules, timezone } = policy;
+  const today = dateInTimezone(new Date(), timezone);
+  const year = Number(today.slice(0, 4));
+  const db = database(c.env);
+  const team = await teamUserIds(db, c.get('user'));
+  const [records, users] = await db.batch([
+    db.attendance.find({ date: { $gte: `${year - 1}-01-01`, $lte: today }, ...forUsers(team) },
+      { projection: { date: 1, user_id: 1, checked_in_at: 1, checked_out_at: 1 } }),
+    db.users.find({ active: true, ...forUsers(team, '_id') }, { projection: { _id: 1 } }),
+  ]);
+  const now = Math.floor(Date.now() / 1000);
+  const dayStart = (ymd: string) => Date.parse(`${ymd}T00:00:00Z`) / 86_400_000;
+  const todayN = dayStart(today);
+  const months = new Map<string, { days: number; late: number; minutes: number; people: Set<number> }>();
+  const daily = new Map<string, { present: number; late: number }>();
+  // Four arrival bands × Mon..Sun: well early, on time, up to 30 minutes late, later than that.
+  const heat = Array.from({ length: 4 }, () => Array<number>(7).fill(0));
+  for (const r of records as AttendanceRow[]) {
+    const day = evaluateDay({ date: r.date, checkedIn: r.checked_in_at, checkedOut: r.checked_out_at }, rules, timezone, now);
+    const m = months.get(r.date.slice(0, 7)) ?? { days: 0, late: 0, minutes: 0, people: new Set<number>() };
+    m.days++; if (day.late) m.late++; m.minutes += day.workMinutes ?? 0; m.people.add(r.user_id);
+    months.set(r.date.slice(0, 7), m);
+    const ago = todayN - dayStart(r.date);
+    if (ago < 14) {
+      const d = daily.get(r.date) ?? { present: 0, late: 0 };
+      d.present++; if (day.late) d.late++;
+      daily.set(r.date, d);
+    }
+    if (ago < 28) {
+      const early = zonedEpoch(r.date, rules.shiftStart, timezone) - r.checked_in_at >= 15 * 60;
+      const band = !day.late ? (early ? 0 : 1) : day.lateMinutes <= 30 ? 2 : 3;
+      heat[band][(new Date(`${r.date}T12:00:00Z`).getUTCDay() + 6) % 7]++;
+    }
+  }
+  const monthList: { month: string; days: number; late: number; hours: number; people: number }[] = [];
+  for (let y = year - 1; y <= year; y++) {
+    for (let mo = 1; mo <= 12; mo++) {
+      const key = `${y}-${String(mo).padStart(2, '0')}`;
+      const m = months.get(key);
+      monthList.push({ month: key, days: m?.days ?? 0, late: m?.late ?? 0, hours: Math.round((m?.minutes ?? 0) / 60), people: m?.people.size ?? 0 });
+    }
+  }
+  const dailyList = Array.from({ length: 14 }, (_, i) => {
+    const date = new Date((todayN - 13 + i) * 86_400_000).toISOString().slice(0, 10);
+    return { date, ...(daily.get(date) ?? { present: 0, late: 0 }) };
+  });
+  return c.json({ today, timezone, rules, teamSize: users.length, months: monthList, daily: dailyList, heat });
 });
 
 /** Epoch seconds from a millisecond timestamp in a JSON body. */

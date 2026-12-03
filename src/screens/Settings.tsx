@@ -11,13 +11,11 @@ import Dialog from '../components/Dialog';
 import CompensationCard from '../components/CompensationCard';
 import GoalsCard from '../components/GoalsCard';
 import Icon from '../components/Icon';
-import { useTheme, type ThemePref } from '../theme';
 import PageHeader from '../components/PageHeader';
 import { previewBranch, previewUser } from '../reference-data';
 import { useReveal } from '../motion/useReveal';
 
 const ROLE = { admin: 'Administrator', manager: 'Branch manager', staff: 'Team member' } as const;
-const THEMES: { key: ThemePref; label: string }[] = [{ key: 'system', label: 'System' }, { key: 'light', label: 'Light' }, { key: 'dark', label: 'Dark' }];
 
 function EditProfile({ name, phone, onClose, onSave }: {
   name: string; phone: string; onClose: () => void; onSave: (name: string, phone: string) => Promise<void>;
@@ -117,7 +115,6 @@ export default function Settings({ preview = false }: { preview?: boolean }) {
   const [editing, setEditing] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
   const [notice, setNotice] = useState('');
-  const { pref, setTheme } = useTheme();
   const user = preview ? previewUser : signedInUser;
   const access = preview ? 'staff' : accessOf(user);
   const reveal = useReveal({ preset: 'grow', delay: 0.1 });
@@ -172,11 +169,9 @@ export default function Settings({ preview = false }: { preview?: boolean }) {
       setNotice('Password changed. Your other devices have been signed out.');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }} />}
-    <p className="group-label">Appearance</p>
+    <p className="group-label">Guide</p>
     <div className="settings-list card">
-      <div className="theme-setting"><span>Theme</span>
-        <div className="segmented" role="group" aria-label="Theme">{THEMES.map((t) => <button key={t.key} type="button" aria-pressed={pref === t.key} className={pref === t.key ? 'selected' : ''} onClick={() => setTheme(t.key)}>{t.label}</button>)}</div>
-      </div>
+      <Link href={`${base}/?tour`}><Icon name="help" size={20} /><span>Take the tour</span><span className="setting-value">1 minute</span><Icon name="chevron" size={18} /></Link>
     </div>
     <p className="group-label">About</p>
     <div className="settings-list card">
