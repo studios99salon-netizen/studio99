@@ -1,16 +1,16 @@
 {
-  "version": "1.23",
-  "build": 24,
-  "published": "2026-12-03T10:08:07.192Z",
+  "version": "1.24",
+  "build": 25,
+  "published": "2026-12-03T15:41:46.672Z",
   "notes": [
-    "Logo now shows its background design"
+    "New blue look, light theme and a quick guided tour"
   ],
   "minBuild": 0,
   "signer": "7c47d69a1ad711322feef797e4b0cbd630946fd8b0c4b60b745b965a26012969",
   "apk": {
-    "file": "studio99-1.23-24.apk",
-    "sha256": "358ce6ea1dcb54dd837383439a3cce9b230827031f1a5b0b43b9ff98bfb6bbd0",
-    "size": 22276892
+    "file": "studio99-1.24-25.apk",
+    "sha256": "d9a52c4942646dcfbd23860fa453e008fc0b2da2118da1eb0a90a744e16613e5",
+    "size": 22466454
   },
   "releases": [
     {
@@ -84,6 +84,14 @@
       "published": "2026-12-03T10:08:07.192Z",
       "notes": [
         "Logo now shows its background design"
+      ]
+    },
+    {
+      "version": "1.24",
+      "build": 25,
+      "published": "2026-12-03T15:41:46.672Z",
+      "notes": [
+        "New blue look, light theme and a quick guided tour"
       ]
     }
   ]
