@@ -1,0 +1,59 @@
+{
+  "version": "1.19",
+  "build": 20,
+  "published": "2026-12-02T19:30:09.326Z",
+  "notes": [
+    "Smoother screens and animations",
+    "Fits the screen edges better from the first moment"
+  ],
+  "minBuild": 0,
+  "signer": "7c47d69a1ad711322feef797e4b0cbd630946fd8b0c4b60b745b965a26012969",
+  "apk": {
+    "file": "studio99-1.19-20.apk",
+    "sha256": "29d4a475deac891e122978d502f4f6b12568ecf03acc43a45f7edfe52e83c8c2",
+    "size": 21918726
+  },
+  "releases": [
+    {
+      "version": "1.15",
+      "build": 16,
+      "published": "2026-12-02T18:35:16.847Z",
+      "notes": [
+        "New Studio99 app icon and a cleaner launch screen"
+      ]
+    },
+    {
+      "version": "1.16",
+      "build": 17,
+      "published": "2026-12-02T18:36:10.411Z",
+      "notes": [
+        "Automatic updates are switched on"
+      ]
+    },
+    {
+      "version": "1.17",
+      "build": 18,
+      "published": "2026-12-02T18:39:10.878Z",
+      "notes": [
+        "New Studio99 logo"
+      ]
+    },
+    {
+      "version": "1.18",
+      "build": 19,
+      "published": "2026-12-02T18:42:53.485Z",
+      "notes": [
+        "Logo centred on the app icon"
+      ]
+    },
+    {
+      "version": "1.19",
+      "build": 20,
+      "published": "2026-12-02T19:30:09.326Z",
+      "notes": [
+        "Smoother screens and animations",
+        "Fits the screen edges better from the first moment"
+      ]
+    }
+  ]
+}

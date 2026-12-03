@@ -51,7 +51,12 @@ export function attachMotion<T extends Element>(el: T, build: Build<T>, trigger:
   let live = true;
   let stopWatching = () => {};
   let ctx: ReturnType<Gsap['context']> | undefined;
+  // Mounted before the engine has loaded (after the head script's backstop lifted): keep the element hidden until
+  // its start state is set, so it never shows, vanishes and then animates in.
+  const waiting = el instanceof HTMLElement && !readyEngine() && !reducedMotion() ? el : null;
+  if (waiting) waiting.style.visibility = 'hidden';
   const run = (gsap: Gsap | null) => {
+    if (waiting) waiting.style.visibility = '';
     if (!live || !gsap || reducedMotion()) return;
     ctx = gsap.context(() => {
       const tl = gsap.timeline({ paused: true, delay });
@@ -65,6 +70,7 @@ export function attachMotion<T extends Element>(el: T, build: Build<T>, trigger:
   else void loadEngine().then(run);
   return () => {
     live = false;
+    if (waiting) waiting.style.visibility = '';
     stopWatching();
     ctx?.revert();
   };

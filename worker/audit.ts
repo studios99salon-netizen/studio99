@@ -1,5 +1,7 @@
-// Audit history engine. Each entry is a prepared statement meant to run in the same db.batch()
-// as the change it describes, so a change and its history are written together or not at all.
+// Audit history engine. Each entry is an insert meant to run in the same db.batch() as the change it describes,
+// so a change and its history are written together or not at all.
+import { AUTO } from './mongo';
+import type { Database } from './db';
 import type { SessionUser } from './types';
 
 export type AuditEntity = 'user' | 'site' | 'settings' | 'request' | 'task' | 'attendance' | 'export' | 'compensation';
@@ -21,13 +23,12 @@ function clean(value: unknown): string | null {
   return JSON.stringify(value, (key, v) => (SECRET_KEYS.has(key) ? undefined : v));
 }
 
-export function audit(db: D1Database, actor: SessionUser | null, e: AuditEntry): D1PreparedStatement {
-  return db
-    .prepare(
-      `INSERT INTO audit_log (actor_id, actor_name, action, entity, entity_id, summary, before_json, after_json, reason)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .bind(actor?.id ?? null, actor?.name ?? 'System', e.action, e.entity, e.entityId ?? null, e.summary.slice(0, 300), clean(e.before), clean(e.after), e.reason?.slice(0, 500) ?? null);
+export function audit(db: Database, actor: SessionUser | null, e: AuditEntry) {
+  return db.audit_log.insertOne({
+    _id: AUTO, at: Math.floor(Date.now() / 1000), actor_id: actor?.id ?? null, actor_name: actor?.name ?? 'System',
+    action: e.action, entity: e.entity, entity_id: e.entityId ?? null, summary: e.summary.slice(0, 300),
+    before_json: clean(e.before), after_json: clean(e.after), reason: e.reason?.slice(0, 500) ?? null,
+  });
 }
 
 export interface AuditRow {

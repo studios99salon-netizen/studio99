@@ -7,7 +7,8 @@ import { useSWRConfig } from 'swr';
 import { useTodayAttendance } from '../attendance-data';
 import dynamic from 'next/dynamic';
 import type { GeoFix } from '../components/CameraCapture';
-import { loadFaceDetector } from '../face';
+import type { FaceCaptureResult } from '../components/LiveFaceCapture';
+import { loadFaceDetector, loadFaceLandmarker } from '../face';
 import { formatClock, formatDuration, formatTime, todayLocal } from '../format';
 import TodayTimes from '../components/TodayTimes';
 import LiveClock from '../components/LiveClock';
@@ -19,12 +20,11 @@ import Dialog from '../components/Dialog';
 import AttendanceAnimation from '../components/AttendanceAnimation';
 import { Skeleton } from '../components/Skeleton';
 
-const CameraCapture = dynamic(() => import('../components/CameraCapture'), {
-  ssr: false,
-  loading: () => <div className="camera" role="status"><div className="preview-camera"><p>Opening your camera…</p></div></div>,
-});
+const openingCamera = () => <div className="camera" role="status"><div className="preview-camera"><p>Opening your camera…</p></div></div>;
+const CameraCapture = dynamic(() => import('../components/CameraCapture'), { ssr: false, loading: openingCamera });
+const LiveFaceCapture = dynamic(() => import('../components/LiveFaceCapture'), { ssr: false, loading: openingCamera });
 
-type Capture = { action: 'in' } | { action: 'out'; record: AttendanceRecord };
+type Capture = { action: 'enroll' } | { action: 'in' } | { action: 'out'; record: AttendanceRecord };
 
 const OPENING_DURATION_MS = 3500;
 const PLAYER_START_TIMEOUT_MS = 3000;
@@ -179,17 +179,43 @@ export default function CheckIn({ preview = false }: { preview?: boolean }) {
     if (window.location.hash === '#check-in') window.history.replaceState(null, '', window.location.pathname + window.location.search);
   };
 
+  const basic = !preview && liveToday?.faceCheck === 'basic';
+  // Basic mode: each employee scans their own face once before their first clock-in.
+  const needsScan = basic && liveToday?.faceEnrolled === false;
+  const [notice, setNotice] = useState<string | null>(null);
+  const dayOpen = !!liveToday && !liveToday.record?.checkedOutAt;
+  // Basic mode: load the face models while this screen sits idle, so they never compete with the live camera prompts.
+  useEffect(() => {
+    if (!basic || !dayOpen || intro !== 'done') return;
+    const idle = window.requestIdleCallback ?? ((fn: () => void) => window.setTimeout(fn, 1500));
+    const cancel = window.cancelIdleCallback ?? window.clearTimeout;
+    const handle = idle(() => { void import('../face-engine').then((m) => m.loadFaceEngine()).catch(() => {}); }, { timeout: 4000 });
+    return () => cancel(handle);
+  }, [basic, dayOpen, intro]);
+
+  const startScan = () => {
+    if (intro !== 'done' || capturing.current || submitting.current) return;
+    setError(null);
+    setNotice(null);
+    window.history.pushState(null, '', '#check-in');
+    capturing.current = true;
+    setCapture({ action: 'enroll' });
+    loadFaceLandmarker().catch(() => {}); // warm up while the camera opens
+  };
+
   const start = () => {
     if (intro !== 'done' || !today || today.record?.checkedOutAt || capturing.current || submitting.current) return;
+    if (needsScan) return startScan();
     if (!preview && !('geolocation' in navigator)) return setError('This device cannot share its location.');
     setError(null);
+    setNotice(null);
     latestLocation.current = preview ? { lat: 12.9716, lng: 77.5946, accuracy: 8 } : null;
     setLocation(latestLocation.current);
     window.history.pushState(null, '', '#check-in');
     capturing.current = true;
     setCapture(today.record ? { action: 'out', record: today.record } : { action: 'in' });
     if (!preview) {
-      loadFaceDetector().catch(() => {}); // warm up while the camera opens
+      (basic ? loadFaceLandmarker() : loadFaceDetector()).catch(() => {}); // warm up while the camera opens
       watchId.current = navigator.geolocation.watchPosition(
         (pos) => {
           latestLocation.current = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
@@ -209,9 +235,41 @@ export default function CheckIn({ preview = false }: { preview?: boolean }) {
     if (window.location.hash === '#check-in') window.history.back();
   };
 
-  const submit = async (blob: Blob, faceScore: number, ticket?: string) => {
+  /** Saves the one-time face scan, then the employee can clock in. */
+  const saveScan = async (scan: FaceCaptureResult) => {
+    if (capture?.action !== 'enroll' || !capturing.current || submitting.current) return;
+    submitting.current = true;
+    setBusy(true);
+    setSaved(false);
+    try {
+      const form = new FormData();
+      form.append('photo', scan.photo, 'face.jpg');
+      form.append('embeddings', JSON.stringify(scan.embeddings));
+      form.append('real', String(scan.real));
+      form.append('live', String(scan.live));
+      await api('/api/attendance/face', { method: 'POST', body: form });
+      setSaved(true);
+      await updateToday((previous) => previous && { ...previous, faceEnrolled: true }, { revalidate: false });
+      setNotice('Face scan saved. You can clock in now.');
+    } catch (e) {
+      const err = e as ApiError;
+      if (err.status === 409) load();
+      setError(err.message);
+    } finally {
+      finishCapture();
+      setBusy(false);
+      submitting.current = false;
+    }
+  };
+
+  const submitLive = (result: FaceCaptureResult) => {
+    if (capture?.action === 'enroll') return void saveScan(result);
+    return void submit(result.photo, result.faceScore, undefined, result);
+  };
+
+  const submit = async (blob: Blob, faceScore: number, ticket?: string, live?: FaceCaptureResult) => {
     const location = latestLocation.current;
-    if (!capture || !capturing.current || !location || submitting.current) return;
+    if (!capture || capture.action === 'enroll' || !capturing.current || !location || submitting.current) return;
     submitting.current = true;
     setBusy(true);
     setSaved(false);
@@ -248,6 +306,12 @@ export default function CheckIn({ preview = false }: { preview?: boolean }) {
       // Basic mode has no ticket: the server accepts the on-device detection score instead.
       form.append('faceScore', String(faceScore));
       if (ticket) form.append('livenessTicket', ticket);
+      // Basic mode: the phone's live check and face embeddings, matched by the server against the saved scan.
+      if (live) {
+        form.append('embeddings', JSON.stringify(live.embeddings));
+        form.append('real', String(live.real));
+        form.append('live', String(live.live));
+      }
       if (capture.action === 'out') form.append('shiftId', String(capture.record.id));
       const { record } = await api<{ record: AttendanceRecord }>(`/api/attendance/check-${capture.action}`, { method: 'POST', body: form });
       await updateToday((previous) => ({ ...previous, date: previous?.date ?? record.date, record }), { revalidate: false });
@@ -281,22 +345,29 @@ export default function CheckIn({ preview = false }: { preview?: boolean }) {
           {!today ? (loadError ? 'Attendance unavailable' : 'Checking attendance…')
             : finished ? <>Day complete<span className="muted">Clocked out at {formatTime(record!.checkedOutAt!, timeZone)} · {formatDuration(record!.workMinutes)} worked</span></>
             : record ? <>Clocked in at {formatTime(record.checkedInAt, timeZone)}<span className="muted">{record.siteName ?? 'Work location'} · clock out when you leave</span></>
+            : needsScan ? <>Scan your face to get started<span className="muted">One time only. You’ll turn your head and blink so the app can recognise you at every clock-in.</span></>
             : <>Not clocked in yet<span className="muted">{rules ? `Shift ${formatClock(rules.shiftStart)}–${formatClock(rules.shiftEnd)} · clock in at your work location` : 'Take a selfie at your work location to clock in'}</span></>}
         </p>
         {record && <DayStatusTags record={record} />}
         {!today ? null
           : finished ? <button className="btn secondary block" disabled><Icon name="check" size={20} />Day complete</button>
-          : <button className="btn primary block" onClick={start}><Icon name="camera" size={20} />{record ? 'Clock out with selfie' : 'Clock in with selfie'}</button>}
+          : needsScan ? <button className="btn primary block" onClick={startScan}><Icon name="camera" size={20} />Scan my face</button>
+          : <button className="btn primary block" onClick={start}><Icon name="camera" size={20} />{record ? 'Clock out with face check' : 'Clock in with face check'}</button>}
       </section>}
+      {notice && !error && <p className="notice" role="status">{notice}</p>}
       {(error || loadError) && <div className="error" role="alert">{error || loadError?.message}{loadError && <button className="link" onClick={load}>Try again</button>}</div>}
       {intro === 'done' && <>
-        {record && <SelfieReceipt path={preview ? undefined : `/api/attendance/photo/${record.id}`} title="Check-in saved" detail={preview ? 'Sample attendance' : `${record.siteName ?? 'Work location'} · ${record.distanceM} m away`} />}
+        {record && (record.manual
+          ? <SelfieReceipt title="Check-in added by your manager" detail={record.siteName ?? 'Work location'} />
+          : <SelfieReceipt path={preview ? undefined : `/api/attendance/photo/${record.id}`} title="Check-in saved" detail={preview ? 'Sample attendance' : `${record.siteName ?? 'Work location'} · ${record.distanceM} m away`} />)}
         {record?.hasCheckoutPhoto && <SelfieReceipt path={preview ? undefined : `/api/attendance/photo/${record.id}?kind=checkout`} title="Check-out saved" detail={preview ? 'Sample attendance' : formatTime(record.checkedOutAt!, timeZone)} />}
         <div className="attendance-today"><span className="eyebrow">Today</span><TodayTimes record={record} timeZone={timeZone} /></div>
         <AttendanceLog preview={preview} />
       </>}
-      {capture && <Dialog label={capture.action === 'out' ? 'Selfie check-out' : 'Selfie check-in'} className="camera-dialog" onClose={cancel} dismissible={!busy}>
-        <CameraCapture basic={liveToday?.faceCheck === 'basic'} action={capture.action} shiftId={capture.action === 'out' ? capture.record.id : undefined} preview={preview} location={location} busy={busy} saved={saved} onLoaderReady={() => loaderReady.current?.()} onCapture={submit} onCancel={cancel} />
+      {capture && <Dialog label={capture.action === 'enroll' ? 'Face scan' : capture.action === 'out' ? 'Face check to clock out' : 'Face check to clock in'} className="camera-dialog" onClose={cancel} dismissible={!busy}>
+        {basic || capture.action === 'enroll'
+          ? <LiveFaceCapture purpose={capture.action} location={location} busy={busy} saved={saved} onLoaderReady={() => loaderReady.current?.()} onCapture={submitLive} onCancel={cancel} />
+          : <CameraCapture action={capture.action} shiftId={capture.action === 'out' ? capture.record.id : undefined} preview={preview} location={location} busy={busy} saved={saved} onLoaderReady={() => loaderReady.current?.()} onCapture={submit} onCancel={cancel} />}
       </Dialog>}
     </div>
   );

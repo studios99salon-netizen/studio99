@@ -1,41 +1,60 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { requireCap, teamScope } from './access';
-import { attendancePhoto, idParam, isJpeg, MAX_PHOTO_BYTES, presentRecord, type AttendanceRow } from './attendance';
-import { audit, presentAudit, type AuditRow } from './audit';
+import { forUsers, oversees, requireCap, teamFilter, teamUserIds } from './access';
+import { attendancePhoto, idParam, isJpeg, MAX_PHOTO_BYTES, photoResponse, presentRecord, withSiteNames, type AttendanceRow } from './attendance';
+import { audit, presentAudit } from './audit';
 import { requireAuth } from './auth';
 import { hashPassword } from './crypto';
-import { isEmbedding, unavailable, verifyFace } from './face-verifier';
+import { activeFaceModel } from './face-scan';
+import { basicFaceCheck, isEmbedding, unavailable, verifyFace } from './face-verifier';
 import { dateInTimezone, isValidDate, isValidTimezone } from './geo';
 import { healthReport } from './observe';
-import { text } from './protect';
-import { validateRules } from './rules';
+import { jsonBody, positiveId, text } from './protect';
+import { shiftDate, validateRules } from './rules';
 import { forgetPolicy, getPolicy } from './settings';
+import { byId, database, newUser, nowSeconds, type Database, type FaceDoc, type UserDoc } from './db';
+import { isDuplicate, type Doc, type Op } from './mongo';
 import type { AppEnv, Role } from './types';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD = 8;
 const MAX_PASSWORD = 128;
 
-interface UserRow {
-  id: number; email: string; name: string; role: Role; active: number; created_at: number; site_id: number | null; managed: string | null;
-  face_enrolled: number;
+const DOB_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** People with their face-scan status (what the old LEFT JOIN attendance_faces did). */
+async function withFaces(db: Database, users: UserDoc[]) {
+  const faces = await byId(db.attendance_faces, users.map((u) => u.id));
+  return users.map((u) => ({ user: u, face: faces.get(u.id) ?? null }));
 }
-const USER_SELECT = `SELECT u.id, u.email, u.name, u.role, u.active, u.created_at, u.site_id,
-  EXISTS (SELECT 1 FROM attendance_faces f WHERE f.user_id = u.id) AS face_enrolled,
-  (SELECT group_concat(m.site_id) FROM site_managers m WHERE m.user_id = u.id) AS managed FROM users u`;
-const presentUser = (u: UserRow) => ({
-  id: u.id, email: u.email, name: u.name, role: u.role, active: !!u.active, createdAt: u.created_at * 1000,
-  siteId: u.site_id, managedSiteIds: u.managed ? u.managed.split(',').map(Number) : [], faceEnrolled: !!u.face_enrolled,
-});
+
+/** A reference only counts when it was made by the engine this install checks faces with. */
+const presentUser = (env: Env) => ({ user: u, face }: { user: UserDoc; face: FaceDoc | null }) => {
+  const faceEnrolled = face?.model === activeFaceModel(env);
+  return {
+    id: u.id, email: u.email, name: u.name, role: u.role, active: !!u.active, createdAt: u.created_at * 1000,
+    siteId: u.site_id, managedSiteIds: u.managed_site_ids ?? [], faceEnrolled,
+    facePhoto: faceEnrolled && !!face?.photo_key, phone: u.phone ?? '', dateOfBirth: u.date_of_birth ?? null,
+  };
+};
+
+async function loadUser(db: Database, id: number) {
+  const user = await db.users.findOne({ _id: id });
+  return user ? (await withFaces(db, [user]))[0] : null;
+}
+
+/** YYYY-MM-DD between 1900 and today, or null to clear it. */
+function dateOfBirth(value: unknown): string | null {
+  if (value === null || value === '') return null;
+  if (typeof value !== 'string' || !DOB_RE.test(value) || !isValidDate(value)) bad('Enter a valid date of birth');
+  if (value < '1900-01-01' || value > new Date().toISOString().slice(0, 10)) bad('Enter a valid date of birth');
+  return value;
+}
 
 function bad(message: string): never {
   throw new HTTPException(400, { message });
 }
 
-async function body<T>(c: { req: { json: <J>() => Promise<J> } }): Promise<Partial<T>> {
-  return c.req.json<Partial<T>>().catch(() => ({}));
-}
 
 function password(value: unknown): string {
   const p = String(value ?? '');
@@ -44,13 +63,15 @@ function password(value: unknown): string {
   return p;
 }
 
-async function validSiteIds(db: D1Database, ids: unknown): Promise<number[]> {
+async function validSiteIds(db: Database, ids: unknown): Promise<number[]> {
   if (!Array.isArray(ids)) bad('Choose branches from the list');
-  const unique = [...new Set(ids.map(Number))];
-  if (unique.some((n) => !Number.isSafeInteger(n) || n <= 0) || unique.length > 50) bad('Choose branches from the list');
+  const parsed = ids.map(positiveId);
+  if (parsed.some((n) => n === null)) bad('Choose branches from the list');
+  const unique = [...new Set(parsed as number[])];
+  if (unique.length > 50) bad('Choose branches from the list');
   if (!unique.length) return [];
-  const { results } = await db.prepare(`SELECT id FROM sites WHERE id IN (${unique.map(() => '?').join(', ')})`).bind(...unique).all<{ id: number }>();
-  if (results.length !== unique.length) bad('One of those branches no longer exists');
+  const found = await db.sites.count({ _id: { $in: unique } });
+  if (found !== unique.length) bad('One of those branches no longer exists');
   return unique;
 }
 
@@ -59,16 +80,16 @@ admin.use('*', requireAuth);
 
 // ---- People ----
 admin.get('/users', requireCap('team.view'), async (c) => {
-  const scope = teamScope(c.get('user'), 'u.site_id');
-  const { results } = await c.env.DB.prepare(`${USER_SELECT} WHERE ${scope.sql} ORDER BY u.active DESC, u.name COLLATE NOCASE`)
-    .bind(...scope.binds).all<UserRow>();
-  return c.json({ users: results.map(presentUser) });
+  const db = database(c.env);
+  const users = await db.users.find(teamFilter(c.get('user')), { sort: { active: -1, name: 1 }, nocase: true });
+  return c.json({ users: (await withFaces(db, users)).map(presentUser(c.env)) });
 });
 
 admin.put('/users/:id/face', requireCap('users.manage'), async (c) => {
+  if (basicFaceCheck(c.env)) throw new HTTPException(409, { message: 'Employees scan their own face in Attendance. You can reset a scan here.' });
   const id = idParam(c.req.param('id'));
-  const db = c.env.DB;
-  const person = await db.prepare('SELECT name FROM users WHERE id = ? AND active = 1').bind(id).first<{ name: string }>();
+  const db = database(c.env);
+  const person = await db.users.findOne({ _id: id, active: true });
   if (!person) throw new HTTPException(404, { message: 'Active account not found' });
   const form = await c.req.formData().catch(() => null);
   const photo = form?.get('photo');
@@ -80,134 +101,163 @@ admin.put('/users/:id/face', requireCap('users.manage'), async (c) => {
   const result = await verifyFace(c.env, '/enroll', request) as { embedding?: unknown } | null;
   if (!isEmbedding(result?.embedding)) throw unavailable();
   await db.batch([
-    db.prepare(`INSERT INTO attendance_faces (user_id, version, embedding) VALUES (?, ?, ?)
-      ON CONFLICT(user_id) DO UPDATE SET version = excluded.version, embedding = excluded.embedding`)
-      .bind(id, crypto.randomUUID(), JSON.stringify(result.embedding)),
-    db.prepare('DELETE FROM attendance_liveness WHERE user_id = ?').bind(id),
+    db.attendance_faces.replaceOne({ _id: id }, {
+      user_id: id, version: crypto.randomUUID(), embedding: JSON.stringify(result.embedding), model: 'sface', photo_key: null, enrolled_at: nowSeconds(),
+    }, { upsert: true }),
+    db.attendance_liveness.deleteOne({ _id: id }),
     audit(db, c.get('user'), { action: 'face.enroll', entity: 'user', entityId: id, summary: `Set face verification for ${person.name}` }),
   ]);
   return c.json({ faceEnrolled: true });
 });
 
+/** The front-facing photo from an employee's own face scan, so an admin can check who enrolled. */
+admin.get('/users/:id/face/photo', requireCap('users.manage'), async (c) => {
+  const id = idParam(c.req.param('id'));
+  const row = await database(c.env).attendance_faces.findOne({ _id: id });
+  if (!row?.photo_key) throw new HTTPException(404, { message: 'No face scan photo' });
+  return photoResponse(c.env, row.photo_key);
+});
+
 admin.delete('/users/:id/face', requireCap('users.manage'), async (c) => {
   const id = idParam(c.req.param('id'));
-  const db = c.env.DB;
+  const db = database(c.env);
+  const found = await loadUser(db, id);
+  if (!found) throw new HTTPException(404, { message: 'User not found' });
+  const person = { name: found.user.name, photo_key: found.face?.photo_key ?? null };
   await db.batch([
-    db.prepare('DELETE FROM attendance_faces WHERE user_id = ?').bind(id),
-    db.prepare('DELETE FROM attendance_liveness WHERE user_id = ?').bind(id),
-    audit(db, c.get('user'), { action: 'face.remove', entity: 'user', entityId: id, summary: 'Removed attendance face reference' }),
+    db.attendance_faces.deleteOne({ _id: id }),
+    db.attendance_liveness.deleteOne({ _id: id }),
+    audit(db, c.get('user'), { action: 'face.remove', entity: 'user', entityId: id, summary: `Reset ${person.name}’s face scan` }),
   ]);
+  if (person.photo_key) c.executionCtx.waitUntil(c.env.PHOTOS.delete(person.photo_key).catch(() => {}));
   return c.json({ faceEnrolled: false });
 });
 
 admin.post('/users', requireCap('users.manage'), async (c) => {
-  const b = await body<{ email: string; name: string; password: string; role: Role; siteId: number | null }>(c);
+  const b = await jsonBody<{ email: string; name: string; password: string; role: Role; siteId: number | null; phone: string; dateOfBirth: string | null }>(c);
   const email = text(b.email, 'Email', { max: 254 }).toLowerCase();
   const name = text(b.name, 'Name', { max: 100 });
   const pw = password(b.password);
   const role: Role = b.role === 'admin' ? 'admin' : 'staff';
   if (!EMAIL_RE.test(email)) bad('Enter a valid email');
-  const db = c.env.DB;
+  const dob = b.dateOfBirth === undefined ? null : dateOfBirth(b.dateOfBirth);
+  const db = database(c.env);
   const siteId = b.siteId === undefined || b.siteId === null ? null : (await validSiteIds(db, [b.siteId]))[0];
   const { hash, salt } = await hashPassword(pw);
+  const id = await db.nextId('users');
   try {
-    const [inserted] = await db.batch<UserRow>([
-      db.prepare('INSERT INTO users (email, name, password_hash, salt, role, site_id) VALUES (?, ?, ?, ?, ?, ?) RETURNING id, email, name, role, active, created_at, site_id, NULL AS managed')
-        .bind(email, name, hash, salt, role, siteId),
-      // Same transaction as the insert; the new id is looked up by the (unique) email.
-      db.prepare(
-        `INSERT INTO audit_log (actor_id, actor_name, action, entity, entity_id, summary, after_json)
-         VALUES (?, ?, 'user.create', 'user', (SELECT id FROM users WHERE email = ?), ?, ?)`,
-      ).bind(c.get('user').id, c.get('user').name, email, `Created ${role === 'admin' ? 'admin' : 'staff'} account for ${name} (${email})`, JSON.stringify({ email, name, role, siteId })),
+    await db.batch([
+      db.users.insertOne(newUser({ _id: id, email, name, password_hash: hash, salt, role, site_id: siteId, date_of_birth: dob })),
+      audit(db, c.get('user'), {
+        action: 'user.create', entity: 'user', entityId: id,
+        summary: `Created ${role === 'admin' ? 'admin' : 'staff'} account for ${name} (${email})`, after: { email, name, role, siteId },
+      }),
     ]);
-    return c.json({ user: presentUser(inserted.results[0]) }, 201);
   } catch (err) {
-    if (String(err).includes('UNIQUE')) throw new HTTPException(409, { message: 'A user with this email already exists' });
+    if (isDuplicate(err)) throw new HTTPException(409, { message: 'A user with this email already exists' });
     throw err;
   }
+  return c.json({ user: presentUser(c.env)((await loadUser(db, id))!) }, 201);
 });
 
 admin.patch('/users/:id', requireCap('users.manage'), async (c) => {
   const id = idParam(c.req.param('id'));
   const me = c.get('user');
-  const b = await body<{ name: string; role: Role; active: boolean; password: string; siteId: number | null; managedSiteIds: number[]; reason: string }>(c);
-  const db = c.env.DB;
-  const before = await db.prepare(`${USER_SELECT} WHERE u.id = ?`).bind(id).first<UserRow>();
+  const b = await jsonBody<{ name: string; role: Role; active: boolean; password: string; siteId: number | null; managedSiteIds: number[]; dateOfBirth: string | null; reason: string }>(c);
+  const db = database(c.env);
+  const before = await loadUser(db, id);
   if (!before) throw new HTTPException(404, { message: 'User not found' });
 
   if (id === me.id && (b.active === false || b.role === 'staff')) bad('You cannot deactivate or demote your own account');
-  const stmts: D1PreparedStatement[] = [];
+  const set: Doc = {};
+  const extra: Op<unknown>[] = [];
   const changes: string[] = [];
   const after: Record<string, unknown> = {};
   if (b.name !== undefined) {
     const name = text(b.name, 'Name', { max: 100 });
-    stmts.push(db.prepare('UPDATE users SET name = ? WHERE id = ?').bind(name, id));
+    set.name = name;
     changes.push(`renamed to ${name}`); after.name = name;
   }
   if (b.role !== undefined) {
     if (b.role !== 'admin' && b.role !== 'staff') bad('Invalid role');
-    stmts.push(db.prepare('UPDATE users SET role = ? WHERE id = ?').bind(b.role, id));
+    set.role = b.role;
     changes.push(b.role === 'admin' ? 'made an admin' : 'made staff'); after.role = b.role;
   }
   if (b.active !== undefined) {
-    stmts.push(db.prepare('UPDATE users SET active = ? WHERE id = ?').bind(b.active ? 1 : 0, id));
-    if (!b.active) stmts.push(db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id));
+    set.active = !!b.active;
+    if (!b.active) extra.push(db.sessions.deleteMany({ user_id: id }));
     changes.push(b.active ? 'reactivated' : 'deactivated'); after.active = !!b.active;
   }
   if (b.password !== undefined) {
     const { hash, salt } = await hashPassword(password(b.password));
-    stmts.push(db.prepare('UPDATE users SET password_hash = ?, salt = ? WHERE id = ?').bind(hash, salt, id));
-    stmts.push(db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id)); // sign out everywhere after a reset
+    set.password_hash = hash; set.salt = salt;
+    extra.push(db.sessions.deleteMany({ user_id: id })); // sign out everywhere after a reset
     changes.push('password reset');
   }
   if (b.siteId !== undefined) {
     const siteId = b.siteId === null ? null : (await validSiteIds(db, [b.siteId]))[0];
-    stmts.push(db.prepare('UPDATE users SET site_id = ? WHERE id = ?').bind(siteId, id));
+    set.site_id = siteId;
     changes.push('home branch changed'); after.siteId = siteId;
   }
   if (b.managedSiteIds !== undefined) {
     const ids = await validSiteIds(db, b.managedSiteIds);
-    stmts.push(db.prepare('DELETE FROM site_managers WHERE user_id = ?').bind(id));
-    for (const siteId of ids) stmts.push(db.prepare('INSERT INTO site_managers (user_id, site_id) VALUES (?, ?)').bind(id, siteId));
+    set.managed_site_ids = ids;
     changes.push(ids.length ? `manages ${ids.length} branch${ids.length === 1 ? '' : 'es'}` : 'no longer a manager'); after.managedSiteIds = ids;
   }
-  if (stmts.length) {
-    stmts.push(audit(db, me, {
-      action: 'user.update', entity: 'user', entityId: id, summary: `${before.name}: ${changes.join(', ')}`,
-      before: presentUser(before), after, reason: typeof b.reason === 'string' ? b.reason : null,
-    }));
-    await db.batch(stmts);
+  if (b.dateOfBirth !== undefined) {
+    const dob = dateOfBirth(b.dateOfBirth);
+    set.date_of_birth = dob;
+    changes.push(dob ? 'date of birth set' : 'date of birth cleared'); after.dateOfBirth = dob;
   }
-  const row = await db.prepare(`${USER_SELECT} WHERE u.id = ?`).bind(id).first<UserRow>();
-  return c.json({ user: presentUser(row!) });
+  if (changes.length) {
+    await db.batch([
+      db.users.updateOne({ _id: id }, { $set: set }),
+      ...extra,
+      audit(db, me, {
+        action: 'user.update', entity: 'user', entityId: id, summary: `${before.user.name}: ${changes.join(', ')}`,
+        before: presentUser(c.env)(before), after, reason: typeof b.reason === 'string' ? b.reason : null,
+      }),
+    ]);
+  }
+  return c.json({ user: presentUser(c.env)((await loadUser(db, id))!) });
 });
 
 // ---- Sites (allowed check-in locations) ----
+const presentSite = (s: { id: number; name: string; lat: number; lng: number; radius_m: number }) => ({ id: s.id, name: s.name, lat: s.lat, lng: s.lng, radiusM: s.radius_m });
 admin.get('/sites', requireCap('team.view'), async (c) => {
-  const { results } = await c.env.DB.prepare('SELECT id, name, lat, lng, radius_m AS radiusM FROM sites ORDER BY name').all();
-  return c.json({ sites: results });
+  const sites = await database(c.env).sites.find({}, { sort: { name: 1 } });
+  return c.json({ sites: sites.map(presentSite) });
 });
 
 admin.post('/sites', requireCap('sites.manage'), async (c) => {
-  const b = await body<{ name: string; lat: number; lng: number; radiusM: number }>(c);
+  const b = await jsonBody<{ name: string; lat: number; lng: number; radiusM: number }>(c);
   const name = text(b.name, 'Name', { max: 120 });
   const lat = Number(b.lat), lng = Number(b.lng), radius = Math.round(Number(b.radiusM ?? 150));
   if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lng) || Math.abs(lng) > 180) bad('Enter a valid latitude and longitude');
   if (!Number.isFinite(radius) || radius < 20 || radius > 5000) bad('Radius must be between 20 and 5000 metres');
-  const db = c.env.DB;
-  const site = await db.prepare('INSERT INTO sites (name, lat, lng, radius_m) VALUES (?, ?, ?, ?) RETURNING id, name, lat, lng, radius_m AS radiusM')
-    .bind(name, lat, lng, radius).first<{ id: number }>();
-  await audit(db, c.get('user'), { action: 'site.create', entity: 'site', entityId: site!.id, summary: `Added work location ${name} (${radius} m)`, after: site }).run();
+  const db = database(c.env);
+  const id = await db.nextId('sites');
+  const site = presentSite({ id, name, lat, lng, radius_m: radius });
+  await db.batch([
+    db.sites.insertOne({ _id: id, name, lat, lng, radius_m: radius }),
+    audit(db, c.get('user'), { action: 'site.create', entity: 'site', entityId: id, summary: `Added work location ${name} (${radius} m)`, after: site }),
+  ]);
   return c.json({ site }, 201);
 });
 
 admin.delete('/sites/:id', requireCap('sites.manage'), async (c) => {
   const id = idParam(c.req.param('id'));
-  const db = c.env.DB;
-  const site = await db.prepare('SELECT id, name, lat, lng, radius_m AS radiusM FROM sites WHERE id = ?').bind(id).first<{ name: string }>();
-  if (!site) return c.json({ ok: true });
+  const db = database(c.env);
+  const found = await db.sites.findOne({ _id: id });
+  if (!found) return c.json({ ok: true });
+  const site = presentSite(found);
+  // What the old foreign keys did: people, records and invites keep existing without the branch; managers lose it.
   await db.batch([
-    db.prepare('DELETE FROM sites WHERE id = ?').bind(id),
+    db.sites.deleteOne({ _id: id }),
+    db.users.updateMany({ site_id: id }, { $set: { site_id: null } }),
+    db.users.updateMany({ managed_site_ids: id }, { $pull: { managed_site_ids: id } }),
+    db.attendance.updateMany({ site_id: id }, { $set: { site_id: null } }),
+    db.employee_invites.updateMany({ site_id: id }, { $set: { site_id: null } }),
     audit(db, c.get('user'), { action: 'site.delete', entity: 'site', entityId: id, summary: `Removed work location ${site.name}`, before: site }),
   ]);
   return c.json({ ok: true });
@@ -220,22 +270,22 @@ admin.get('/settings', requireCap('team.view'), async (c) => {
 });
 
 admin.put('/settings', requireCap('settings.manage'), async (c) => {
-  const b = await body<{ timezone: string; rules: Record<string, unknown> }>(c);
+  const b = await jsonBody<{ timezone: string; rules: Record<string, unknown> }>(c);
   const before = await getPolicy(c.env);
-  const db = c.env.DB;
-  const stmts: D1PreparedStatement[] = [];
+  const db = database(c.env);
+  const stmts: Op<unknown>[] = [];
   const after: Record<string, unknown> = {};
   if (b.timezone !== undefined) {
     const tz = String(b.timezone).trim();
     if (!isValidTimezone(tz)) bad('Unknown timezone');
-    stmts.push(db.prepare("INSERT INTO settings (key, value) VALUES ('timezone', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(tz));
+    stmts.push(db.settings.replaceOne({ _id: 'timezone' }, { value: tz }, { upsert: true }));
     after.timezone = tz;
   }
   if (b.rules !== undefined) {
     if (typeof b.rules !== 'object' || b.rules === null) bad('Invalid rules');
     let rules;
     try { rules = validateRules(b.rules, before.rules); } catch (e) { bad((e as Error).message); }
-    stmts.push(db.prepare("INSERT INTO settings (key, value) VALUES ('rules', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(rules)));
+    stmts.push(db.settings.replaceOne({ _id: 'rules' }, { value: JSON.stringify(rules) }, { upsert: true }));
     after.rules = rules;
   }
   if (!stmts.length) bad('Nothing to save');
@@ -255,40 +305,118 @@ admin.get('/attendance', requireCap('team.view'), async (c) => {
   const policy = await getPolicy(c.env);
   const q = c.req.query('date');
   const date = isValidDate(q) ? q : dateInTimezone(new Date(), policy.timezone);
-  const db = c.env.DB;
-  const scope = teamScope(c.get('user'), 'u.site_id');
-  const [{ results: rows }, { results: users }] = await Promise.all([
-    db.prepare(
-      `SELECT a.*, s.name AS site_name, u.name AS user_name, u.email AS user_email
-       FROM attendance a JOIN users u ON u.id = a.user_id LEFT JOIN sites s ON s.id = a.site_id
-       WHERE a.date = ? AND ${scope.sql} ORDER BY a.checked_in_at`,
-    ).bind(date, ...scope.binds).all<AttendanceRow & { site_name: string | null; user_name: string; user_email: string }>(),
-    db.prepare(`SELECT u.id, u.name, u.email FROM users u WHERE u.active = 1 AND ${scope.sql} ORDER BY u.name COLLATE NOCASE`)
-      .bind(...scope.binds).all<{ id: number; name: string; email: string }>(),
+  const db = database(c.env);
+  const team = await teamUserIds(db, c.get('user'));
+  const [records, users, leave] = await db.batch([
+    db.attendance.find({ date, ...forUsers(team) }, { sort: { checked_in_at: 1 } }),
+    db.users.find({ active: true, ...forUsers(team, '_id') }, { sort: { name: 1 }, nocase: true }),
+    // Approved leave or work-from-home covering this day, so those people are not counted as absent.
+    db.requests.find({ status: 'approved', type: { $in: ['leave', 'remote'] }, start_date: { $lte: date }, end_date: { $gte: date }, ...forUsers(team) }),
   ]);
+  const people = await byId(db.users, records.map((r) => r.user_id));
+  const rows = (await withSiteNames(db, records)).filter((r) => people.has(r.user_id))
+    .map((r) => ({ ...r, user_name: people.get(r.user_id)!.name, user_email: people.get(r.user_id)!.email }));
   const now = Math.floor(Date.now() / 1000);
   const present = rows.map((r) => ({ user: { id: r.user_id, name: r.user_name, email: r.user_email }, record: presentRecord(r, policy, now) }));
   const presentIds = new Set(rows.map((r) => r.user_id));
-  const absent = users.filter((u) => !presentIds.has(u.id));
+  const away = new Map<number, 'leave' | 'remote'>();
+  for (const r of leave) if (away.get(r.user_id) !== 'leave') away.set(r.user_id, r.type as 'leave' | 'remote'); // leave wins over remote
+  const notIn = users.filter((u) => !presentIds.has(u.id)).map((u) => ({ id: u.id, name: u.name, email: u.email }));
+  const absent = notIn.filter((u) => !away.has(u.id));
+  const onLeave = notIn.filter((u) => away.has(u.id)).map((u) => ({ ...u, type: away.get(u.id)! }));
   return c.json({
-    date, timezone: policy.timezone, rules: policy.rules, present, absent,
+    date, timezone: policy.timezone, rules: policy.rules, present, absent, onLeave,
     summary: {
-      present: present.length, absent: absent.length,
+      present: present.length, absent: absent.length, onLeave: onLeave.length,
       late: present.filter((p) => p.record.status.late).length,
       missedCheckout: present.filter((p) => p.record.status.missedCheckout).length,
     },
   });
 });
 
+/** Epoch seconds from a millisecond timestamp in a JSON body. */
+function bodySeconds(value: unknown, label: string): number {
+  const n = typeof value === 'number' ? value : NaN;
+  if (!Number.isFinite(n) || n <= 0) bad(`${label} is not a valid time`);
+  return Math.floor(n / 1000);
+}
+
+/**
+ * Records a day for someone who could not clock in themselves (a dead phone, no GPS, a face check that would not
+ * pass). A reason is required and kept in the audit history; the record is marked as added by hand everywhere.
+ */
+admin.post('/attendance', requireCap('attendance.correct'), async (c) => {
+  const me = c.get('user');
+  const b = await jsonBody<{ userId: unknown; date: unknown; checkedInAt: unknown; checkedOutAt: unknown; reason: unknown }>(c);
+  const userId = positiveId(b.userId);
+  if (userId === null) bad('Choose a member of your team');
+  const date = typeof b.date === 'string' ? b.date : '';
+  if (!isValidDate(date)) bad('Choose a valid date');
+  const reason = text(b.reason, 'Reason', { min: 5, max: 300 });
+  const inAt = bodySeconds(b.checkedInAt, 'Check-in');
+  const outAt = b.checkedOutAt === undefined || b.checkedOutAt === null ? null : bodySeconds(b.checkedOutAt, 'Check-out');
+
+  const db = database(c.env);
+  const person = await db.users.findOne({ _id: userId, active: true });
+  if (!person || !oversees(me, person.site_id)) throw new HTTPException(404, { message: 'Active team member not found' });
+  if (person.id === me.id && me.access !== 'admin') throw new HTTPException(403, { message: 'Ask another manager or the owner to add your own attendance' });
+
+  const policy = await getPolicy(c.env);
+  const now = Math.floor(Date.now() / 1000);
+  if (date > dateInTimezone(new Date(), policy.timezone)) bad('Attendance cannot be added for a future date');
+  if (inAt > now + 60 || (outAt !== null && outAt > now + 60)) bad('Times cannot be in the future');
+  if (outAt !== null && outAt <= inAt) bad('Check-out must be after check-in');
+  if (outAt !== null && outAt - inAt > 24 * 3600) bad('A shift cannot be longer than 24 hours');
+  const inDay = new Date(inAt * 1000);
+  if (dateInTimezone(inDay, policy.timezone) !== date && shiftDate(inDay, policy.rules, policy.timezone) !== date) {
+    bad('The check-in time must fall on the chosen date');
+  }
+  // A shift left open counts as running until the open-shift limit, so a hand-added day never overlaps a real one.
+  const overlap = await db.attendance.findOne({
+    user_id: person.id,
+    $or: [
+      { date },
+      { checked_in_at: { $lt: outAt ?? inAt + 1 }, $expr: { $gt: [{ $ifNull: ['$checked_out_at', { $add: ['$checked_in_at', policy.rules.maxOpenHours * 3600] }] }, inAt] } },
+    ],
+  });
+  if (overlap) {
+    throw new HTTPException(409, { message: overlap.date === date ? `${person.name} already has attendance for this date. Use Correct to change it.` : `Those times overlap ${person.name}’s shift on ${overlap.date}.` });
+  }
+
+  const fmt = (s: number | null) => (s === null ? 'none' : new Intl.DateTimeFormat('en-US', { timeZone: policy.timezone, hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(s * 1000)));
+  const record: AttendanceRow = {
+    // No selfie or GPS fix: the photo key stays empty (photo routes answer 404) and location fields are zero.
+    id: await db.nextId('attendance'), user_id: person.id, date, checked_in_at: inAt, checked_out_at: outAt, photo_key: '', lat: 0, lng: 0,
+    accuracy_m: 0, site_id: person.site_id, distance_m: 0, face_score: 0, checkout_photo_key: null, corrected_at: now, source: 'manual',
+  };
+  try {
+    const { id, ...fields } = record;
+    await db.batch([
+      db.attendance.insertOne({ _id: id, ...fields }),
+      audit(db, me, {
+        action: 'attendance.add', entity: 'attendance', entityId: id,
+        summary: `Added ${person.name}’s ${date} by hand: in ${fmt(inAt)}, out ${fmt(outAt)}`,
+        after: { userId: person.id, date, checkedInAt: inAt, checkedOutAt: outAt }, reason,
+      }),
+    ]);
+  } catch (err) {
+    if (isDuplicate(err)) throw new HTTPException(409, { message: `${person.name} already has attendance for this date. Use Correct to change it.` });
+    throw err;
+  }
+  const [row] = await withSiteNames(db, [record]);
+  return c.json({ record: presentRecord(row, policy, now) }, 201);
+});
+
 /** Fixes a person's times (e.g. a forgotten clock-out). A reason is required and kept in the audit history. */
 admin.patch('/attendance/:id', requireCap('attendance.correct'), async (c) => {
   const id = idParam(c.req.param('id'));
   const me = c.get('user');
-  const b = await body<{ checkedInAt: number; checkedOutAt: number | null; reason: string }>(c);
+  const b = await jsonBody<{ checkedInAt: number; checkedOutAt: number | null; reason: string }>(c);
   const reason = text(b.reason, 'Reason', { min: 5, max: 300 });
-  const db = c.env.DB;
-  const row = await db.prepare('SELECT a.*, u.name AS user_name, u.site_id AS user_site FROM attendance a JOIN users u ON u.id = a.user_id WHERE a.id = ?')
-    .bind(id).first<AttendanceRow & { user_name: string; user_site: number | null }>();
+  const db = database(c.env);
+  const record = await db.attendance.findOne({ _id: id });
+  const owner = record ? await db.users.findOne({ _id: record.user_id }) : null;
+  const row = record && owner ? { ...record, user_name: owner.name, user_site: owner.site_id } : null;
   if (!row || (me.access !== 'admin' && !(row.user_site !== null && me.managedSiteIds.includes(row.user_site)))) throw new HTTPException(404, { message: 'Record not found' });
   if (row.user_id === me.id && me.access !== 'admin') throw new HTTPException(403, { message: 'Ask another manager or the owner to correct your own attendance' });
 
@@ -307,22 +435,24 @@ admin.patch('/attendance/:id', requireCap('attendance.correct'), async (c) => {
 
   const policy = await getPolicy(c.env);
   const fmt = (s: number | null) => (s === null ? 'none' : new Intl.DateTimeFormat('en-US', { timeZone: policy.timezone, hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(s * 1000)));
-  const [updated] = await db.batch<AttendanceRow>([
-    db.prepare('UPDATE attendance SET checked_in_at = ?, checked_out_at = ?, corrected_at = ? WHERE id = ? RETURNING *').bind(inAt, outAt, now, id),
+  const [updated] = await db.batch([
+    db.attendance.findOneAndUpdate({ _id: id }, { $set: { checked_in_at: inAt, checked_out_at: outAt, corrected_at: now } }),
     audit(db, me, {
       action: 'attendance.correct', entity: 'attendance', entityId: id,
       summary: `Corrected ${row.user_name}’s ${row.date}: in ${fmt(row.checked_in_at)} → ${fmt(inAt)}, out ${fmt(row.checked_out_at)} → ${fmt(outAt)}`,
       before: { checkedInAt: row.checked_in_at, checkedOutAt: row.checked_out_at }, after: { checkedInAt: inAt, checkedOutAt: outAt }, reason,
     }),
   ]);
-  const site = row.site_id ? await db.prepare('SELECT name FROM sites WHERE id = ?').bind(row.site_id).first<{ name: string }>() : null;
-  return c.json({ record: presentRecord({ ...updated.results[0], site_name: site?.name ?? null }, policy, now) });
+  const [withSite] = await withSiteNames(db, [updated!]);
+  return c.json({ record: presentRecord(withSite, policy, now) });
 });
 
 admin.get('/photo/:id', requireCap('team.view'), async (c) => {
-  const row = await c.env.DB.prepare(`SELECT a.photo_key, a.checkout_photo_key, a.checked_out_at, u.site_id
-    FROM attendance a JOIN users u ON u.id = a.user_id WHERE a.id = ?`)
-    .bind(idParam(c.req.param('id'))).first<Pick<AttendanceRow, 'photo_key' | 'checkout_photo_key' | 'checked_out_at' | 'site_id'>>();
+  const db = database(c.env);
+  const record = await db.attendance.findOne({ _id: idParam(c.req.param('id')) });
+  const owner = record ? await db.users.findOne({ _id: record.user_id }) : null;
+  // Scoped by the person's home branch, not the branch they clocked in at.
+  const row = record && owner ? { ...record, site_id: owner.site_id } : null;
   const me = c.get('user');
   if (!row || (me.access !== 'admin' && !(row.site_id !== null && me.managedSiteIds.includes(row.site_id)))) throw new HTTPException(404, { message: 'Photo not found' });
   return attendancePhoto(c, row);
@@ -339,18 +469,19 @@ admin.get('/export.csv', requireCap('attendance.export'), async (c) => {
   if (!isValidDate(from) || !isValidDate(to) || from > to) bad('Choose a valid date range');
   if ((Date.parse(to) - Date.parse(from)) / 86_400_000 > 366) bad('Export at most one year at a time');
   const policy = await getPolicy(c.env);
-  const db = c.env.DB;
+  const db = database(c.env);
   const me = c.get('user');
-  const scope = teamScope(me, 'u.site_id');
-  const { results } = await db.prepare(
-    `SELECT a.*, u.name AS user_name, u.email AS user_email, s.name AS site_name
-     FROM attendance a JOIN users u ON u.id = a.user_id LEFT JOIN sites s ON s.id = a.site_id
-     WHERE a.date BETWEEN ? AND ? AND ${scope.sql} ORDER BY a.date, u.name COLLATE NOCASE`,
-  ).bind(from, to, ...scope.binds).all<AttendanceRow & { user_name: string; user_email: string; site_name: string | null }>();
+  const team = await teamUserIds(db, me);
+  const records = await db.attendance.find({ date: { $gte: from, $lte: to }, ...forUsers(team) });
+  const people = await byId(db.users, records.map((r) => r.user_id));
+  const nocase = new Intl.Collator('en', { sensitivity: 'base' });
+  const results = (await withSiteNames(db, records)).filter((r) => people.has(r.user_id))
+    .map((r) => ({ ...r, user_name: people.get(r.user_id)!.name, user_email: people.get(r.user_id)!.email }))
+    .sort((a, b) => a.date.localeCompare(b.date) || nocase.compare(a.user_name, b.user_name));
   const time = new Intl.DateTimeFormat('en-GB', { timeZone: policy.timezone, hour: '2-digit', minute: '2-digit' });
   const now = Math.floor(Date.now() / 1000);
   const lines = [
-    ['Date', 'Check-in time', 'Check-out time', 'Work hours', 'Day type', 'Late (min)', 'Left early (min)', 'Overtime (min)', 'Missed check-out', 'Corrected', 'Name', 'Email', 'Site', 'Distance (m)', 'GPS accuracy (m)', 'Face score'].join(','),
+    ['Date', 'Check-in time', 'Check-out time', 'Work hours', 'Day type', 'Late (min)', 'Left early (min)', 'Overtime (min)', 'Missed check-out', 'Corrected', 'Name', 'Email', 'Site', 'Distance (m)', 'GPS accuracy (m)', 'Face score', 'Added by hand'].join(','),
     ...results.map((r) => {
       const p = presentRecord(r, policy, now);
       return [
@@ -359,11 +490,13 @@ admin.get('/export.csv', requireCap('attendance.export'), async (c) => {
         p.workMinutes === null ? '' : (p.workMinutes / 60).toFixed(2),
         p.status.dayType ?? '', p.status.lateMinutes || '', p.status.earlyLeaveMinutes || '', p.status.overtimeMinutes || '',
         p.status.missedCheckout ? 'yes' : '', p.corrected ? 'yes' : '',
-        r.user_name, r.user_email, r.site_name, Math.round(r.distance_m), Math.round(r.accuracy_m), r.face_score.toFixed(2),
+        r.user_name, r.user_email, r.site_name,
+        // A day added by hand has no GPS fix or face check, so those cells stay empty rather than reading 0.
+        ...(p.manual ? ['', '', '', 'yes'] : [Math.round(r.distance_m), Math.round(r.accuracy_m), r.face_score.toFixed(2), '']),
       ].map(csvCell).join(',');
     }),
   ];
-  await audit(db, me, { action: 'attendance.export', entity: 'export', summary: `Exported ${results.length} attendance records, ${from} to ${to}`, after: { from, to, rows: results.length } }).run();
+  await audit(db, me, { action: 'attendance.export', entity: 'export', summary: `Exported ${results.length} attendance records, ${from} to ${to}`, after: { from, to, rows: results.length } });
   return new Response(lines.join('\r\n') + '\r\n', {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
@@ -377,33 +510,31 @@ admin.get('/export.csv', requireCap('attendance.export'), async (c) => {
 admin.get('/audit', requireCap('audit.view'), async (c) => {
   const entity = c.req.query('entity');
   const before = Number(c.req.query('before') ?? 0);
-  const where: string[] = [];
-  const binds: (string | number)[] = [];
-  if (entity) { where.push('entity = ?'); binds.push(entity); }
+  const filter: Doc = {};
+  if (entity) filter.entity = entity;
   const entityId = Number(c.req.query('entityId') ?? 0);
-  if (entityId > 0) { where.push('entity_id = ?'); binds.push(entityId); }
-  if (Number.isSafeInteger(before) && before > 0) { where.push('id < ?'); binds.push(before); }
-  const { results } = await c.env.DB.prepare(
-    `SELECT * FROM audit_log ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY id DESC LIMIT 51`,
-  ).bind(...binds).all<AuditRow>();
+  if (entityId > 0) filter.entity_id = entityId;
+  if (Number.isSafeInteger(before) && before > 0) filter._id = { $lt: before };
+  const results = await database(c.env).audit_log.find(filter, { sort: { _id: -1 }, limit: 51 });
   const page = results.slice(0, 50);
   return c.json({ entries: page.map(presentAudit), next: results.length > 50 ? page[page.length - 1].id : null });
 });
 
 admin.get('/system', requireCap('audit.view'), async (c) => {
-  const db = c.env.DB;
+  const db = database(c.env);
   const policy = await getPolicy(c.env);
   const now = Math.floor(Date.now() / 1000);
-  const [health, counts] = await Promise.all([
+  const [health, [activeUsers, sessions, missedCheckouts, failedLogins24h, changes24h]] = await Promise.all([
     healthReport(c.env),
-    db.prepare(
-      `SELECT (SELECT COUNT(*) FROM users WHERE active = 1) AS activeUsers,
-              (SELECT COUNT(*) FROM sessions WHERE expires_at > ?) AS sessions,
-              (SELECT COUNT(*) FROM attendance WHERE checked_out_at IS NULL AND checked_in_at < ?) AS missedCheckouts,
-              (SELECT COUNT(*) FROM login_failures WHERE at > ?) AS failedLogins24h,
-              (SELECT COUNT(*) FROM audit_log WHERE at > ?) AS changes24h`,
-    ).bind(now, now - policy.rules.maxOpenHours * 3600, now - 86_400, now - 86_400).first(),
+    db.batch([
+      db.users.count({ active: true }),
+      db.sessions.count({ expires_at: { $gt: now } }),
+      db.attendance.count({ checked_out_at: null, checked_in_at: { $lt: now - policy.rules.maxOpenHours * 3600 } }),
+      db.login_failures.count({ at: { $gt: now - 86_400 } }),
+      db.audit_log.count({ at: { $gt: now - 86_400 } }),
+    ]),
   ]);
+  const counts = { activeUsers, sessions, missedCheckouts, failedLogins24h, changes24h };
   return c.json({ health, counts, checkedAt: now * 1000 });
 });
 

@@ -6,7 +6,8 @@ import type { AttendanceRecord, Rules } from './api';
 /** `basic`: one selfie checked by on-device face detection. `verified`: server liveness and face match. */
 export type FaceCheckMode = 'basic' | 'verified';
 /** `timezone` is the salon's, so times read the same on every phone and on the admin screens. */
-export interface TodayAttendance { date: string; timezone?: string; record: AttendanceRecord | null; rules?: Rules; faceCheck?: FaceCheckMode }
+/** `faceEnrolled`: the person has a face reference for the active mode (their own face scan in basic mode). */
+export interface TodayAttendance { date: string; timezone?: string; record: AttendanceRecord | null; rules?: Rules; faceCheck?: FaceCheckMode; faceEnrolled?: boolean }
 export function useTodayAttendance(enabled = true) {
   return useSWR<TodayAttendance, Error>(enabled ? '/api/attendance/today' : null);
 }

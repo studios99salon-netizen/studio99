@@ -1,10 +1,18 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { pbkdf2Sync, randomBytes } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { register } from 'node:module';
 import { parseArgs } from 'node:util';
-import { validateRules } from '../worker/rules.ts';
+
+// Worker modules import each other without extensions (bundler style); let Node's type stripping find the .ts file.
+register(`data:text/javascript,${encodeURIComponent(`
+export async function resolve(specifier, context, next) {
+  try { return await next(specifier, context); } catch (err) {
+    if (err?.code !== 'ERR_MODULE_NOT_FOUND' || !/^\\.\\.?\\//.test(specifier) || /\\.[cm]?[jt]s$/.test(specifier)) throw err;
+    return next(specifier + '.ts', context);
+  }
+}`)}`);
+const { validateRules } = await import('../worker/rules.ts');
+const { connect, nextId } = await import('./lib/mongo.mjs');
 
 const { values } = parseArgs({ options: {
   lat: { type: 'string' }, lng: { type: 'string' }, radius: { type: 'string' },
@@ -33,7 +41,8 @@ const port = values.port;
 if (!/^\d{1,5}$/.test(port) || Number(port) < 1024 || Number(port) > 65535) throw new Error('Choose a port from 1024 to 65535.');
 const timezone = 'Asia/Kolkata';
 const stateDir = values['persist-to'];
-const database = ['attendance', '--local', '--persist-to', stateDir];
+// Its own database on the Atlas cluster; photos stay in local R2 under --persist-to.
+const SANDBOX_DB = 'studio99_sandbox';
 const wrangler = [process.execPath, 'node_modules/wrangler/bin/wrangler.js'];
 const password = 'studio99-sandbox-123';
 const adminEmail = 'owner@sandbox.test';
@@ -45,45 +54,46 @@ function run([program, ...args], env = process.env) {
   if (result.status !== 0) throw new Error(`${program} exited with status ${result.status ?? 'unknown'}`);
 }
 
-const sqlText = (value) => `'${value.replaceAll("'", "''")}'`;
-const seedAccount = (email, name, role) => {
+const account = (email, name, role, siteId) => {
   const salt = randomBytes(16);
   const hash = pbkdf2Sync(password, salt, 100_000, 32, 'sha256');
-  return `INSERT INTO users (email, name, role, password_hash, salt, site_id)
-    SELECT ${sqlText(email)}, ${sqlText(name)}, ${sqlText(role)}, ${sqlText(hash.toString('hex'))},
-      ${sqlText(salt.toString('hex'))}, id FROM sites WHERE name = 'Sandbox office' LIMIT 1
-    ON CONFLICT(email) DO NOTHING;`;
+  return {
+    email, name, role, password_hash: hash.toString('hex'), salt: salt.toString('hex'), active: true,
+    created_at: Math.floor(Date.now() / 1000), phone: '', site_id: siteId, managed_site_ids: [], date_of_birth: null,
+  };
 };
 
 const monthParts = new Intl.DateTimeFormat('en', { timeZone: timezone, year: 'numeric', month: '2-digit' }).formatToParts();
 const month = ['year', 'month'].map((part) => monthParts.find(({ type }) => type === part).value).join('-');
-const locationUpdate = [
-  ...(coordinatesProvided ? [`lat = ${lat}`, `lng = ${lng}`] : []),
-  ...(values.radius !== undefined ? [`radius_m = ${radius}`] : []),
-];
 
 run(['npm', 'run', 'build'], { ...process.env, NEXT_PUBLIC_API_BASE: '', NEXT_PUBLIC_NATIVE_APP: 'false' });
-run([...wrangler, 'd1', 'migrations', 'apply', ...database]);
-const temporary = mkdtempSync(join(tmpdir(), 'studio99-sandbox-seed-'));
+const { client, db } = await connect(SANDBOX_DB);
 try {
-  const seed = join(temporary, 'seed.sql');
-  writeFileSync(seed, `
-    INSERT INTO sites (name, lat, lng, radius_m)
-      SELECT 'Sandbox office', ${lat}, ${lng}, ${radius}
-      WHERE NOT EXISTS (SELECT 1 FROM sites WHERE name = 'Sandbox office');
-    ${locationUpdate.length ? `UPDATE sites SET ${locationUpdate.join(', ')} WHERE name = 'Sandbox office';` : ''}
-    INSERT INTO settings (key, value) VALUES ('timezone', ${sqlText(timezone)}) ON CONFLICT(key) DO NOTHING;
-    INSERT INTO settings (key, value) VALUES ('rules', ${sqlText(JSON.stringify(rules))})
-      ON CONFLICT(key) DO ${customHours ? 'UPDATE SET value = excluded.value' : 'NOTHING'};
-    ${seedAccount(adminEmail, 'Sandbox Owner', 'admin')}
-    ${seedAccount(staffEmail, 'Sandbox Employee', 'staff')}
-    INSERT INTO employee_compensation (user_id, month, salary_paise, bonus_paise, target_label, target_quantity, completed_quantity)
-      SELECT id, ${sqlText(month)}, 2800000, 300000, 'Client appointments', 40, 39 FROM users WHERE email = ${sqlText(staffEmail)}
-      ON CONFLICT(user_id, month) DO NOTHING;
-  `);
-  run([...wrangler, 'd1', 'execute', ...database, '--file', seed]);
+  const sites = db.collection('sites');
+  let site = await sites.findOne({ name: 'Sandbox office' });
+  if (!site) {
+    site = { _id: await nextId(db, 'sites'), name: 'Sandbox office', lat, lng, radius_m: radius };
+    await sites.insertOne(site);
+  } else {
+    const update = { ...(coordinatesProvided ? { lat, lng } : {}), ...(values.radius !== undefined ? { radius_m: radius } : {}) };
+    if (Object.keys(update).length) await sites.updateOne({ _id: site._id }, { $set: update });
+  }
+  const settings = db.collection('settings');
+  await settings.updateOne({ _id: 'timezone' }, { $setOnInsert: { value: timezone } }, { upsert: true });
+  await settings.updateOne({ _id: 'rules' }, customHours ? { $set: { value: JSON.stringify(rules) } } : { $setOnInsert: { value: JSON.stringify(rules) } }, { upsert: true });
+  const users = db.collection('users');
+  for (const [email, name, role] of [[adminEmail, 'Sandbox Owner', 'admin'], [staffEmail, 'Sandbox Employee', 'staff']]) {
+    if (!await users.findOne({ email })) await users.insertOne({ _id: await nextId(db, 'users'), ...account(email, name, role, site._id) });
+  }
+  const staff = await users.findOne({ email: staffEmail });
+  await db.collection('employee_pay').updateOne({ _id: `${staff._id}:${month}` }, {
+    $setOnInsert: {
+      user_id: staff._id, month, salary_paise: 2800000,
+      targets: [{ label: 'Client appointments', target_quantity: 40, completed_quantity: 39, bonus_paise: 300000 }],
+    },
+  }, { upsert: true });
 } finally {
-  rmSync(temporary, { recursive: true, force: true });
+  await client.close();
 }
 
 console.log(`\nStudio99 sandbox at http://localhost:${port}
@@ -91,7 +101,7 @@ Admin: ${adminEmail}
 Employee: ${staffEmail}
 Password for both sandbox accounts: ${password}\n`);
 
-const worker = spawn(wrangler[0], [...wrangler.slice(1), 'dev', '--local', '--persist-to', stateDir,
+const worker = spawn(wrangler[0], [...wrangler.slice(1), 'dev', '--local', '--persist-to', stateDir, '--var', `MONGODB_DB:${SANDBOX_DB}`,
   ...(values['env-file'] ? ['--env-file', values['env-file']] : []),
   '--ip', '127.0.0.1', '--port', port, '--inspector-port', '0'], { stdio: 'inherit' });
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => worker.kill(signal));

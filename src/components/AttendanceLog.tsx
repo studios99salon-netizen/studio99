@@ -17,9 +17,9 @@ const rowDate = (ymd: string) => {
   return `${d.toLocaleDateString('en-GB', { weekday: 'short' })}, ${d.getDate()} ${d.toLocaleDateString('en-GB', { month: 'short' })}`;
 };
 
-/** Only the exceptions that matter in a dense table: late, missed check-out, corrected. */
+/** Only the exceptions that matter in a dense table: late, missed check-out, corrected or added by a manager. */
 function logTags(r: AttendanceRecord) {
-  if (!r.status?.late && !r.status?.missedCheckout && !r.corrected) return null;
+  if (!r.status?.late && !r.status?.missedCheckout && !r.corrected && !r.manual) return null;
   return <DayStatusTags record={{ ...r, status: r.status && { ...r.status, overtimeMinutes: 0, earlyLeaveMinutes: 0, dayType: null } }} compact />;
 }
 

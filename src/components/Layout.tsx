@@ -1,6 +1,6 @@
 'use client';
 
-import { animate, m, useMotionValue, useTransform } from 'motion/react';
+import { animate, useMotionValue, useMotionValueEvent } from 'motion/react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
@@ -50,11 +50,18 @@ export default function Layout({ children }: { children: ReactNode }) {
   const center = useMotionValue(0);
   const width = useMotionValue(0);
   const geometry = useRef({ slots: [] as Slot[], trackWidth: 0, radius: 17 });
-  const clipPath = useTransform(() => {
+  const clipFor = (c: number, w: number) => {
     const { trackWidth, radius } = geometry.current;
-    const half = width.get() / 2;
-    return `inset(0 ${trackWidth - center.get() - half}px 0 ${center.get() - half}px round ${radius}px)`;
-  });
+    const half = w / 2;
+    return `inset(0 ${trackWidth - c - half}px 0 ${c - half}px round ${radius}px)`;
+  };
+  // Written straight to the element on every center/width change and after every measure. A motion-value style
+  // binding drops the first placement in the Android WebView (it lands before the binding subscribes), which left
+  // the pill unclipped across the whole dock until the first tab switch.
+  const indicator = useRef<HTMLSpanElement>(null);
+  const paint = () => { if (indicator.current) indicator.current.style.clipPath = clipFor(center.get(), width.get()); };
+  useMotionValueEvent(center, 'change', paint);
+  useMotionValueEvent(width, 'change', paint);
   const heading = useRef(-2); // the tab the pill was last sent to
 
   const measure = () => {
@@ -98,6 +105,7 @@ export default function Layout({ children }: { children: ReactNode }) {
     measure();
     const slot = geometry.current.slots[activeIndex];
     if (slot) { center.jump(slot.center); width.jump(slot.width); heading.current = activeIndex; }
+    paint();
     // Placed once before paint; route changes animate below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -117,6 +125,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       measure();
       const slot = geometry.current.slots[heading.current];
       if (slot) { center.jump(slot.center); width.jump(slot.width); }
+      paint();
     });
     observer.observe(nav);
     return () => observer.disconnect();
@@ -202,7 +211,7 @@ export default function Layout({ children }: { children: ReactNode }) {
     <PullToRefresh />
     <main className="content" id="main-content">{children}</main>
     <nav ref={dock} className="tabbar" aria-label="Main navigation" data-active={activeIndex} {...scrubHandlers}>
-      <span ref={track} className="tab-track" aria-hidden="true"><m.span className="tab-indicator" style={{ clipPath }} /></span>
+      <span ref={track} className="tab-track" aria-hidden="true"><span ref={indicator} className="tab-indicator" style={{ clipPath: 'inset(0 100% 0 0)' }} /></span>
       {tabs.map((tab, index) => {
         const active = index === activeIndex;
         return <Link key={tab.label} href={hrefFor(index)} className={`tab${active ? ' active' : ''}`} aria-current={index === routeIndex ? 'page' : undefined} draggable={false}

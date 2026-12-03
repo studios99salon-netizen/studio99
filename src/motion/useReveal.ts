@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback } from 'react';
+import { perfTier } from '../adaptive/device-profile';
 import { attachMotion, type Trigger } from './engine';
 import { PRESETS, STAGGER, type Preset } from './tokens';
 
@@ -27,9 +28,11 @@ export function useReveal<T extends HTMLElement = HTMLElement>({ preset = 'fade'
     return attachMotion(el, (tl, node, gsap) => {
       const targets = items ? Array.from(node.children) : [node];
       if (!targets.length) return;
-      const { duration: presetDuration, ...from } = PRESETS[preset];
-      gsap.set(targets, { autoAlpha: 0, ...from });
-      tl.to(targets, { autoAlpha: 1, x: 0, y: 0, scale: 1, filter: 'blur(0px)', duration: duration ?? presetDuration, stagger, clearProps: CLEAR });
+      const { duration: presetDuration, filter, ...move } = PRESETS[preset] as (typeof PRESETS)[Preset] & { filter?: string };
+      // Blur re-rasterises every frame; budget phones get the same move without it.
+      const blur = filter && perfTier() === 'full' ? filter : null;
+      gsap.set(targets, { autoAlpha: 0, ...move, ...(blur ? { filter: blur } : {}) });
+      tl.to(targets, { autoAlpha: 1, x: 0, y: 0, scale: 1, ...(blur ? { filter: 'blur(0px)' } : {}), duration: duration ?? presetDuration, stagger, clearProps: CLEAR });
     }, trigger, delay);
   }, [preset, trigger, items, stagger, delay, duration]);
   return { ref, 'data-motion': '' } as const;

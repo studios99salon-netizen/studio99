@@ -9,11 +9,13 @@ import PageHeader from '../../components/PageHeader';
 
 const sections = [
   { path: '/admin', label: 'Attendance', title: 'Team attendance' },
+  { path: '/admin/employees', label: 'Employees', title: 'Employees', adminOnly: true },
   { path: '/admin/requests', label: 'Team requests', title: 'Review requests' },
   { path: '/admin/tasks', label: 'Team tasks', title: 'Team tasks' },
   { path: '/admin/users', label: 'People', title: 'Manage people', adminOnly: true },
   { path: '/admin/sites', label: 'Branches', title: 'Branch settings', adminOnly: true },
   { path: '/admin/activity', label: 'Activity', title: 'Activity log', adminOnly: true },
+  { path: '/admin/app', label: 'App control', title: 'App control', adminOnly: true },
 ];
 
 export default function AdminLayout({ children }: { children: ReactNode }) {

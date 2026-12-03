@@ -17,6 +17,11 @@ export class ApiError extends Error {
   constructor(public status: number, message: string, public requestId?: string) { super(message); }
 }
 
+/** Fired when the server holds a request because the owner closed the app, so the screen can update at once. */
+export const APP_STATUS_EVENT = 'studio99:app-status';
+export interface AppStatus { mode: 'open' | 'maintenance' | 'blocked'; message: string; banner: string }
+export interface AppControl extends AppStatus { customMessage: string; updatedAt: number | null; updatedBy: string | null }
+
 let onUnauthorized: (() => void) | null = null;
 export function setUnauthorizedHandler(fn: (() => void) | null) { onUnauthorized = fn; }
 
@@ -56,6 +61,7 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
   if (!res.ok) {
     const data = await res.json().catch(() => null) as { error?: string; requestId?: string } | null;
     if (res.status === 401 && token && getToken() === token) onUnauthorized?.();
+    if (res.status === 503 && !path.startsWith('/api/health')) window.dispatchEvent(new Event(APP_STATUS_EVENT));
     const requestId = data?.requestId ?? res.headers.get('X-Request-Id') ?? undefined;
     const message = data?.error ?? `Request failed (${res.status})`;
     throw new ApiError(res.status, res.status >= 500 && requestId ? `${message} (ref ${requestId.slice(0, 8)})` : message, requestId);
@@ -77,7 +83,7 @@ export type Role = 'admin' | 'staff';
 /** Owners/admins see everything, managers see their branches, staff see themselves. */
 export type AccessLevel = 'admin' | 'manager' | 'staff';
 export interface User { id: number; email: string; name: string; role: Role; siteId?: number | null; managedSiteIds?: number[]; access?: AccessLevel }
-export interface AdminUser extends User { active: boolean; createdAt: number; siteId: number | null; managedSiteIds: number[]; faceEnrolled: boolean }
+export interface AdminUser extends User { active: boolean; createdAt: number; siteId: number | null; managedSiteIds: number[]; faceEnrolled: boolean; facePhoto?: boolean; phone?: string; dateOfBirth?: string | null }
 export const accessOf = (u: Pick<User, 'role' | 'access'> | null | undefined): AccessLevel => u?.access ?? (u?.role === 'admin' ? 'admin' : 'staff');
 export interface DayStatus {
   late: boolean; lateMinutes: number; earlyLeaveMinutes: number; overtimeMinutes: number;
@@ -88,6 +94,8 @@ export interface AttendanceRecord {
   distanceM: number; accuracyM: number; faceScore: number;
   checkedOutAt: number | null; workMinutes: number | null; hasCheckoutPhoto?: boolean;
   corrected?: boolean; status?: DayStatus;
+  /** Added by an admin or manager for a missed clock-in: no selfie, no location fix. */
+  manual?: boolean;
 }
 export interface Rules { shiftStart: string; shiftEnd: string; graceMinutes: number; halfDayMinutes: number; fullDayMinutes: number; maxOpenHours: number }
 export interface AuditEntry {

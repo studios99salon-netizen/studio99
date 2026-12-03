@@ -52,11 +52,26 @@ const uploadLimit = bodyLimit({
 /** Selfie and challenge uploads have a bounded multipart allowance. */
 export const bodySizeLimit = createMiddleware<AppEnv>(async (c, next) => {
   if (c.req.method === 'GET' || c.req.method === 'HEAD' || c.req.method === 'OPTIONS') return next();
-  if (/^\/api\/(attendance\/(check-(in|out)|liveness\/[^/]+)|admin\/users\/[^/]+\/face)$/.test(c.req.path)) return uploadLimit(c, next);
+  if (/^\/api\/(attendance\/(check-(in|out)|face|liveness\/[^/]+)|admin\/users\/[^/]+\/face)$/.test(c.req.path)) return uploadLimit(c, next);
   const declared = Number(c.req.header('Content-Length') ?? NaN);
   if (Number.isFinite(declared) && declared > MAX_JSON_BYTES) throw new HTTPException(413, { message: 'That request is too large' });
   await next();
 });
+
+/**
+ * The request's JSON object. A missing or malformed body, or JSON that is not an object (`null`, a list, a number),
+ * comes back as `{}`, so each field's own check answers with a 400 instead of the handler crashing.
+ */
+export async function jsonBody<T extends object = Record<string, unknown>>(c: Context): Promise<Partial<T>> {
+  const value: unknown = await c.req.json().catch(() => null);
+  return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Partial<T>) : {};
+}
+
+/** A record id from untrusted JSON: a positive whole number, or its digits as text. Anything else (true, 1.5, "abc") is null. */
+export function positiveId(value: unknown): number | null {
+  const n = typeof value === 'number' ? value : typeof value === 'string' && /^\d{1,15}$/.test(value.trim()) ? Number(value) : NaN;
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
 
 /** Trimmed text with a required minimum and a hard maximum; throws a 400 with a friendly message. */
 export function text(value: unknown, label: string, { min = 1, max }: { min?: number; max: number }): string {

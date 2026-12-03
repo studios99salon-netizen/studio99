@@ -27,4 +27,4 @@ export const ENTER_MARGIN = '0px 0px -10% 0px';
 /** Set on <html> before first paint; hides `[data-motion]` until the engine has set their start state. */
 export const BOOT_CLASS = 'motion-boot';
 /** Backstop: if the engine has not loaded by then, show everything unanimated. */
-export const BOOT_TIMEOUT_MS = 2500;
+export const BOOT_TIMEOUT_MS = 1200;

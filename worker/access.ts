@@ -1,6 +1,8 @@
 // Permission engine: one place that decides who may do what, and over whose records.
 import { createMiddleware } from 'hono/factory';
 import { HTTPException } from 'hono/http-exception';
+import type { Database } from './db';
+import type { Filter } from './mongo';
 import type { AccessLevel, AppEnv, Role, SessionUser } from './types';
 
 export type Capability =
@@ -34,15 +36,21 @@ export const requireCap = (cap: Capability) => createMiddleware<AppEnv>(async (c
   await next();
 });
 
-/**
- * SQL that limits rows to the people this user oversees. `siteColumn` is the person's home-branch
- * column (e.g. "u.site_id"). Admins get no restriction; people without a branch are admin-only.
- */
-export function teamScope(user: SessionUser, siteColumn: string): { sql: string; binds: number[] } {
-  if (user.access === 'admin') return { sql: '1 = 1', binds: [] };
-  if (!user.managedSiteIds.length) return { sql: '0 = 1', binds: [] };
-  return { sql: `${siteColumn} IN (${user.managedSiteIds.map(() => '?').join(', ')})`, binds: user.managedSiteIds };
+/** Mongo filter on `users` for the people this user oversees. Admins: everyone; people without a branch are admin-only. */
+export function teamFilter(user: SessionUser): Filter {
+  if (user.access === 'admin') return {};
+  return { site_id: { $in: user.managedSiteIds } };
 }
+
+/** Ids of the people this user oversees, or null for "everyone" (admins). */
+export async function teamUserIds(db: Database, user: SessionUser): Promise<number[] | null> {
+  if (user.access === 'admin') return null;
+  if (!user.managedSiteIds.length) return [];
+  return db.users.distinct<number>('_id', teamFilter(user));
+}
+
+/** Limits a query on records with a `user_id` to the given people (null = no limit). */
+export const forUsers = (ids: number[] | null, field = 'user_id'): Filter => (ids === null ? {} : { [field]: { $in: ids } });
 
 /** Whether this user oversees someone whose home branch is `siteId`. */
 export function oversees(user: SessionUser, siteId: number | null): boolean {
@@ -51,12 +59,8 @@ export function oversees(user: SessionUser, siteId: number | null): boolean {
 }
 
 /** Throws 404 (not 403) for people outside the caller's scope, so existence is not revealed. */
-export async function assertOversees(db: D1Database, user: SessionUser, personId: number): Promise<{ id: number; name: string; site_id: number | null }> {
-  const person = await db.prepare('SELECT id, name, site_id FROM users WHERE id = ?').bind(personId).first<{ id: number; name: string; site_id: number | null }>();
+export async function assertOversees(db: Database, user: SessionUser, personId: number): Promise<{ id: number; name: string; site_id: number | null }> {
+  const person = await db.users.findOne({ _id: personId });
   if (!person || !oversees(user, person.site_id)) throw new HTTPException(404, { message: 'Not found' });
-  return person;
-}
-
-export function parseManaged(raw: string | null | undefined): number[] {
-  return raw ? raw.split(',').map(Number).filter((n) => Number.isSafeInteger(n) && n > 0) : [];
+  return { id: person.id, name: person.name, site_id: person.site_id };
 }

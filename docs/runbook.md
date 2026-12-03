@@ -19,6 +19,7 @@ Workers Logs is enabled (`observability` in `wrangler.jsonc`). Every write, ever
 ```
 
 - Error messages shown to people end with **(ref 9f2c1a7b)**. Search the logs for that request id to find the exact failure and its stack trace (`event: "unhandled"`).
+- Every request the server turns down (except sign-in expiry and not-found) is logged as `event: "rejected"` with the reason the person saw, such as `"reason": "You are 420 m from Studio99…"`. When someone says clock-in failed, filter Workers Logs for `rejected` and their `userId` to see why. Request bodies are never logged.
 - Live tail: `npx wrangler tail studio99-attendance --format pretty`
 - Dashboard: Cloudflare → Workers & Pages → studio99-attendance → Logs.
 
@@ -39,31 +40,26 @@ People who hit a limit see “Too many requests… wait a minute”. Raise a lim
 
 ## Backups and restore
 
-### 1. Point-in-time restore (first choice)
+The database is MongoDB Atlas (cluster `studio99`, database `studio99`). The Worker reaches it through one Durable Object that keeps the connection open (`worker/mongo.ts`). Local development uses `studio99_dev`, tests use `studio99_test`, and the sandbox uses `studio99_sandbox`. All of them live on the same cluster. The connection string is the `MONGODB_URI` secret, set in production with `npx wrangler secret put MONGODB_URI` and kept locally in the gitignored `.dev.vars`.
 
-D1 Time Travel keeps the live database's history (7 days on the free plan, 30 days on paid). Nothing to set up.
+### 1. Atlas snapshots
 
-```sh
-npx wrangler d1 time-travel info attendance --timestamp 2026-11-06T09:00:00+05:30   # see the bookmark for a moment
-npx wrangler d1 time-travel restore attendance --timestamp 2026-11-06T09:00:00+05:30
-```
-
-Restore **replaces the whole database** with that moment; anything recorded after it is lost. Take a backup first (step 2) so the newer rows can be recovered by hand if needed.
+Paid Atlas clusters (M10 and up) keep automatic snapshots with point-in-time restore. The free M0 tier does not, so on M0 the file backups below are the only copy you control.
 
 ### 2. File backups
 
 ```sh
-npm run db:backup                                   # live → backups/attendance-live-<time>.sql
-npm run db:restore-check -- backups/<file>.sql      # proves it restores (throwaway database)
+npm run db:backup                                   # live → backups/studio99-<time>.json
+npm run db:restore-check -- backups/<file>.json     # loads it into a throwaway database, checks it, drops it
 ```
 
-Backups hold personal data (names, emails, locations). Keep them private; `backups/` is git-ignored. Run one before every deploy that includes a migration, and weekly.
+Backups hold personal data (names, emails, locations). Keep them private; `backups/` is git-ignored. Run one before every deploy that changes how data is stored, and weekly.
 
-A raw D1 export can't be re-imported as-is (rows arrive before the tables they reference). To restore a file into a database, let the check write a reordered copy, then import that:
+To restore, load the file into a new database, check it, then point the Worker at it:
 
 ```sh
-npm run db:restore-check -- backups/<file>.sql --write restorable.sql
-npx wrangler d1 execute <empty-database> --remote --file restorable.sql
+npm run db:restore-check -- backups/<file>.json --into studio99_restored
+# set "MONGODB_DB": "studio99_restored" in wrangler.jsonc, then npm run deploy
 ```
 
 Selfies live in the R2 bucket `studio99-selfies` and are not part of these backups. Records keep working if a photo is missing; the photo just shows as unavailable.
@@ -75,11 +71,22 @@ Most changes can be undone in the app from the **Activity log**, which shows the
 ## Deploying
 
 ```sh
-npm test                                       # API, engine and performance tests
-npm run db:backup                              # if the release has a migration
-npx wrangler d1 migrations apply attendance --remote
+npm test                                       # API, engine and performance tests (uses studio99_test on Atlas)
+npm run db:backup
 npm run deploy
-curl "https://studio99-attendance.studio99-attendance.workers.dev/api/health?deep"
+curl "https://app.salon99.studio/api/health?deep"
 ```
 
-Migrations are additive (new tables and columns), so the previous Worker version keeps working until the new one is live. Roll back the Worker with `npx wrangler rollback` if needed.
+### Android app updates
+
+Web changes reach phones with `npm run deploy` on their next open. Native changes (icon, launch screen, permissions, plugins) need a new APK, published from this Mac:
+
+```sh
+npm run release:android -- --note "What changed"            # phones show an Update prompt on next open
+npm run release:android -- --required --note "..."          # older versions are blocked until they update
+npm run release:android -- --skip-web --note "..."          # native-only change, faster
+```
+
+The APK and `android.json` go to R2 (`studio99-selfies/app-releases/`) and are served at `/api/app/android`; no deploy is needed. Every release must be signed with `android/signing/studio99.keystore` (git-ignored): keep a backup of it, because without it installed phones can never update again.
+
+MongoDB has no schema migrations: new fields are added by the code that writes them, and indexes are created when the Durable Object connects. Keep changes additive so the previous Worker version keeps working until the new one is live. Roll back the Worker with `npx wrangler rollback` if needed.

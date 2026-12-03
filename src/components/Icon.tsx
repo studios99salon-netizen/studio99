@@ -2,7 +2,7 @@
 
 import type { CSSProperties } from 'react';
 
-export type IconName = 'home' | 'clock' | 'history' | 'settings' | 'arrow' | 'chevron' | 'bell' | 'pin' | 'camera' | 'scan' | 'check' | 'sun' | 'user' | 'logout' | 'calendar' | 'fingerprint' | 'shield' | 'close' | 'folder' | 'laptop' | 'note' | 'message' | 'touch' | 'doc' | 'notes' | 'more' | 'chevronDown' | 'flash' | 'plus' | 'alarm' | 'clipboard' | 'dotsV' | 'minus' | 'locate' | 'chevronLeft' | 'moon';
+export type IconName = 'home' | 'clock' | 'history' | 'settings' | 'arrow' | 'chevron' | 'bell' | 'pin' | 'camera' | 'scan' | 'check' | 'sun' | 'user' | 'logout' | 'calendar' | 'fingerprint' | 'shield' | 'close' | 'folder' | 'laptop' | 'note' | 'message' | 'touch' | 'doc' | 'notes' | 'more' | 'chevronDown' | 'flash' | 'plus' | 'alarm' | 'clipboard' | 'dotsV' | 'minus' | 'locate' | 'chevronLeft' | 'moon' | 'mail' | 'building' | 'phone' | 'badge' | 'help' | 'lock' | 'info';
 
 const paths: Record<IconName, React.ReactNode> = {
   touch: <><path d="M9.5 13V5.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v1.5m0-.5a1.5 1.5 0 0 1 3 0v3.5a6 6 0 0 1-6 6h-1.2a5 5 0 0 1-3.9-1.9l-2.6-3.3a1.5 1.5 0 0 1 2.3-1.9L9.5 15" /><path d="M6.6 7.5a4.5 4.5 0 1 1 8.8 0" /></>,
@@ -41,6 +41,13 @@ const paths: Record<IconName, React.ReactNode> = {
   shield: <><path d="m12 2 8 4v6c0 5-8 10-8 10S4 17 4 12V6Z" /><path d="m8 12 3 3 5-6" /></>,
   close: <path d="m6 6 12 12M6 18 18 6" />,
   moon: <path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z" />,
+  mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3.5 6.5 8.5 6.5 8.5-6.5" /></>,
+  building: <><path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17M3 21h18" /><path d="M9 7h1m4 0h1m-6 4h1m4 0h1m-6 4h1m4 0h1M10 21v-3h4v3" /></>,
+  phone: <><rect x="6" y="2" width="12" height="20" rx="3" /><path d="M10.5 18.5h3" /></>,
+  badge: <><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="11" r="2" /><path d="M6 16a3 3 0 0 1 6 0m3-6h3m-3 3h3" /></>,
+  help: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01" /></>,
+  lock: <><rect x="4.5" y="10.5" width="15" height="10.5" rx="2" /><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5M12 14.5v2.5" /></>,
+  info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5M12 7.5h.01" /></>,
 };
 
 export default function Icon({ name, size = 18, style }: { name: IconName; size?: number; style?: CSSProperties }) {

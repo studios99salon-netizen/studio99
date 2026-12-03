@@ -1,5 +1,6 @@
 // Sample data for the /preview screens only; the signed-in app always uses the live API.
 import type { RequestCounts, Task, WorkRequest } from './api';
+import type { DeviceSessions } from './device';
 
 const referenceTasks = [
   { id: 1, icon: 'laptop' as const, title: 'New Year Brand Campaign Meeting', status: 'Backlog', tone: 'neutral', time: '10.00 - 11.00', comments: 0, notes: 0, people: 3 },
@@ -41,3 +42,15 @@ export const previewRequestCounts = previewRequestList.reduce<RequestCounts>((co
   counts[request.status]++;
   return counts;
 }, { pending: 0, approved: 0, declined: 0 });
+
+export const previewBranch = 'Indiranagar';
+const HOUR = 3_600_000;
+/** Times are relative to now, so call this on the client only (a prerendered copy would carry the build's clock). */
+export const previewDevices = (now = Date.now()): DeviceSessions => ({
+  latest: { build: 16, version: '1.16' },
+  sessions: [
+    { id: 'preview-phone', current: true, device: 'realme 11 Pro+', platform: 'android', appVersion: '1.16', appBuild: 16, city: 'Bengaluru', region: 'Karnataka', country: 'IN', signedInAt: now - 26 * 24 * HOUR, lastSeenAt: now },
+    { id: 'preview-tablet', current: false, device: 'Galaxy Tab A8', platform: 'android', appVersion: '1.15', appBuild: 15, city: 'Bengaluru', region: 'Karnataka', country: 'IN', signedInAt: now - 12 * 24 * HOUR, lastSeenAt: now - 3 * HOUR },
+    { id: 'preview-laptop', current: false, device: 'Chrome on Windows', platform: 'web', appVersion: null, appBuild: null, city: 'Mysuru', region: 'Karnataka', country: 'IN', signedInAt: now - 4 * 24 * HOUR, lastSeenAt: now - 2 * 24 * HOUR },
+  ],
+});

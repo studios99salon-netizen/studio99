@@ -1,0 +1,93 @@
+'use client';
+
+import type { ReactNode } from 'react';
+import type { AttendanceRecord } from '../../api';
+import FlashText from '../../motion/FlashText';
+import type { DayData, Person } from '../admin/Dashboard';
+
+const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+export const quantity = new Intl.NumberFormat('en-IN');
+export const rupees = (paise: number) => currency.format(paise / 100);
+export const percent = (done: number, of: number) => (of > 0 ? Math.round((done / of) * 100) : 0);
+export const monthLabel = (ym: string) => new Date(`${ym}-01T12:00:00`).toLocaleDateString([], { month: 'long', year: 'numeric' });
+export const longDate = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+export function DashHeader({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) {
+  return <header className="db-header">
+    <div className="grow"><span className="eyebrow">{eyebrow}</span><FlashText key={title} as="h1" text={title} delay={0.05} /></div>
+    {children && <div className="db-header-actions">{children}</div>}
+  </header>;
+}
+
+export type Tone = 'ok' | 'accent' | 'bad' | 'neutral';
+export interface Stat { label: string; value: ReactNode; tone?: Tone; note?: ReactNode }
+
+/** Big tabular figures separated by hairlines; the coloured square carries the meaning next to its label. */
+export function StatRow({ stats, label }: { stats: Stat[]; label: string }) {
+  return <dl className="db-stats" aria-label={label} style={{ '--cols': stats.length } as React.CSSProperties}>
+    {stats.map((s) => <div key={s.label} className={s.tone ?? ''}>
+      <dt>{s.label}</dt><dd>{s.value}</dd>{s.note && <dd className="db-stat-note">{s.note}</dd>}
+    </div>)}
+  </dl>;
+}
+
+/** A left label column and content, separated from the previous section by a hairline. */
+export function Section({ label, count, aside, children }: { label: string; count?: number; aside?: ReactNode; children: ReactNode }) {
+  return <section className="db-section">
+    <div className="db-section-label"><h2 className="eyebrow">{label}{count !== undefined && <span> · {count}</span>}</h2>{aside}</div>
+    <div className="db-section-body">{children}</div>
+  </section>;
+}
+
+export function Progress({ done, of, label }: { done: number; of: number; label: string }) {
+  const met = of > 0 && done >= of;
+  return <span className={`db-progress ${met ? 'is-met' : ''}`}>
+    <span className="db-progress-track" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={of} aria-valuenow={Math.min(done, of)}>
+      <span style={{ transform: `scaleX(${of > 0 ? Math.min(1, done / of) : 0})` }} />
+    </span>
+    <span className="small">{percent(done, of)}%</span>
+  </span>;
+}
+
+/** Where each person stands on a given day, worked out from the day's attendance response. */
+export type DayState =
+  | { kind: 'in' | 'late' | 'done' | 'present'; record: AttendanceRecord }
+  | { kind: 'absent' }
+  | { kind: 'leave' | 'remote' };
+
+export function dayStates(day: DayData | undefined): Map<number, DayState> {
+  const map = new Map<number, DayState>();
+  if (!day) return map;
+  for (const { user, record } of day.present) {
+    // A past day left open shows as present; its "Missed check-out" tag carries the detail.
+    const kind = record.checkedOutAt ? 'done' : record.status?.missedCheckout ? 'present' : record.status?.late ? 'late' : 'in';
+    map.set(user.id, { kind, record });
+  }
+  for (const p of day.absent) map.set(p.id, { kind: 'absent' });
+  for (const p of day.onLeave ?? []) map.set(p.id, { kind: p.type });
+  return map;
+}
+
+const STATE_LABEL: Record<DayState['kind'], { label: string; tone: string }> = {
+  in: { label: 'In', tone: 'green' },
+  late: { label: 'In · late', tone: 'accent' },
+  done: { label: 'Clocked out', tone: 'neutral' },
+  present: { label: 'Present', tone: 'green' },
+  absent: { label: 'Absent', tone: 'red' },
+  leave: { label: 'On leave', tone: 'neutral' },
+  remote: { label: 'Working from home', tone: 'neutral' },
+};
+
+export function StatePill({ state }: { state: DayState | undefined }) {
+  if (!state) return <span className="muted small">—</span>;
+  const { label, tone } = STATE_LABEL[state.kind];
+  return <span className={`pill ${tone}`}>{label}</span>;
+}
+
+export function Initial({ name }: { name: string }) {
+  return <span className="db-avatar" aria-hidden="true">{name.trim().charAt(0).toUpperCase() || '?'}</span>;
+}
+
+export function PersonCell({ person, meta }: { person: Pick<Person, 'name'>; meta?: ReactNode }) {
+  return <span className="db-person"><Initial name={person.name} /><span><b>{person.name}</b>{meta && <span className="muted small">{meta}</span>}</span></span>;
+}

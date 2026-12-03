@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
-import { loadFaceDetector } from '../face';
+import { cameraErrorMessage } from '../camera';
+import { distrustGpu, loadFaceDetector } from '../face';
 import { CENTER_FRAME, FRAME_COUNT, FRAME_INTERVAL_MS, LIVENESS_MOVES, MAX_FRAME_BYTES, MOVE_FRAME, type LivenessResult, type LivenessStep } from '../liveness';
 import Icon from './Icon';
 import AttendanceAnimation from './AttendanceAnimation';
@@ -42,6 +43,8 @@ const FACE_MESSAGES: Record<FaceState['kind'], string> = {
 const MIN_SCORE = 0.7;
 const MIN_FACE_WIDTH = 0.18; // fraction of frame width
 const MAX_SIDE = 640;
+/** A GPU detector that has seen no face at all for this long is retried on the CPU: it can fail without an error. */
+const GPU_SILENT_MS = 2500;
 /** The server refuses a less accurate fix (MAX_GPS_ACCURACY_M in worker/attendance.ts), so wait for a better one. */
 const MAX_ACCURACY_M = 100;
 
@@ -98,16 +101,6 @@ async function snapshot(video: HTMLVideoElement): Promise<Blob> {
   const photo = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
   if (!photo || photo.type !== 'image/jpeg') throw new Error('Could not take the photo. Try again.');
   return photo;
-}
-
-function cameraErrorMessage(err: unknown): string {
-  const name = (err as { name?: string })?.name;
-  if (name === 'NotAllowedError' || name === 'SecurityError') {
-    return 'Camera access is blocked. Allow camera for this app in your phone settings (iPhone: Settings → Safari → Camera; Android: App info → Permissions), then try again.';
-  }
-  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'No front camera was found on this device.';
-  if (name === 'NotReadableError') return 'The camera is being used by another app. Close it and try again.';
-  return 'Could not start the camera.';
 }
 
 export default function CameraCapture({ basic = false, action, shiftId, preview = false, location, busy, saved, onLoaderReady, onCapture, onCancel }: Props) {
@@ -171,21 +164,36 @@ export default function CameraCapture({ basic = false, action, shiftId, preview 
       if (cancelled) return;
 
       let onCpu = false;
+      // 'silent': the GPU detector ran but never saw a face, so the CPU one took over to find out which is right.
+      let gpu: 'untested' | 'works' | 'silent' = 'untested';
+      let firstRun = 0;
+      const switchToCpu = () => {
+        cancelAnimationFrame(raf);
+        onCpu = true;
+        loadFaceDetector(true).then((cpu) => { if (cancelled) return; detector = cpu; raf = requestAnimationFrame(loop); })
+          .catch(() => { if (!cancelled) setError('Could not load the face check. Check your connection and try again.'); });
+      };
       const loop = (t: number) => {
         raf = requestAnimationFrame(loop);
         if (attempt.current || t - lastRun < 150 || video.readyState < 2 || !video.videoWidth) return;
         lastRun = t;
+        firstRun ||= t;
         let faces;
         try {
           faces = detector.detectForVideo(video, t).detections;
         } catch {
           // A GPU detector can load yet fail on the first frame (WebGL blocked or lost). Retry once on the CPU;
           // if that fails too, say so instead of leaving the person stuck on "Starting face check…".
-          cancelAnimationFrame(raf);
-          if (onCpu) { setError('The face check can’t run on this phone. Update “Android System WebView” from the Play Store, then try again.'); return; }
-          onCpu = true;
-          loadFaceDetector(true).then((cpu) => { if (cancelled) return; detector = cpu; raf = requestAnimationFrame(loop); })
-            .catch(() => { if (!cancelled) setError('Could not load the face check. Check your connection and try again.'); });
+          if (onCpu) { cancelAnimationFrame(raf); setError('The face check can’t run on this phone. Update “Android System WebView” from the Play Store, then try again.'); return; }
+          switchToCpu();
+          return;
+        }
+        if (faces.length > 0) {
+          if (!onCpu) gpu = 'works';
+          else if (gpu === 'silent') { gpu = 'works'; distrustGpu(); }
+        } else if (!onCpu && gpu === 'untested' && t - firstRun > GPU_SILENT_MS) {
+          gpu = 'silent';
+          switchToCpu();
           return;
         }
         if (faces.length === 0) return update({ kind: 'none' });

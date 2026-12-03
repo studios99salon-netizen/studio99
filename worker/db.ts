@@ -1,0 +1,118 @@
+// The app's collections and the shape of their documents. Field names match the old D1 columns, times are epoch
+// seconds unless noted, and money is in paise.
+import { mongo, type Collection, type Mongo } from './mongo';
+import type { Role } from './types';
+
+export interface UserDoc {
+  [k: string]: unknown;
+  _id: number; id: number; email: string; name: string; password_hash: string; salt: string; role: Role;
+  active: boolean; created_at: number; phone: string; site_id: number | null;
+  /** Branches this person manages (was the site_managers table). */
+  managed_site_ids: number[];
+  /** YYYY-MM-DD, set by an admin; age is worked out from it. */
+  date_of_birth: string | null;
+}
+export type DevicePlatform = 'android' | 'web';
+/**
+ * One signed-in device. The device fields come from the app (POST /api/auth/device) and the place from Cloudflare's
+ * reading of the connecting network; the IP address itself is never stored. Sessions from before these fields
+ * existed have only the first three.
+ */
+export interface SessionDoc {
+  [k: string]: unknown;
+  _id: string /* token hash */; user_id: number; expires_at: number;
+  created_at?: number; last_seen_at?: number;
+  device?: string | null; platform?: DevicePlatform | null; app_version?: string | null; app_build?: number | null;
+  city?: string | null; region?: string | null; country?: string | null;
+}
+export interface LoginFailureDoc { [k: string]: unknown; email: string; at: number }
+export interface SiteDoc { [k: string]: unknown; _id: number; id: number; name: string; lat: number; lng: number; radius_m: number }
+export interface SettingDoc { [k: string]: unknown; _id: string /* key */; value: string }
+export interface RequestDoc {
+  [k: string]: unknown;
+  _id: number; id: number; user_id: number; type: 'leave' | 'late' | 'remote' | 'other'; start_date: string; end_date: string;
+  reason: string; status: 'pending' | 'approved' | 'declined'; review_note: string | null; reviewed_by: number | null;
+  reviewed_at: number | null; created_at: number;
+}
+export interface TaskDoc {
+  [k: string]: unknown;
+  _id: number; id: number; title: string; description: string; status: 'backlog' | 'in_progress' | 'on_hold' | 'done';
+  due_date: string | null; start_time: string | null; end_time: string | null; assignee_id: number | null;
+  created_by: number | null; created_at: number; updated_at: number;
+}
+export interface FaceDoc {
+  [k: string]: unknown;
+  _id: number /* user id */; user_id: number; version: string; embedding: string; model: string; photo_key: string | null;
+  enrolled_at: number | null;
+}
+export interface LivenessDoc {
+  [k: string]: unknown;
+  _id: number /* user id */; user_id: number; id: string; token_hash: string; face_version: string; action: 'in' | 'out';
+  shift_id: number | null; sequence: string; step: number; nonce: string; issued_at: number /* ms */; expires_at: number /* ms */;
+  claimed: boolean; photo_digest: string | null; face_score: number | null;
+}
+export interface AuditDoc {
+  [k: string]: unknown;
+  _id: number; id: number; at: number; actor_id: number | null; actor_name: string | null; action: string; entity: string;
+  entity_id: number | null; summary: string; before_json: string | null; after_json: string | null; reason: string | null;
+}
+export interface IdempotencyDoc {
+  [k: string]: unknown;
+  _id: string /* `${user_id}:${key}` */; user_id: number; key: string; method: string; path: string; status: number | null;
+  body: string | null; created_at: number;
+}
+export interface InviteDoc { [k: string]: unknown; _id: string /* email */; email: string; code_hash: string; site_id: number | null; expires_at: number }
+export interface TargetDoc { label: string; target_quantity: number; completed_quantity: number; bonus_paise: number }
+/** One person's pay for one month, with that month's sales targets (was employee_pay + employee_targets). */
+export interface PayDoc { [k: string]: unknown; _id: string /* `${user_id}:${month}` */; user_id: number; month: string; salary_paise: number; targets: TargetDoc[] }
+export interface GoalDoc {
+  [k: string]: unknown;
+  _id: number; id: number; user_id: number; title: string; target_quantity: number | null; progress: number;
+  due_date: string | null; done_at: number | null; created_at: number;
+}
+
+export interface Database extends Mongo {
+  users: Collection<UserDoc>;
+  sessions: Collection<SessionDoc>;
+  login_failures: Collection<LoginFailureDoc>;
+  sites: Collection<SiteDoc>;
+  settings: Collection<SettingDoc>;
+  attendance: Collection<import('./attendance').AttendanceRow & { [k: string]: unknown; _id: number }>;
+  requests: Collection<RequestDoc>;
+  tasks: Collection<TaskDoc>;
+  attendance_faces: Collection<FaceDoc>;
+  attendance_liveness: Collection<LivenessDoc>;
+  audit_log: Collection<AuditDoc>;
+  idempotency_keys: Collection<IdempotencyDoc>;
+  employee_invites: Collection<InviteDoc>;
+  employee_pay: Collection<PayDoc>;
+  employee_goals: Collection<GoalDoc>;
+}
+
+const NAMES = [
+  'users', 'sessions', 'login_failures', 'sites', 'settings', 'attendance', 'requests', 'tasks', 'attendance_faces',
+  'attendance_liveness', 'audit_log', 'idempotency_keys', 'employee_invites', 'employee_pay', 'employee_goals',
+] as const;
+
+export function database(env: Env): Database {
+  const m = mongo(env) as Database;
+  for (const name of NAMES) (m as unknown as Record<string, unknown>)[name] = m.collection(name);
+  return m;
+}
+
+export const nowSeconds = () => Math.floor(Date.now() / 1000);
+
+/** id → document, for joining a list to the people (or sites) it refers to. */
+export async function byId<T extends { _id: number }>(col: Collection<T>, ids: (number | null | undefined)[]): Promise<Map<number, T>> {
+  const unique = [...new Set(ids.filter((n): n is number => typeof n === 'number'))];
+  if (!unique.length) return new Map();
+  const docs = await col.find({ _id: { $in: unique } });
+  return new Map(docs.map((d) => [d._id, d]));
+}
+
+/** A new person's document with every field present (Mongo matches `null` and missing alike, but reads stay simple). */
+export function newUser(f: Pick<UserDoc, 'email' | 'name' | 'password_hash' | 'salt' | 'role'> & Partial<Omit<UserDoc, '_id' | 'id'>> & { _id: number | string }) {
+  return {
+    active: true, created_at: nowSeconds(), phone: '', site_id: null, managed_site_ids: [], date_of_birth: null, ...f,
+  };
+}

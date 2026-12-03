@@ -5,8 +5,12 @@ import { dateInTimezone, distanceMeters } from './geo';
 import { sensitiveRateLimit } from './protect';
 import { evaluateDay, shiftDate } from './rules';
 import { getPolicy, type Policy } from './settings';
+import { audit } from './audit';
 import { basicFaceCheck } from './face-verifier';
+import { activeFaceModel, readScan, requireMatch } from './face-scan';
 import { consumeLiveness, startLiveness, submitLivenessStep } from './liveness';
+import { byId, database, type Database } from './db';
+import { AUTO, isDuplicate } from './mongo';
 import type { AppEnv } from './types';
 
 export const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
@@ -27,6 +31,8 @@ export interface AttendanceRow {
   checked_out_at: number | null;
   checkout_photo_key: string | null;
   corrected_at: number | null;
+  /** 'manual' when an admin or manager recorded it by hand: no selfie, no GPS fix. */
+  source: 'selfie' | 'manual';
 }
 
 /** Public shape of a record with the rules engine's verdict (never exposes the storage key). */
@@ -45,6 +51,7 @@ export function presentRecord(r: AttendanceRow & { site_name?: string | null }, 
     hasCheckoutPhoto: !!(r.checked_out_at && r.checkout_photo_key),
     workMinutes: day.workMinutes,
     corrected: !!r.corrected_at,
+    manual: r.source === 'manual',
     status: {
       late: day.late, lateMinutes: day.lateMinutes, earlyLeaveMinutes: day.earlyLeaveMinutes,
       overtimeMinutes: day.overtimeMinutes, dayType: day.dayType, missedCheckout: day.missedCheckout,
@@ -70,7 +77,13 @@ export function idParam(raw: string | undefined): number {
 
 interface SiteRow { id: number; name: string; lat: number; lng: number; radius_m: number }
 
-const loadSites = (db: D1Database) => db.prepare('SELECT id, name, lat, lng, radius_m FROM sites').all<SiteRow>().then((r) => r.results);
+const loadSites = async (db: Database): Promise<SiteRow[]> => db.sites.find({});
+
+/** Adds `site_name` to attendance records (what the old LEFT JOIN sites did). */
+export async function withSiteNames<T extends AttendanceRow>(db: Database, rows: T[]): Promise<(T & { site_name: string | null })[]> {
+  const sites = await byId(db.sites, rows.map((r) => r.site_id));
+  return rows.map((r) => ({ ...r, site_name: r.site_id === null ? null : sites.get(r.site_id)?.name ?? null }));
+}
 
 /**
  * The closest site whose radius contains the point. Sites can differ in radius, so a farther,
@@ -103,11 +116,12 @@ export const attendance = new Hono<AppEnv>();
 attendance.use('*', requireAuth);
 
 /** The shift that is still open for this person, if it began within the allowed window (overnight shifts included). */
-function openShift(db: D1Database, userId: number, policy: Policy, now: number) {
-  return db.prepare(
-    `SELECT a.*, s.name AS site_name FROM attendance a LEFT JOIN sites s ON s.id = a.site_id
-     WHERE a.user_id = ? AND a.checked_out_at IS NULL AND a.checked_in_at > ? ORDER BY a.checked_in_at DESC LIMIT 1`,
-  ).bind(userId, now - policy.rules.maxOpenHours * 3600).first<AttendanceRow & { site_name: string | null }>();
+async function openShift(db: Database, userId: number, policy: Policy, now: number) {
+  const [row] = await db.attendance.find(
+    { user_id: userId, checked_out_at: null, checked_in_at: { $gt: now - policy.rules.maxOpenHours * 3600 } },
+    { sort: { checked_in_at: -1 }, limit: 1 },
+  );
+  return row ? (await withSiteNames(db, [row]))[0] : null;
 }
 
 attendance.get('/today', async (c) => {
@@ -117,15 +131,21 @@ attendance.get('/today', async (c) => {
   const date = dateInTimezone(new Date(now * 1000), policy.timezone);
   // The attendance day can still be yesterday while an overnight shift is running.
   const day = shiftDate(new Date(now * 1000), policy.rules, policy.timezone);
-  // Today's record, or last night's shift that is still running past midnight.
-  const row = await c.env.DB.prepare(
-    `SELECT a.*, s.name AS site_name FROM attendance a LEFT JOIN sites s ON s.id = a.site_id
-     WHERE a.user_id = ? AND (a.date = ? OR (a.checked_out_at IS NULL AND a.checked_in_at > ?))
-     ORDER BY a.date = ? DESC, a.checked_in_at DESC LIMIT 1`,
-  )
-    .bind(user.id, day, now - policy.rules.maxOpenHours * 3600, day)
-    .first<AttendanceRow & { site_name: string | null }>();
-  return c.json({ date, timezone: policy.timezone, record: row ? presentRecord(row, policy, now) : null, rules: policy.rules, faceCheck: basicFaceCheck(c.env) ? 'basic' : 'verified' });
+  // Today's record, or last night's shift that is still running past midnight; today's wins.
+  const db = database(c.env);
+  const [candidates, face] = await db.batch([
+    db.attendance.find({
+      user_id: user.id,
+      $or: [{ date: day }, { checked_out_at: null, checked_in_at: { $gt: now - policy.rules.maxOpenHours * 3600 } }],
+    }, { sort: { checked_in_at: -1 } }),
+    db.attendance_faces.findOne({ _id: user.id, model: activeFaceModel(c.env) }),
+  ]);
+  const pick = candidates.find((r) => r.date === day) ?? candidates[0];
+  const row = pick ? (await withSiteNames(db, [pick]))[0] : null;
+  return c.json({
+    date, timezone: policy.timezone, record: row ? presentRecord(row, policy, now) : null, rules: policy.rules,
+    faceCheck: basicFaceCheck(c.env) ? 'basic' : 'verified', faceEnrolled: !!face,
+  });
 });
 
 attendance.get('/me', async (c) => {
@@ -133,20 +153,16 @@ attendance.get('/me', async (c) => {
   const policy = await getPolicy(c.env);
   const month = c.req.query('month') ?? dateInTimezone(new Date(), policy.timezone).slice(0, 7);
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new HTTPException(400, { message: 'month must be YYYY-MM' });
-  const { results } = await c.env.DB.prepare(
-    `SELECT a.*, s.name AS site_name FROM attendance a LEFT JOIN sites s ON s.id = a.site_id
-     WHERE a.user_id = ? AND a.date LIKE ? ORDER BY a.date DESC`,
-  )
-    .bind(user.id, `${month}-%`)
-    .all<AttendanceRow & { site_name: string | null }>();
+  const db = database(c.env);
+  const results = await withSiteNames(db, await db.attendance.find(
+    { user_id: user.id, date: { $gte: `${month}-01`, $lte: `${month}-31` } }, { sort: { date: -1 } },
+  ));
   const now = Math.floor(Date.now() / 1000);
   return c.json({ month, timezone: policy.timezone, records: results.map((r) => presentRecord(r, policy, now)) });
 });
 
 attendance.get('/photo/:id', async (c) => {
-  const row = await c.env.DB.prepare('SELECT photo_key, checkout_photo_key, checked_out_at FROM attendance WHERE id = ? AND user_id = ?')
-    .bind(idParam(c.req.param('id')), c.get('user').id)
-    .first<AttendanceRow>();
+  const row = await database(c.env).attendance.findOne({ _id: idParam(c.req.param('id')), user_id: c.get('user').id });
   return attendancePhoto(c, row);
 });
 
@@ -174,20 +190,66 @@ async function captureUpload(c: Context<AppEnv>, action: 'check in' | 'clock out
   const bytes = new Uint8Array(await photo.arrayBuffer());
   if (!isJpeg(bytes)) throw new HTTPException(400, { message: 'Photo must be a JPEG taken with the camera' });
   if (accuracy > MAX_GPS_ACCURACY_M) throw weakGps(accuracy);
-  return { lat, lng, accuracy, bytes, shiftId: form.get('shiftId'), ticket: form.get('livenessTicket'), faceScore: num(form.get('faceScore')) };
+  return { form, lat, lng, accuracy, bytes, shiftId: form.get('shiftId'), ticket: form.get('livenessTicket'), faceScore: num(form.get('faceScore')) };
 }
 
 const BASIC_MIN_FACE_SCORE = 0.6;
 
-/** Full mode redeems a server liveness ticket; basic mode trusts the device's face detection score. */
+/**
+ * Full mode redeems a server liveness ticket. Basic mode takes the phone's live check (blink, head turns,
+ * anti-spoofing) and matches its face embeddings against the employee's own one-time face scan.
+ */
 async function verifyCapture(c: Context<AppEnv>, capture: Awaited<ReturnType<typeof captureUpload>>, action: 'in' | 'out', shiftId: number | null) {
   if (!basicFaceCheck(c.env)) return consumeLiveness(c, capture.ticket, action, shiftId, capture.bytes);
+  const face = await database(c.env).attendance_faces.findOne({ _id: c.get('user').id, model: activeFaceModel(c.env) });
+  if (!face) throw new HTTPException(409, { message: 'Scan your face once in Attendance before clocking in or out.' });
   const score = capture.faceScore;
   if (score === null || score < BASIC_MIN_FACE_SCORE || score > 1) {
     throw new HTTPException(422, { message: 'No face detected in the photo. Please retake it.' });
   }
+  requireMatch(capture.form, face.embedding);
   return score;
 }
+
+/**
+ * The employee's one-time face scan (basic mode). It can be saved once; replacing it needs an admin to reset it, so
+ * someone holding a signed-in phone cannot swap in their own face.
+ */
+attendance.post('/face', sensitiveRateLimit('attendance'), async (c) => {
+  if (!basicFaceCheck(c.env)) throw new HTTPException(409, { message: 'Ask your admin to set up face verification in People.' });
+  const user = c.get('user');
+  const db = database(c.env);
+  const model = activeFaceModel(c.env);
+  const existing = await db.attendance_faces.findOne({ _id: user.id });
+  if (existing?.model === model) throw new HTTPException(409, { message: 'Your face scan is already saved. Ask your admin to reset it if it needs to change.' });
+  const form = await c.req.formData().catch(() => null);
+  const photo = form?.get('photo');
+  if (!form || !(photo instanceof File)) throw new HTTPException(400, { message: 'The face scan did not finish. Please scan your face again.' });
+  if (photo.size > MAX_PHOTO_BYTES) throw new HTTPException(413, { message: 'Photo is too large' });
+  const bytes = new Uint8Array(await photo.arrayBuffer());
+  if (!isJpeg(bytes)) throw new HTTPException(400, { message: 'Photo must be a JPEG taken with the camera' });
+  const embedding = readScan(form);
+  const key = `faces/${user.id}-${crypto.randomUUID()}.jpg`;
+  await c.env.PHOTOS.put(key, bytes, { httpMetadata: { contentType: 'image/jpeg' } });
+  try {
+    // Saved only while no scan for this engine exists, so two quick taps cannot both save one: the filter skips a
+    // same-engine scan, and the upsert then collides with it on _id.
+    await db.batch([
+      db.attendance_faces.updateOne({ _id: user.id, model: { $ne: model } }, {
+        $set: { user_id: user.id, version: crypto.randomUUID(), embedding, model, photo_key: key, enrolled_at: Math.floor(Date.now() / 1000) },
+      }, { upsert: true }),
+      audit(db, user, { action: 'face.scan', entity: 'user', entityId: user.id, summary: `${user.name} saved their face scan` }),
+    ]).catch((err) => {
+      if (isDuplicate(err)) throw new HTTPException(409, { message: 'Your face scan is already saved. Ask your admin to reset it if it needs to change.' });
+      throw err;
+    });
+  } catch (err) {
+    await c.env.PHOTOS.delete(key);
+    throw err;
+  }
+  if (existing?.photo_key) c.executionCtx.waitUntil(c.env.PHOTOS.delete(existing.photo_key).catch(() => {}));
+  return c.json({ faceEnrolled: true }, 201);
+});
 
 attendance.post('/liveness', sensitiveRateLimit('attendance'), async (c) => {
   const body = await c.req.json<{ action?: unknown; shiftId?: unknown }>().catch(() => null);
@@ -196,7 +258,7 @@ attendance.post('/liveness', sensitiveRateLimit('attendance'), async (c) => {
     throw new HTTPException(400, { message: 'Choose clock in or clock out to start face verification.' });
   }
   const policy = await getPolicy(c.env);
-  const row = await openShift(c.env.DB, c.get('user').id, policy, Math.floor(Date.now() / 1000));
+  const row = await openShift(database(c.env), c.get('user').id, policy, Math.floor(Date.now() / 1000));
   if (!row || body.shiftId !== row.id) throw new HTTPException(409, { message: 'Your shift changed. Refresh Attendance and try again.' });
   return startLiveness(c, 'out', row.id);
 });
@@ -207,7 +269,7 @@ attendance.post('/liveness/:id', submitLivenessStep);
 
 attendance.post('/check-in', sensitiveRateLimit('attendance'), async (c) => {
   const user = c.get('user');
-  const db = c.env.DB;
+  const db = database(c.env);
   const upload = await captureUpload(c, 'check in');
   const { lat, lng, accuracy, bytes } = upload;
   const nowDate = new Date();
@@ -216,7 +278,7 @@ attendance.post('/check-in', sensitiveRateLimit('attendance'), async (c) => {
     getPolicy(c.env).then(async (policy) => {
       const date = shiftDate(nowDate, policy.rules, policy.timezone);
       const [existing, open] = await Promise.all([
-        db.prepare('SELECT id FROM attendance WHERE user_id = ? AND date = ?').bind(user.id, date).first(),
+        db.attendance.findOne({ user_id: user.id, date }),
         openShift(db, user.id, policy, now),
       ]);
       return { policy, date, existing, open };
@@ -233,24 +295,23 @@ attendance.post('/check-in', sensitiveRateLimit('attendance'), async (c) => {
   await c.env.PHOTOS.put(key, bytes, { httpMetadata: { contentType: 'image/jpeg' } });
 
   try {
-    const row = await db
-      .prepare(
-        `INSERT INTO attendance (user_id, date, checked_in_at, photo_key, lat, lng, accuracy_m, site_id, distance_m, face_score)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
-      )
-      .bind(user.id, date, now, key, lat, lng, accuracy, site.id, site.distance, faceScore)
-      .first<AttendanceRow>();
-    return c.json({ record: presentRecord({ ...row!, site_name: site.name }, policy, now) }, 201);
+    const doc: AttendanceRow = {
+      id: 0, user_id: user.id, date, checked_in_at: now, photo_key: key, lat, lng, accuracy_m: accuracy, site_id: site.id,
+      distance_m: site.distance, face_score: faceScore, checked_out_at: null, checkout_photo_key: null, corrected_at: null, source: 'selfie',
+    };
+    const { id: _, ...fields } = doc;
+    const { insertedId } = await db.attendance.insertOne({ _id: AUTO, ...fields });
+    return c.json({ record: presentRecord({ ...doc, id: insertedId as number, site_name: site.name }, policy, now) }, 201);
   } catch (err) {
     await c.env.PHOTOS.delete(key);
-    if (String(err).includes('UNIQUE')) throw new HTTPException(409, { message: 'You are already marked present today' });
+    if (isDuplicate(err)) throw new HTTPException(409, { message: 'You are already marked present today' });
     throw err;
   }
 });
 
 attendance.post('/check-out', sensitiveRateLimit('attendance'), async (c) => {
   const user = c.get('user');
-  const db = c.env.DB;
+  const db = database(c.env);
   const upload = await captureUpload(c, 'clock out');
   const { lat, lng, bytes, shiftId } = upload;
 
@@ -258,8 +319,7 @@ attendance.post('/check-out', sensitiveRateLimit('attendance'), async (c) => {
   const policy = await getPolicy(c.env);
   const [row, sites] = await Promise.all([openShift(db, user.id, policy, now), loadSites(db)]);
   if (!row) {
-    const today = await db.prepare('SELECT checked_out_at FROM attendance WHERE user_id = ? AND date = ?')
-      .bind(user.id, shiftDate(new Date(now * 1000), policy.rules, policy.timezone)).first<{ checked_out_at: number | null }>();
+    const today = await db.attendance.findOne({ user_id: user.id, date: shiftDate(new Date(now * 1000), policy.rules, policy.timezone) });
     if (today?.checked_out_at) throw new HTTPException(409, { message: 'You have already clocked out today' });
     if (today) throw new HTTPException(409, { message: `This shift was left open for over ${policy.rules.maxOpenHours} hours. Ask your manager to correct it.` });
     throw new HTTPException(409, { message: 'Clock in first, then clock out at the end of your day' });
@@ -274,9 +334,10 @@ attendance.post('/check-out', sensitiveRateLimit('attendance'), async (c) => {
   await c.env.PHOTOS.put(key, bytes, { httpMetadata: { contentType: 'image/jpeg' } });
   let out: AttendanceRow | null;
   try {
-    out = await db.prepare(`UPDATE attendance SET checked_out_at = ?, checkout_photo_key = ?
-      WHERE id = ? AND checked_in_at = ? AND checked_out_at IS NULL RETURNING *`)
-      .bind(Math.max(row.checked_in_at, now), key, row.id, row.checked_in_at).first<AttendanceRow>();
+    out = await db.attendance.findOneAndUpdate(
+      { _id: row.id, checked_in_at: row.checked_in_at, checked_out_at: null },
+      { $set: { checked_out_at: Math.max(row.checked_in_at, now), checkout_photo_key: key } },
+    );
     if (!out) throw new HTTPException(409, { message: 'Your shift changed. Refresh Attendance to see the latest record.' });
   } catch (err) {
     await c.env.PHOTOS.delete(key);

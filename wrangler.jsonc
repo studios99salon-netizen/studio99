@@ -12,14 +12,15 @@
     "not_found_handling": "404-page",
     "run_worker_first": ["/api/*"]
   },
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "attendance",
-      "database_id": "a9b8a5cf-8436-486a-9662-5deddb4575bc",
-      "migrations_dir": "migrations"
-    }
-  ],
+  // Node APIs the MongoDB driver needs (TCP sockets, crypto, streams).
+  "compatibility_flags": ["nodejs_compat"],
+  // Run the API next to the database (Atlas, AWS Mumbai). Some Indian ISPs reach Cloudflare through Europe,
+  // and each database step would otherwise cross that distance.
+  "placement": { "mode": "targeted", "region": "aws:ap-south-1" },
+  // MongoDB Atlas is the database. One Durable Object keeps the connection open; see worker/mongo.ts.
+  // The connection string is a secret: `wrangler secret put MONGODB_URI` (and MONGODB_URI in .dev.vars locally).
+  "durable_objects": { "bindings": [{ "name": "MONGO", "class_name": "MongoDO" }] },
+  "migrations": [{ "tag": "v1-mongo", "new_sqlite_classes": ["MongoDO"] }],
   "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "studio99-selfies" }],
   // API protection engine: per-caller request limits (period must be 10 or 60 seconds).
   "ratelimits": [
@@ -34,6 +35,8 @@
     "ALLOWED_ORIGINS": "https://localhost,capacitor://localhost,http://localhost",
     // "basic": selfie + on-device face detection only (no face verifier deployed).
     // "verified": server liveness and 1:1 face match; needs FACE_VERIFIER_URL and FACE_VERIFIER_SECRET.
-    "FACE_CHECK_MODE": "basic"
+    "FACE_CHECK_MODE": "basic",
+    // Database name inside the Atlas cluster. Local dev overrides it in .dev.vars; tests use studio99_test.
+    "MONGODB_DB": "studio99"
   }
 }

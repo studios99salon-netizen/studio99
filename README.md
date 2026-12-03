@@ -11,9 +11,10 @@ Apply these rules to every employee and admin screen, including dialogs, loading
 1. **Show the work.** Lead with the feature's real output or next action. The live clock and recorded times carry Attendance, while task titles, request counts, and progress figures carry their own screens. Show loading, empty, error, and success states in the same layout.
 2. **Use one typeface.** Use the SF Pro Display system stack from [the shared stylesheet](src/styles.css). Build hierarchy with large, tightly tracked titles and tabular figures, smaller labels, and muted secondary text. Keep weights at regular or medium.
 3. **Give blue a purpose.** Start with white and soft grey (`#F7F7F7`) surfaces and dark ink for legibility. Use deep blue for filled primary actions and selected controls in light mode. On the `#060C20` dark canvas, use white primary pills with night-blue text. Keep floating navigation and camera controls white in both themes. Reserve large color panels for key product states, such as clock-in, at work, and day complete. Use blue status markers for pending, in-progress, and timing states. Reserve green and red for success and errors or destructive actions. Keep a text label alongside each status color.
-4. **Pair soft cards with hairlines.** Group related content in rounded cards. Use thin rules and small square-dot section labels to organize dense content, with a left-hand label column where space allows. Keep buttons, tabs, filters, and status chips pill-shaped.
+4. **Keep pages flat.** Put content straight on the canvas, not inside rounded cards or grey boxes. Separate groups with thin rules, spacing, and small square-dot section labels, with a left-hand label column where space allows. Save rounded surfaces for things that float or frame live content: the clock panel, sheets and dialogs, the dock, the camera, photos, and input fields. Keep buttons, tabs, filters, and status chips pill-shaped.
 5. **Reveal type consistently.** Use the shared blue heading reveal through `PageHeader` or `FlashText`. Keep other transitions brief and respect reduced-motion preferences.
 6. **Carry the same system across surfaces.** Reuse the shared tokens and components before adding a variant. Use the S99 dot mark, palette, and shape language across sign-in, the employee workspace, admin tools, and installed app branding.
+7. **Adapt to the phone, not a breakpoint.** Space pages with `--gutter`, `--page-start`/`--page-end` and `--space-section`, which scale with screen width and include the safe-area insets. Size type in rem so it follows the phone's text-size setting. Give every control a 44px hit area (`--hit`). Animate only opacity and transform; budget phones (`data-perf="lite"`, set in [device-profile.ts](src/adaptive/device-profile.ts)) get the same motion without blur. The dock hides while the keyboard is open ([useKeyboard.ts](src/adaptive/useKeyboard.ts)).
 
 | Token | Color | Role |
 | --- | --- | --- |
@@ -41,17 +42,18 @@ Stop the development server before running `npm run preview`, since both use por
 
 ## Employee workflow
 
-1. In **Profile → Manage team → People**, an admin chooses **Invite employee** and shares the code with the employee. The invite is tied to their email and expires after seven days. On the sign-in screen, the employee chooses **Create a profile with an invite**, enters the code, and sets their own name and password. Employees can update their name and phone in **Profile**.
-2. In **People → Set up face**, an admin verifies each employee’s identity in person and supplies a front-facing JPEG reference. Employees then use **Attendance** to clock in and out at an approved work location. Both actions ask for a blink, eye movement, head turn, and head tilt in a randomized order. The server checks the movement, matches the employee’s face, and screens for presentation attacks. The Worker saves the final verified selfie privately in R2 and records the shift in D1.
-3. In **People**, an admin opens an employee’s **Pay & targets**, chooses a month, and enters the base salary, target quantity, completed quantity, and bonus amount in INR. The engine adds the full bonus to the base salary once the target is met. Employees see their own monthly salary, earned bonus, gross total, and progress in **Profile**.
+1. In **Profile → Manage team → People**, an admin chooses **Invite employee** and shares the code with the employee. The invite is tied to their email and expires after seven days. On the sign-in screen, the employee chooses **Create a profile with an invite**, enters the code, and sets their own name and password. Employees can update their name and phone in **Profile**, and change their password in **Profile → Change password**, which signs out their other devices.
+2. In **People → Set up face**, an admin verifies each employee’s identity in person and supplies a front-facing JPEG reference. Employees then use **Attendance** to clock in and out at an approved work location. Both actions ask for a blink, eye movement, head turn, and head tilt in a randomized order. The server checks the movement, matches the employee’s face, and screens for presentation attacks. The Worker saves the final verified selfie privately in R2 and records the shift in MongoDB.
+3. In **People**, an admin opens an employee’s **Pay & targets**, chooses a month, and enters the base salary plus up to ten targets, such as client appointments and product sales. Each target has its own quantity, completed count, and bonus in INR, and its full bonus is added to the base salary once that target is met. Employees see their own monthly salary, earned bonuses, gross total, and progress on each target in **Profile**.
+4. In **Profile → My goals**, employees set personal goals, either counted toward a number or simply marked done, with an optional due date. They update progress with the + and − buttons, and a counted goal is done when it reaches its number. Admins can read each employee’s goals from **People → Goals**, and branch managers can read them through the API for their branches.
 
-Admins use **Profile → Manage team** for attendance, requests, tasks, accounts, locations, timezone, and CSV export. Branch managers can review attendance, requests, and tasks for their assigned branches.
+Admins use **Profile → Manage team** for attendance, requests, tasks, accounts, locations, timezone, and CSV export. Branch managers can review attendance, requests, and tasks for their assigned branches. When someone worked but couldn’t clock in (a dead phone, no GPS, a face check that wouldn’t pass), an admin or their branch manager chooses **Add attendance** next to their name in **Manage team → Attendance** and gives a reason. The day is marked **Added by manager** on every screen and in the CSV export, and the reason is kept in the activity log. People with approved leave or work-from-home for the day are listed under **On leave** instead of **Absent**.
 
-For existing installations, apply the pending migrations before deploying the updated app. Attendance writes require the [face verifier setup](#face-verifier) and an enrolled reference. Existing attendance records and photos remain readable.
+For existing installations, apply the pending migrations before deploying the updated app. Migration `0008_manual_attendance.sql` only adds a column, so it is safe on a live database. Migration `0006_targets_goals.sql` moves each month’s single target into the new targets table and keeps the salary, so the previous app version can’t save pay once it has run. Deploy the app right after it. Attendance writes require the [face verifier setup](#face-verifier) and an enrolled reference. Existing attendance records and photos remain readable.
 
 ## Employee sandbox
 
-`npm run sandbox` starts an isolated app at [http://localhost:5299](http://localhost:5299). It keeps its own D1 records and R2 photos in `.wrangler/employee-sandbox`. Use the sandbox admin `owner@sandbox.test` or employee `employee@sandbox.test` with the password `studio99-sandbox-123`.
+`npm run sandbox` starts an isolated app at [http://localhost:5299](http://localhost:5299). It keeps its records in the `studio99_sandbox` MongoDB database and its R2 photos in `.wrangler/employee-sandbox`. Use the sandbox admin `owner@sandbox.test` or employee `employee@sandbox.test` with the password `studio99-sandbox-123`.
 
 The sandbox starts with a 150 m work zone at a sample Bengaluru location, a 10:00–19:00 IST shift with 10 minutes of grace, and an employee target at 39 of 40 appointments. To test with a phone’s real GPS, set the sandbox work location to a known map pin. You can also change the shift for a particular scenario.
 
@@ -64,7 +66,7 @@ Keep the server running and open **Studio99 Test** on the USB-connected phone, o
 
 ## Face verifier
 
-The Worker issues one prompt at a time. A short-lived attempt belongs to one signed-in session and one attendance action. The server runs [MediaPipe Face Landmarker](https://github.com/google-ai-edge/mediapipe) on the camera frames, [OpenCV SFace](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface) for 1:1 face matching, and [Silent-Face MiniFASNet](https://github.com/minivision-ai/Silent-Face-Anti-Spoofing) for passive presentation-attack detection. The final frame becomes the attendance selfie. The verifier discards the other frames and D1 stores only the reference embedding. Admins can replace or remove the reference in **People**.
+The Worker issues one prompt at a time. A short-lived attempt belongs to one signed-in session and one attendance action. The server runs [MediaPipe Face Landmarker](https://github.com/google-ai-edge/mediapipe) on the camera frames, [OpenCV SFace](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface) for 1:1 face matching, and [Silent-Face MiniFASNet](https://github.com/minivision-ai/Silent-Face-Anti-Spoofing) for passive presentation-attack detection. The final frame becomes the attendance selfie. The verifier discards the other frames and MongoDB stores only the reference embedding. Admins can replace or remove the reference in **People**.
 
 Build the CPU verifier and run it behind an HTTPS endpoint reachable by the Worker. Give the verifier and Worker the same random `FACE_VERIFIER_SECRET` of at least 32 characters and set `FACE_VERIFIER_URL` on the Worker to the verifier origin. Limit request bodies to 3 MiB at the HTTPS ingress and keep request-body logging disabled.
 
@@ -81,12 +83,13 @@ The RGB checks reduce photo and replay risk. Virtual cameras and generated feeds
 
 ```bash
 npx wrangler login
-npx wrangler d1 create attendance        # put its database_id in wrangler.jsonc
 npx wrangler r2 bucket create studio99-selfies
-npm run db:migrate:remote
+npx wrangler secret put MONGODB_URI      # the Atlas connection string (mongodb+srv://...)
 npm run create-admin -- --email you@company.com --name "Your Name" --remote
 npm run deploy
 ```
+
+Data lives in MongoDB Atlas. In Atlas, **Network Access** must allow `0.0.0.0/0`, because Workers connect from many changing Cloudflare addresses, so keep the database user's password long and random. For local development, put `MONGODB_URI` and `MONGODB_DB="studio99_dev"` in `.dev.vars` (gitignored), then run `npm run seed:dev`. Data from the old D1 database is moved with `npm run db:copy-from-d1 -- --to studio99`.
 
 The Worker serves `out/` and handles `/api/*` before static assets. Keep generated Next routes and hashed `_next/static` assets together when deploying. Do not reuse the old Vite `dist/` directory. The replacement service worker removes legacy Workbox caches when it activates.
 

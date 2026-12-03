@@ -1,10 +1,13 @@
 import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { HTTPException } from 'hono/http-exception';
-import { accessLevel, parseManaged } from './access';
-import { newSessionToken, sha256Hex, verifyPassword } from './crypto';
-import { sensitiveRateLimit } from './protect';
-import type { AppEnv, Role, SessionUser } from './types';
+import { accessLevel } from './access';
+import { database, type DevicePlatform, type SessionDoc, type UserDoc } from './db';
+import { hashPassword, newSessionToken, sha256Hex, verifyPassword } from './crypto';
+import { audit } from './audit';
+import { closedMessage, getControl, latestAndroid } from './app-state';
+import { jsonBody, sensitiveRateLimit } from './protect';
+import type { AppEnv, SessionUser } from './types';
 
 const SESSION_DAYS = 30;
 const MAX_FAILURES = 8;
@@ -18,7 +21,13 @@ function bearer(header: string | undefined): string | null {
   return m ? m[1].trim() : null;
 }
 
-interface UserRow { id: number; email: string; name: string; role: Role; site_id: number | null; managed: string | null }
+const sessionUser = (u: UserDoc): SessionUser => {
+  const managedSiteIds = u.managed_site_ids ?? [];
+  return {
+    id: u.id, email: u.email, name: u.name, role: u.role, siteId: u.site_id, managedSiteIds,
+    access: accessLevel(u.role, managedSiteIds),
+  };
+};
 
 /** Session lookup shared by every guard. Runs at most once per request. */
 export async function authenticate(c: Context<AppEnv>): Promise<SessionUser> {
@@ -27,21 +36,16 @@ export async function authenticate(c: Context<AppEnv>): Promise<SessionUser> {
   const token = bearer(c.req.header('Authorization'));
   if (!token) throw new HTTPException(401, { message: 'Please sign in' });
   const tokenHash = await sha256Hex(token);
-  // Branch assignments come back in the same query, so permissions cost no extra round trip.
-  const row = await c.env.DB.prepare(
-    `SELECT u.id, u.email, u.name, u.role, u.site_id,
-            (SELECT group_concat(m.site_id) FROM site_managers m WHERE m.user_id = u.id) AS managed
-     FROM sessions s JOIN users u ON u.id = s.user_id
-     WHERE s.token_hash = ? AND s.expires_at > ? AND u.active = 1`,
-  )
-    .bind(tokenHash, now())
-    .first<UserRow>();
+  // Session and person in one round trip; branch assignments live on the person, so permissions cost nothing extra.
+  const [row] = await database(c.env).sessions.aggregate<{ user: UserDoc }>([
+    { $match: { _id: tokenHash, expires_at: { $gt: now() } } },
+    { $lookup: { from: 'users', localField: 'user_id', foreignField: '_id', as: 'user' } },
+    { $unwind: '$user' },
+    { $match: { 'user.active': true } },
+    { $project: { user: 1 } },
+  ]);
   if (!row) throw new HTTPException(401, { message: 'Your session has expired, please sign in again' });
-  const managedSiteIds = parseManaged(row.managed);
-  const user: SessionUser = {
-    id: row.id, email: row.email, name: row.name, role: row.role, siteId: row.site_id, managedSiteIds,
-    access: accessLevel(row.role, managedSiteIds),
-  };
+  const user = sessionUser({ ...row.user, id: row.user._id });
   c.set('user', user);
   c.set('tokenHash', tokenHash);
   return user;
@@ -55,53 +59,184 @@ export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
 export const auth = new Hono<AppEnv>();
 
 auth.post('/login', sensitiveRateLimit('login'), async (c) => {
-  const body = await c.req.json<{ email?: string; password?: string }>().catch(() => ({}) as { email?: string; password?: string });
-  const email = String(body.email ?? '').trim().toLowerCase();
-  const password = String(body.password ?? '');
+  const body = await jsonBody<{ email: unknown; password: unknown }>(c);
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const password = typeof body.password === 'string' ? body.password : '';
   if (!email || !password) throw new HTTPException(400, { message: 'Email and password are required' });
   if (email.length > 254 || password.length > MAX_PASSWORD) throw new HTTPException(401, { message: 'Wrong email or password' });
 
-  const db = c.env.DB;
+  const db = database(c.env);
   const since = now() - FAILURE_WINDOW_S;
-  const [failures, user] = await Promise.all([
-    db.prepare('SELECT COUNT(*) AS n FROM login_failures WHERE email = ? AND at > ?').bind(email, since).first<{ n: number }>(),
-    db.prepare(
-      `SELECT u.id, u.email, u.name, u.role, u.site_id, u.password_hash, u.salt, u.active,
-              (SELECT group_concat(m.site_id) FROM site_managers m WHERE m.user_id = u.id) AS managed
-       FROM users u WHERE u.email = ?`,
-    )
-      .bind(email)
-      .first<UserRow & { password_hash: string; salt: string; active: number }>(),
+  const [failures, user] = await db.batch([
+    db.login_failures.count({ email, at: { $gt: since } }),
+    db.users.findOne({ email }),
   ]);
-  if ((failures?.n ?? 0) >= MAX_FAILURES) {
+  if (failures >= MAX_FAILURES) {
     throw new HTTPException(429, { message: 'Too many failed attempts. Try again in 15 minutes.' });
   }
 
   const ok = user ? await verifyPassword(password, user.password_hash, user.salt) : false;
   if (!user || !ok || !user.active) {
     await db.batch([
-      db.prepare('INSERT INTO login_failures (email, at) VALUES (?, ?)').bind(email, now()),
-      db.prepare('DELETE FROM login_failures WHERE at < ?').bind(now() - 86_400),
+      db.login_failures.insertOne({ email, at: now() }),
+      db.login_failures.deleteMany({ at: { $lt: now() - 86_400 } }),
     ]);
     throw new HTTPException(401, { message: user && ok ? 'This account has been deactivated' : 'Wrong email or password' });
   }
 
+  if (user.role !== 'admin') {
+    const control = await getControl(c.env);
+    if (control.mode !== 'open') throw new HTTPException(503, { message: closedMessage(control) });
+  }
+
   const token = newSessionToken();
   await db.batch([
-    db.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)')
-      .bind(await sha256Hex(token), user.id, now() + SESSION_DAYS * 86_400),
-    db.prepare('DELETE FROM login_failures WHERE email = ?').bind(email),
+    db.sessions.insertOne({
+      _id: await sha256Hex(token), user_id: user.id, expires_at: now() + SESSION_DAYS * 86_400,
+      created_at: now(), last_seen_at: now(), ...place(c),
+    }),
+    db.login_failures.deleteMany({ email }),
   ]);
-  const managedSiteIds = parseManaged(user.managed);
-  return c.json({
-    token,
-    user: { id: user.id, email: user.email, name: user.name, role: user.role, siteId: user.site_id, managedSiteIds, access: accessLevel(user.role, managedSiteIds) },
-  });
+  return c.json({ token, user: sessionUser(user) });
 });
 
 auth.post('/logout', requireAuth, async (c) => {
-  await c.env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(c.get('tokenHash')).run();
+  await database(c.env).sessions.deleteOne({ _id: c.get('tokenHash') });
   return c.json({ ok: true });
 });
 
 auth.get('/me', requireAuth, (c) => c.json({ user: c.get('user') }));
+
+// ---------------------------------------------------------------------------------------------------------------
+// Devices: where this account is signed in. Each session is one device.
+
+/** The city, region and country Cloudflare places the connecting network in. Approximate, and the IP is not kept. */
+function place(c: Context<AppEnv>): Pick<SessionDoc, 'city' | 'region' | 'country'> {
+  const cf = (c.req.raw as Request & { cf?: IncomingRequestCfProperties }).cf;
+  const field = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 80) : null);
+  return { city: field(cf?.city), region: field(cf?.region), country: field(cf?.country) };
+}
+
+const plain = (v: unknown, max: number) =>
+  typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max) || null : null;
+
+/** The app reports its device name and version on open; anything malformed is simply left blank. */
+function deviceReport(body: Partial<Record<'name' | 'platform' | 'version' | 'build', unknown>>) {
+  const platform: DevicePlatform | null = body.platform === 'android' || body.platform === 'web' ? body.platform : null;
+  const version = plain(body.version, 32);
+  const build = typeof body.build === 'number' && Number.isInteger(body.build) && body.build > 0 && body.build < 1e9 ? body.build : null;
+  return {
+    device: plain(body.name, 80), platform,
+    app_version: version && /^[0-9A-Za-z.+_-]+$/.test(version) ? version : null,
+    app_build: build,
+  };
+}
+
+/** Sessions are shown by the start of their token hash: enough to tell them apart, useless for signing in. */
+const publicId = (tokenHash: string) => tokenHash.slice(0, 16);
+
+const presentSession = (s: SessionDoc, current: string) => ({
+  id: publicId(s._id),
+  current: s._id === current,
+  device: s.device ?? null,
+  platform: s.platform ?? null,
+  appVersion: s.app_version ?? null,
+  appBuild: s.app_build ?? null,
+  city: s.city ?? null,
+  region: s.region ?? null,
+  country: s.country ?? null,
+  // Sessions are never extended, so older ones without created_at still know when they began.
+  signedInAt: (s.created_at ?? s.expires_at - SESSION_DAYS * 86_400) * 1000,
+  lastSeenAt: s.last_seen_at ? s.last_seen_at * 1000 : null,
+});
+
+const deviceLabel = (s: SessionDoc) => [s.device ?? 'an unknown device', s.city].filter(Boolean).join(', ');
+
+auth.post('/device', requireAuth, async (c) => {
+  const body = await jsonBody<Record<'name' | 'platform' | 'version' | 'build', unknown>>(c);
+  const where = place(c);
+  // Keep the last known place when this request has none (local development has no Cloudflare location).
+  const located = where.city || where.country ? where : {};
+  await database(c.env).sessions.updateOne({ _id: c.get('tokenHash') }, { $set: { ...deviceReport(body), ...located, last_seen_at: now() } });
+  return c.json({ ok: true });
+});
+
+auth.get('/sessions', requireAuth, async (c) => {
+  const user = c.get('user');
+  const current = c.get('tokenHash');
+  const [rows, latest] = await Promise.all([
+    database(c.env).sessions.find({ user_id: user.id, expires_at: { $gt: now() } }, { limit: 100 }),
+    latestAndroid(c.env),
+  ]);
+  const sessions = rows.map((s) => presentSession(s, current))
+    .sort((a, b) => Number(b.current) - Number(a.current) || (b.lastSeenAt ?? b.signedInAt) - (a.lastSeenAt ?? a.signedInAt));
+  c.header('Cache-Control', 'no-store');
+  return c.json({ sessions, latest });
+});
+
+/** Sign out one of your other devices. This device signs out with /logout. */
+auth.delete('/sessions/:id', requireAuth, async (c) => {
+  const user = c.get('user');
+  const id = c.req.param('id');
+  if (!/^[0-9a-f]{16}$/.test(id)) throw new HTTPException(404, { message: 'That device is already signed out' });
+  if (publicId(c.get('tokenHash')) === id) throw new HTTPException(400, { message: 'Use Sign out to sign out of this device' });
+  const db = database(c.env);
+  const target = (await db.sessions.find({ user_id: user.id })).find((s) => publicId(s._id) === id);
+  if (!target) throw new HTTPException(404, { message: 'That device is already signed out' });
+  await db.batch([
+    db.sessions.deleteOne({ _id: target._id, user_id: user.id }),
+    audit(db, user, { action: 'session.revoke', entity: 'user', entityId: user.id, summary: `${user.name} signed out ${deviceLabel(target)}` }),
+  ]);
+  return c.json({ ok: true });
+});
+
+/** Sign out every device but this one. */
+auth.delete('/sessions', requireAuth, async (c) => {
+  const user = c.get('user');
+  const db = database(c.env);
+  const [removed] = await db.batch([
+    db.sessions.deleteMany({ user_id: user.id, _id: { $ne: c.get('tokenHash') } }),
+    audit(db, user, { action: 'session.revoke', entity: 'user', entityId: user.id, summary: `${user.name} signed out all their other devices` }),
+  ]);
+  return c.json({ ok: true, signedOut: removed.changes });
+});
+
+const MIN_PASSWORD = 8;
+
+/**
+ * Anyone signed in can change their own password. The current one is required and wrong guesses count toward the
+ * same lockout as sign-in, so a borrowed phone cannot be used to take over the account. Other devices are signed out.
+ */
+auth.post('/password', requireAuth, sensitiveRateLimit('login'), async (c) => {
+  const user = c.get('user');
+  const body = await jsonBody<{ currentPassword: unknown; newPassword: unknown }>(c);
+  const current = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+  const next = typeof body.newPassword === 'string' ? body.newPassword : '';
+  if (!current) throw new HTTPException(400, { message: 'Enter your current password' });
+  if (next.length < MIN_PASSWORD || next.length > MAX_PASSWORD) {
+    throw new HTTPException(400, { message: `Your new password must be ${MIN_PASSWORD} to ${MAX_PASSWORD} characters` });
+  }
+  if (next === current) throw new HTTPException(400, { message: 'Choose a new password that is different from your current one' });
+
+  const db = database(c.env);
+  const [failures, row] = await db.batch([
+    db.login_failures.count({ email: user.email, at: { $gt: now() - FAILURE_WINDOW_S } }),
+    db.users.findOne({ _id: user.id }),
+  ]);
+  if (failures >= MAX_FAILURES) throw new HTTPException(429, { message: 'Too many failed attempts. Try again in 15 minutes.' });
+  const ok = row && current.length <= MAX_PASSWORD ? await verifyPassword(current, row.password_hash, row.salt) : false;
+  if (!ok) {
+    await db.login_failures.insertOne({ email: user.email, at: now() });
+    // 403, not 401: a wrong current password must not sign the person out of the app.
+    throw new HTTPException(403, { message: 'Your current password is not correct' });
+  }
+
+  const { hash, salt } = await hashPassword(next);
+  await db.batch([
+    db.users.updateOne({ _id: user.id }, { $set: { password_hash: hash, salt } }),
+    db.sessions.deleteMany({ user_id: user.id, _id: { $ne: c.get('tokenHash') } }),
+    db.login_failures.deleteMany({ email: user.email }),
+    audit(db, user, { action: 'user.password', entity: 'user', entityId: user.id, summary: `${user.name} changed their password` }),
+  ]);
+  return c.json({ ok: true });
+});

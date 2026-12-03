@@ -1,66 +1,45 @@
-// Proves a backup can be restored: loads it into a brand-new, throwaway local database, runs SQLite's
-// integrity and foreign-key checks and prints row counts. Never touches the live or dev database.
-//   npm run db:restore-check -- backups/attendance-live-<timestamp>.sql
-//   npm run db:restore-check -- backups/attendance-live-<timestamp>.sql --write restorable.sql
-// --write saves the reordered SQL, ready for `wrangler d1 execute <db> --remote --file restorable.sql`.
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+// Proves a backup can be restored: loads it into a brand-new, throwaway database on the cluster, checks every
+// document went in and that references between collections still line up, prints counts, then drops it.
+// Never touches the live or dev database.
+//   npm run db:restore-check -- backups/studio99-<timestamp>.json
+//   npm run db:restore-check -- backups/studio99-<timestamp>.json --into studio99_restored   (keep the copy)
+import { existsSync, readFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { BSON } from 'mongodb';
+const { EJSON } = BSON;
+import { connect, LIVE_DB } from './lib/mongo.mjs';
 
-const [file, flag, outFile] = process.argv.slice(2);
-if (!file || !existsSync(file) || (flag && (flag !== '--write' || !outFile))) {
-  console.error('Usage: npm run db:restore-check -- <backup.sql> [--write <restorable.sql>]');
+const [file, flag, into] = process.argv.slice(2);
+if (!file || !existsSync(file) || (flag && (flag !== '--into' || !into))) {
+  console.error('Usage: npm run db:restore-check -- <backup.json> [--into <database>]');
   process.exit(1);
 }
-
-/** Splits SQL into statements, respecting quoted text (which may contain ';' or newlines). */
-function statements(sql) {
-  const out = [];
-  let start = 0, quote = null;
-  for (let i = 0; i < sql.length; i++) {
-    const ch = sql[i];
-    if (quote) {
-      if (ch === quote) { if (sql[i + 1] === quote) i++; else quote = null; }
-    } else if (ch === "'" || ch === '"') quote = ch;
-    else if (ch === ';') { const s = sql.slice(start, i + 1).trim(); if (s) out.push(s); start = i + 1; }
-  }
-  const tail = sql.slice(start).trim();
-  if (tail) out.push(tail);
-  return out;
+if (into === LIVE_DB) {
+  console.error(`Restore into ${LIVE_DB} by hand, on purpose: restore into another name, check it, then switch MONGODB_DB.`);
+  process.exit(1);
 }
-
-// D1 exports tables in creation order, so a row can reference a table created later (users.site_id → sites).
-// Create every table first, then load rows, then build indexes; defer foreign keys to the end.
-const all = statements(readFileSync(file, 'utf8'));
-const isTable = (s) => /^CREATE TABLE/i.test(s);
-const isData = (s) => /^(INSERT|DELETE FROM sqlite_sequence|UPDATE sqlite_sequence)/i.test(s);
-const isPragma = (s) => /^PRAGMA/i.test(s);
-const ordered = [
-  'PRAGMA defer_foreign_keys = true;',
-  ...all.filter(isTable),
-  ...all.filter(isData),
-  ...all.filter((s) => !isTable(s) && !isData(s) && !isPragma(s)),
-].join('\n');
-if (outFile) writeFileSync(outFile, ordered);
-
-const dir = mkdtempSync(join(tmpdir(), 'studio99-restore-'));
-const d1 = (...args) => execFileSync('npx', ['wrangler', 'd1', 'execute', 'attendance', '--local', '--persist-to', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
+const backup = EJSON.parse(readFileSync(file, 'utf8'), { relaxed: false });
+const name = into ?? `studio99_restorecheck_${randomBytes(4).toString('hex')}`;
+const { client, db } = await connect(name);
 try {
-  const prepared = join(dir, 'restore.sql');
-  writeFileSync(prepared, ordered);
-  d1('--file', prepared);
-  // Older backups predate some tables, so count only the ones this backup contains.
-  const present = new Set(JSON.parse(d1('--json', '--command', "SELECT name FROM sqlite_master WHERE type = 'table'"))[0].results.map((r) => r.name));
-  const tables = ['users', 'sites', 'attendance', 'requests', 'tasks', 'audit_log'].filter((t) => present.has(t));
-  const result = JSON.parse(d1('--json', '--command', `PRAGMA quick_check; PRAGMA foreign_key_check; SELECT ${tables.map((t) => `(SELECT COUNT(*) FROM ${t}) AS ${t}`).join(', ')};`));
-  const integrity = result[0].results[0]?.quick_check;
-  const broken = result[1].results.length;
-  const counts = result[2].results[0];
-  console.log(`Statements: ${all.length}. Integrity: ${integrity}. Broken references: ${broken}.`);
-  for (const t of tables) console.log(`  ${t.padEnd(11)} ${counts[t]}`);
-  if (integrity !== 'ok' || broken) process.exit(2);
-  console.log(outFile ? `Restore check passed. Restorable SQL written to ${outFile}.` : 'Restore check passed.');
+  if (await db.collection('users').countDocuments()) throw new Error(`${name} is not empty`);
+  let problems = 0;
+  for (const [c, docs] of Object.entries(backup.collections)) {
+    if (docs.length) await db.collection(c).insertMany(docs);
+    const n = await db.collection(c).countDocuments();
+    console.log(`  ${c.padEnd(20)} ${n}`);
+    if (n !== docs.length) { console.error(`  ${c}: expected ${docs.length}`); problems++; }
+  }
+  // References the Worker relies on: every record points at a person (and branch) that exists.
+  const ids = async (c) => new Set(await db.collection(c).distinct('_id'));
+  const [users, sites] = await Promise.all([ids('users'), ids('sites')]);
+  for (const c of ['attendance', 'requests', 'sessions', 'employee_pay', 'employee_goals']) {
+    for (const uid of await db.collection(c).distinct('user_id')) if (!users.has(uid)) { console.error(`  ${c}: unknown person ${uid}`); problems++; }
+  }
+  for (const sid of await db.collection('users').distinct('site_id')) if (sid !== null && !sites.has(sid)) { console.error(`  users: unknown branch ${sid}`); problems++; }
+  console.log(problems ? `Restore check FAILED (${problems} problem(s)).` : `Restore check passed (${backup.database}, exported ${backup.exportedAt}).`);
+  if (problems) process.exitCode = 2;
 } finally {
-  rmSync(dir, { recursive: true, force: true });
+  if (!into) await db.dropDatabase();
+  await client.close();
 }

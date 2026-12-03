@@ -1,0 +1,383 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import type { FaceLandmarker } from '@mediapipe/tasks-vision';
+import { cameraErrorMessage } from '../camera';
+import { distrustGpu, landmarkerInfo, loadFaceLandmarker } from '../face';
+import { analyzeFace, loadFaceEngine, readFace, type FaceReading } from '../face-engine';
+import { faceSimilarity, MIN_LIVE, MIN_POSE_MATCH, MIN_REAL } from '../face-scan';
+import type { GeoFix } from './CameraCapture';
+import AttendanceAnimation from './AttendanceAnimation';
+import Icon from './Icon';
+
+/**
+ * Basic-mode face check, all on the phone (FACE_CHECK_MODE=basic):
+ * - `enroll`: a one-time scan: look straight, turn to one side, then the other, close and open the eyes, look straight.
+ *   A printed photo or a still on a screen cannot do these on cue, so the stored scan comes from a live person.
+ * - `in`/`out`: instant. As soon as one face looks at the camera with open eyes, the frame is taken automatically.
+ * Kept frames go through Human's face embedding, anti-spoofing and liveness models, and the Worker matches them against
+ * the employee's saved scan.
+ */
+
+export interface FaceCaptureResult { photo: Blob; faceScore: number; embeddings: number[][]; real: number; live: number }
+
+interface Props {
+  purpose: 'enroll' | 'in' | 'out';
+  /** Latest location fix for clock in/out; ignored for the face scan. */
+  location: GeoFix | null;
+  busy: boolean;
+  saved: boolean;
+  onLoaderReady: () => void;
+  onCapture: (result: FaceCaptureResult) => void;
+  onCancel: () => void;
+}
+
+/** `turn-1` accepts either side; `turn-2` must go the opposite way. */
+type Step = 'center' | 'turn-1' | 'turn-2' | 'blink' | 'final';
+
+const INSTRUCTIONS: Record<Step, string> = {
+  center: 'Look straight at the camera',
+  'turn-1': 'Turn your head to one side',
+  'turn-2': 'Now turn your head to the other side',
+  blink: 'Close your eyes for a second, then open them',
+  final: 'Look straight at the camera',
+};
+
+const TIMEOUT_MESSAGES: Record<Step, string> = {
+  center: 'Look straight at the camera with your eyes open, then try again.',
+  'turn-1': 'We didn’t see your head turn. Turn it further, as if looking over your shoulder.',
+  'turn-2': 'We didn’t see you turn to the other side. Turn your head the other way, a little further.',
+  blink: 'We didn’t see your eyes close. Close them fully for about a second, then open them.',
+  final: 'Look straight at the camera with your eyes open, then try again.',
+};
+
+const stepsFor = (purpose: Props['purpose']): Step[] => purpose === 'enroll'
+  ? ['center', 'turn-1', 'turn-2', 'blink', 'final']
+  : ['center'];
+
+/** Frames kept for the face embedding, in the order the server expects them (front-facing scan pose first). */
+const KEEP: Record<'enroll' | 'clock', Step[]> = { enroll: ['final', 'turn-1', 'turn-2'], clock: ['center'] };
+
+// MediaPipe gives head angles in degrees and a trained 0–1 blink score, so these need little tuning.
+const MIN_FACE_SIZE = 0.25;
+const CENTER_DEG = 12;
+const TURN_DEG = 22;
+const EYES_OPEN = 0.35; // blink score below this counts as open
+/** Eyes count as closed once the blink score rises this far above the person's own open-eye score from the first step. */
+const BLINK_RISE = 0.22;
+const BLINK_MIN_CLOSED = 0.38;
+/** …and open again once it falls back to within this much of it. */
+const BLINK_REOPEN = 0.12;
+/** Tracking runs on a small copy of each frame: MediaPipe resizes to its own model size anyway, and copying a
+ * full-resolution frame was most of the cost on mid-range phones. */
+const TRACK_WIDTH = 360;
+const HOLD_FRAMES = 3;
+const LOST_MS = 1000;
+const STEP_TIMEOUT_MS = 15_000;
+const GPU_SILENT_MS = 2500;
+const MAX_ACCURACY_M = 100;
+const PHOTO_MAX_SIDE = 960;
+const EMBEDDING_DECIMALS = 1e5;
+
+type Phase = { kind: 'loading' } | { kind: 'ready' } | { kind: 'running'; step: number } | { kind: 'checking' };
+
+const debugOn = () => { try { return !!localStorage.getItem('studio99.faceDebug'); } catch { return false; } };
+
+export default function LiveFaceCapture({ purpose, location, busy, saved, onLoaderReady, onCapture, onCancel }: Props) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const meterRef = useRef<HTMLSpanElement>(null);
+  const tracker = useRef<FaceLandmarker | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
+  const [steps, setSteps] = useState<Step[]>(() => stepsFor(purpose));
+  const [faceOk, setFaceOk] = useState(false);
+  const [hint, setHint] = useState('');
+  const [retry, setRetry] = useState('');
+  const run = useRef<{ cancel: boolean } | null>(null);
+  const trackCanvas = useRef<HTMLCanvasElement | null>(null);
+  const enroll = purpose === 'enroll';
+
+  /** Runs the tracker on a downscaled copy of the current frame. */
+  const track = (detector: FaceLandmarker, video: HTMLVideoElement, t: number) => {
+    const canvas = (trackCanvas.current ??= document.createElement('canvas'));
+    const height = Math.round((video.videoHeight / video.videoWidth) * TRACK_WIDTH);
+    if (canvas.width !== TRACK_WIDTH || canvas.height !== height) { canvas.width = TRACK_WIDTH; canvas.height = height; }
+    canvas.getContext('2d', { willReadFrequently: false })!.drawImage(video, 0, 0, TRACK_WIDTH, height);
+    return detector.detectForVideo(canvas, t);
+  };
+  const located = enroll || (!!location && location.accuracy <= MAX_ACCURACY_M);
+
+  // Camera and tracker. Between attempts a light loop shows whether one face is in view.
+  useEffect(() => {
+    let stream: MediaStream | null = null;
+    let cancelled = false;
+    let raf = 0;
+    loadFaceEngine().catch(() => {}); // Human is only needed at the end; fetch it while the person follows the prompts
+    const start = async () => {
+      if (!navigator.mediaDevices?.getUserMedia) return setError('This browser cannot use the camera. On iPhone, open the app in Safari.');
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 960 } }, audio: false });
+      } catch (err) {
+        return setError(cameraErrorMessage(err));
+      }
+      if (cancelled) return stream.getTracks().forEach((t) => t.stop());
+      const video = videoRef.current!;
+      video.srcObject = stream;
+      await video.play().catch(() => {});
+      try {
+        tracker.current = await loadFaceLandmarker();
+      } catch {
+        return setError('Could not load the face check. Check your connection and try again.');
+      }
+      if (cancelled) return;
+      setPhase((p) => (p.kind === 'loading' ? { kind: 'ready' } : p));
+      let onCpu = false;
+      let gpu: 'untested' | 'works' | 'silent' = 'untested';
+      let firstRun = 0;
+      const idle = (t: number) => {
+        raf = requestAnimationFrame(idle);
+        if (run.current || !tracker.current || video.readyState < 2 || !video.videoWidth) return;
+        firstRun ||= t;
+        let result;
+        try {
+          result = track(tracker.current, video, t);
+        } catch {
+          if (onCpu) { cancelAnimationFrame(raf); setError('The face check can’t run on this phone. Update “Android System WebView” from the Play Store, then try again.'); return; }
+          onCpu = true;
+          tracker.current = null;
+          loadFaceLandmarker(true).then((cpu) => { if (!cancelled) tracker.current = cpu; }).catch(() => setError('Could not load the face check. Check your connection and try again.'));
+          return;
+        }
+        const count = result.faceLandmarks.length;
+        if (count > 0) {
+          if (!onCpu) gpu = 'works';
+          else if (gpu === 'silent') { gpu = 'works'; distrustGpu(); }
+        } else if (!onCpu && gpu === 'untested' && t - firstRun > GPU_SILENT_MS) {
+          // Some phones load the GPU tracker and then see nothing through it, with no error to catch.
+          gpu = 'silent';
+          onCpu = true;
+          tracker.current = null;
+          loadFaceLandmarker(true).then((cpu) => { if (!cancelled) tracker.current = cpu; }).catch(() => setError('Could not load the face check. Check your connection and try again.'));
+          return;
+        }
+        const face = count === 1 ? readFace(result) : null;
+        setFaceOk(!!face && face.size >= MIN_FACE_SIZE);
+        setHint(count > 1 ? 'Only you in view, please' : !face ? 'Fit your face in the oval' : face.size < MIN_FACE_SIZE ? 'Move a little closer' : '');
+      };
+      raf = requestAnimationFrame(idle);
+    };
+    // Next tick, so React StrictMode's throwaway mount never opens the camera (it crashes Capacitor's permission handler).
+    const timer = window.setTimeout(start, 0);
+    return () => {
+      window.clearTimeout(timer);
+      cancelled = true;
+      if (run.current) run.current.cancel = true;
+      cancelAnimationFrame(raf);
+      stream?.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
+
+  /** Copies the current video frame so the photo and its analysis come from the same pixels. */
+  const grab = (video: HTMLVideoElement) => {
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, PHOTO_MAX_SIDE / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    canvas.getContext('2d')!.drawImage(video, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  };
+
+  const meter = (share: number) => {
+    if (meterRef.current) meterRef.current.style.transform = `scaleX(${Math.max(0, Math.min(1, share))})`;
+  };
+
+  const begin = async () => {
+    const video = videoRef.current;
+    if (!video || !tracker.current || run.current || busy || !located || !faceOk) return;
+    const token = { cancel: false };
+    run.current = token;
+    const sequence = stepsFor(purpose);
+    setSteps(sequence);
+    setRetry('');
+    const keep = KEEP[enroll ? 'enroll' : 'clock'];
+    /** The front-facing frame that becomes the photo and carries the anti-spoofing and liveness scores. */
+    const photoStep: Step = enroll ? 'final' : 'center';
+    const kept: Partial<Record<Step, HTMLCanvasElement>> = {};
+    let baseYaw = 0;
+    let baseBlink = 0.15; // the person's own open-eye blink score, measured while they look straight
+    let firstTurn = 0; // which side turn-1 went (+1 or -1)
+    const debug = debugOn();
+    const fail = (message: string) => { throw new Error(message); };
+    const nextFrame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve));
+
+    try {
+      for (let index = 0; index < sequence.length; index++) {
+        const step = sequence[index];
+        setPhase({ kind: 'running', step: index });
+        setHint('');
+        meter(0);
+        const started = performance.now();
+        let lastSeen = started;
+        let lastTime = -1;
+        let held = 0;
+        let frames = 0;
+        let spent = 0;
+        let closed = false;
+        const center: number[] = [];
+        const openEyes: number[] = [];
+        for (;;) {
+          if (token.cancel) return;
+          if (document.hidden) fail('The camera was interrupted. Keep the app open and try again.');
+          if (performance.now() - started > STEP_TIMEOUT_MS) fail(TIMEOUT_MESSAGES[step]);
+          const t = await nextFrame();
+          const detector = tracker.current;
+          if (!detector || video.readyState < 2 || video.currentTime === lastTime) continue;
+          lastTime = video.currentTime;
+          const before = performance.now();
+          const result = track(detector, video, t);
+          spent += performance.now() - before;
+          if (result.faceLandmarks.length > 1) fail('Only you should be in view. Please start again.');
+          const face: FaceReading | null = readFace(result);
+          frames++;
+          if (debug && frames % 4 === 0) {
+            console.debug('[face]', JSON.stringify({
+              step, yaw: +face?.yaw.toFixed(1)!, blink: +face?.blink.toFixed(2)!, size: +face?.size.toFixed(2)!, base: +baseYaw.toFixed(1),
+              open: +baseBlink.toFixed(2), fps: Math.round(frames / ((performance.now() - started) / 1000)), ms: Math.round(spent / frames), on: landmarkerInfo.delegate,
+            }));
+          }
+          if (!face) {
+            // A face that leaves the frame could come back as a different one, so the check starts over.
+            if (performance.now() - lastSeen > LOST_MS) fail('Keep your face inside the oval the whole time. Please start again.');
+            continue;
+          }
+          lastSeen = performance.now();
+          if (face.size < MIN_FACE_SIZE) { setHint('Move a little closer'); held = 0; continue; }
+          const turned = face.yaw - baseYaw;
+          let met = false;
+          switch (step) {
+            case 'center':
+              met = Math.abs(face.yaw) < CENTER_DEG && face.blink < EYES_OPEN;
+              setHint(met ? '' : face.blink >= EYES_OPEN ? 'Open your eyes' : 'Face the camera');
+              if (met) { center.push(face.yaw); openEyes.push(face.blink); }
+              break;
+            case 'turn-1':
+              meter(Math.abs(turned) / TURN_DEG);
+              met = Math.abs(turned) > TURN_DEG;
+              break;
+            case 'turn-2':
+              meter((-turned * firstTurn) / TURN_DEG);
+              met = -turned * firstTurn > TURN_DEG;
+              break;
+            case 'blink':
+              if (face.blink > Math.max(BLINK_MIN_CLOSED, baseBlink + BLINK_RISE)) closed = true;
+              met = closed && face.blink < baseBlink + BLINK_REOPEN;
+              if (closed && !met) setHint('Now open your eyes');
+              break;
+            case 'final':
+              met = Math.abs(turned) < CENTER_DEG && face.blink < EYES_OPEN;
+              setHint(met ? '' : face.blink >= EYES_OPEN ? 'Open your eyes' : 'Face the camera');
+              break;
+          }
+          held = met ? held + 1 : 0;
+          if (step === 'blink' ? !met : held < (step.startsWith('turn') ? 2 : HOLD_FRAMES)) continue;
+          if (step === 'center') {
+            const median = (v: number[]) => v.sort((a, b) => a - b)[Math.floor(v.length / 2)];
+            baseYaw = median(center);
+            baseBlink = median(openEyes);
+          }
+          if (step === 'turn-1') firstTurn = Math.sign(turned);
+          if (keep.includes(step)) kept[step] = grab(video);
+          meter(1);
+          break;
+        }
+      }
+
+      // The prompts are done; now the heavier models check the kept frames.
+      setPhase({ kind: 'checking' });
+      const human = await loadFaceEngine();
+      const embeddings: number[][] = [];
+      let finalFace: { real: number; live: number; score: number } | null = null;
+      for (const step of keep) {
+        if (token.cancel) return;
+        const faces = await analyzeFace(human, kept[step]!);
+        if (faces.length !== 1 || faces[0].embedding?.length !== 1024) fail('Hold still for a moment at each prompt. Please start again.');
+        const embedding = faces[0].embedding!;
+        // Every kept frame must be the same person, so nobody can swap in a photo partway through.
+        if (embeddings.length && faceSimilarity(embeddings[0], embedding) < MIN_POSE_MATCH) {
+          fail('The camera saw a different face. Only you should be in view. Please start again.');
+        }
+        embeddings.push(embedding.map((n) => Math.round(n * EMBEDDING_DECIMALS) / EMBEDDING_DECIMALS));
+        if (step === photoStep) finalFace = { real: faces[0].real ?? 0, live: faces[0].live ?? 0, score: faces[0].boxScore ?? faces[0].score };
+      }
+      if (debug) console.debug('[face]', JSON.stringify({ final: finalFace }));
+      const { real, live, score } = finalFace!;
+      if (real < MIN_REAL || live < MIN_LIVE) {
+        fail('The camera could not confirm a live face. Hold the phone yourself in good light, with nothing covering your face, and try again.');
+      }
+      const photo = await new Promise<Blob | null>((resolve) => kept[photoStep]!.toBlob(resolve, 'image/jpeg', 0.85));
+      if (!photo || photo.type !== 'image/jpeg') fail('Could not take the photo. Try again.');
+      onCapture({ photo: photo!, faceScore: Math.min(1, score), real, live, embeddings });
+    } catch (err) {
+      if (!token.cancel) setRetry(err instanceof Error ? err.message : 'The face check did not finish. Please try again.');
+    } finally {
+      if (run.current === token) run.current = null;
+      if (!token.cancel) setPhase({ kind: 'ready' });
+    }
+  };
+
+  // Clock in/out starts by itself once one face is in view and the location is good; after a failure the person
+  // taps Try again, so a problem never loops.
+  const autoReady = !enroll && phase.kind === 'ready' && faceOk && located && !busy && !retry;
+  useEffect(() => {
+    if (autoReady) void begin();
+    // begin reads the latest state through refs and props on each render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoReady]);
+
+  if (error) {
+    return <div className="camera-error">
+      <p className="error" role="alert">{error}</p>
+      <button autoFocus className="btn secondary" onClick={onCancel}>Back to attendance</button>
+    </div>;
+  }
+
+  const running = phase.kind === 'running' || phase.kind === 'checking';
+  const current = phase.kind === 'running' ? steps[phase.step] : null;
+  const title = enroll ? 'Face scan' : purpose === 'out' ? 'Clock out' : 'Clock in';
+  const instruction = busy ? (saved ? (enroll ? 'Face scan saved' : 'Attendance saved') : enroll ? 'Saving your face scan…' : 'Saving attendance…')
+    : phase.kind === 'loading' ? 'Starting the camera…'
+    : phase.kind === 'checking' ? 'Checking your face…'
+    : current ? (enroll ? INSTRUCTIONS[current] : 'Hold still…')
+    : enroll ? 'Scan your face once so the app can recognise you. You’ll turn your head to each side and close your eyes once.'
+    : 'Look at the camera. Your photo is taken automatically.';
+  const ready = phase.kind === 'ready' && faceOk && located && !busy;
+  return (
+    <div className="camera" aria-busy={busy}>
+      <div className="camera-topbar">
+        <button autoFocus className="round-button" onClick={onCancel} disabled={busy} aria-label="Back to attendance"><Icon name="close" size={22} /></button>
+        <span className="camera-title">{title}</span>
+        <span className="round-button-spacer" aria-hidden />
+      </div>
+      <div className={`camera-frame ${faceOk || running ? 'good' : ''}`}>
+        <video ref={videoRef} playsInline muted autoPlay />
+        {!busy && <div className="face-guide" aria-hidden />}
+        {busy && <div className="camera-saving" role="status"><AttendanceAnimation kind="loader" onReady={onLoaderReady} /><p>{instruction}</p></div>}
+      </div>
+      <div className="camera-bottom">
+        <p className="camera-instruction" aria-live="polite">{instruction}</p>
+        {running && enroll && <ol className="scan-steps" aria-label={`Step ${(phase.kind === 'running' ? phase.step : steps.length - 1) + 1} of ${steps.length}`}>
+          {steps.map((s, i) => <li key={`${s}-${i}`} data-state={phase.kind === 'running' ? (i < phase.step ? 'done' : i === phase.step ? 'now' : 'next') : 'done'} />)}
+        </ol>}
+        {current?.startsWith('turn') && <div className="scan-meter" aria-hidden><span ref={meterRef} /></div>}
+        <div className="camera-status" aria-live="polite">
+          {!busy && phase.kind !== 'checking' && <span className={`chip ${faceOk || running ? 'ok' : ''}`}>{hint || (phase.kind === 'loading' ? 'Loading face check…' : faceOk || running ? 'Face found' : 'Fit your face in the oval')}</span>}
+          {!enroll && <span className={`chip ${located ? 'ok' : ''}`}><Icon name="pin" size={13} />{!location ? 'Locating…' : located ? `±${Math.round(location.accuracy)} m` : `±${Math.round(location.accuracy)} m · move near a window`}</span>}
+        </div>
+        {retry && <p className="error" role="alert">{retry}</p>}
+        {!running && !busy && <button className="btn primary" disabled={!ready} onClick={() => void begin()}>
+          {retry ? 'Try again' : enroll ? 'Start face scan' : 'Start face check'}
+        </button>}
+      </div>
+    </div>
+  );
+}

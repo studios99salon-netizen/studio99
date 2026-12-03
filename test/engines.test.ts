@@ -4,8 +4,10 @@ import { hashPassword } from '../worker/crypto';
 import { app } from '../worker/index';
 import { runMaintenance } from '../worker/observe';
 import { DEFAULT_RULES, evaluateDay, shiftDate, validateRules, zonedEpoch } from '../worker/rules';
+import { forgetControl } from '../worker/app-state';
 import { forgetPolicy } from '../worker/settings';
 import { withFaceTicket } from './face-fixture';
+import { addManager, db, insertAttendance, insertSite, insertUser, resetDb } from './db';
 
 const OFFICE = { lat: 12.9716, lng: 77.5946 };
 const FAR = { lat: 13.0827, lng: 80.2707 };
@@ -24,9 +26,7 @@ const json = async <T>(res: Response | Promise<Response>) => (await (await res).
 
 async function addUser(email: string, role: 'admin' | 'staff' = 'staff', siteId: number | null = null) {
   const { hash, salt } = await hashPassword('pass-12345');
-  const row = await env.DB.prepare('INSERT INTO users (email, name, password_hash, salt, role, site_id) VALUES (?, ?, ?, ?, ?, ?) RETURNING id')
-    .bind(email, email.split('@')[0], hash, salt, role, siteId).first<{ id: number }>();
-  return row!.id;
+  return insertUser({ email, hash, salt, role, siteId });
 }
 async function login(email: string) {
   const res = await call('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password: 'pass-12345' }) });
@@ -34,7 +34,7 @@ async function login(email: string) {
   return ((await res.json()) as { token: string }).token;
 }
 async function addSite(name: string, at = OFFICE) {
-  return (await env.DB.prepare('INSERT INTO sites (name, lat, lng, radius_m) VALUES (?, ?, ?, 150) RETURNING id').bind(name, at.lat, at.lng).first<{ id: number }>())!.id;
+  return insertSite(name, at.lat, at.lng, 150);
 }
 const form = () => {
   const f = new FormData();
@@ -44,9 +44,9 @@ const form = () => {
 };
 
 beforeEach(async () => {
-  await env.DB.batch(['employee_invites', 'audit_log', 'idempotency_keys', 'site_managers', 'requests', 'tasks', 'attendance', 'sessions', 'login_failures', 'settings', 'users', 'sites']
-    .map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await resetDb();
   forgetPolicy();
+  forgetControl();
 });
 
 describe('rules engine', () => {
@@ -110,7 +110,7 @@ describe('permission engine', () => {
     const manager = await addUser('manager@s.test', 'staff', a);
     const staffA = await addUser('anita@s.test', 'staff', a);
     const staffB = await addUser('bala@s.test', 'staff', b);
-    await env.DB.prepare('INSERT INTO site_managers (user_id, site_id) VALUES (?, ?)').bind(manager, a).run();
+    await addManager(manager, a);
     return { a, b, owner, manager, staffA, staffB };
   }
 
@@ -183,8 +183,8 @@ describe('audit history engine', () => {
     expect(entries[0].after).toMatchObject({ rules: { graceMinutes: 5 } });
     expect(entries[0].before).toMatchObject({ rules: { graceMinutes: 10 } });
     expect(entries[1]).toMatchObject({ actor: 'owner', summary: expect.stringContaining('password reset') });
-    const raw = await env.DB.prepare('SELECT before_json || after_json AS j FROM audit_log').all<{ j: string }>();
-    expect(raw.results.map((r) => r.j).join('')).not.toMatch(/new-pass-123|password_hash|salt/);
+    const raw = await db().audit_log.find({});
+    expect(raw.map((r) => `${r.before_json ?? ''}${r.after_json ?? ''}`).join('')).not.toMatch(/new-pass-123|password_hash|salt/);
   });
 
   it('requires a reason to correct attendance, and keeps it', async () => {
@@ -217,7 +217,7 @@ describe('retry engine', () => {
     expect(second.status).toBe(201);
     expect(second.headers.get('Idempotent-Replayed')).toBe('true');
     expect((await json<{ request: { id: number } }>(second)).request.id).toBe((await json<{ request: { id: number } }>(first)).request.id);
-    expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM requests').first<{ n: number }>())!.n).toBe(1);
+    expect(await db().requests.count()).toBe(1);
     expect((await send('retry-key-0001', '/api/admin/tasks')).status).toBe(422);
     expect((await send('bad key!')).status).toBe(400);
   });
@@ -231,7 +231,7 @@ describe('retry engine', () => {
     const a = await send();
     const b = await send();
     expect([a.status, b.status]).toEqual([201, 201]);
-    expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM attendance').first<{ n: number }>())!.n).toBe(1);
+    expect(await db().attendance.count()).toBe(1);
   });
 });
 
@@ -264,12 +264,11 @@ describe('overnight shifts and missed check-outs', () => {
     await addSite('Office');
     const id = await addUser('night@s.test');
     const t = await login('night@s.test');
-    await env.DB.prepare("INSERT INTO attendance (user_id, date, checked_in_at, photo_key, lat, lng, accuracy_m, site_id, distance_m, face_score) VALUES (?, '2000-01-01', ?, 'k', 0, 0, 5, NULL, 0, 0.9)")
-      .bind(id, now() - 8 * 3600).run();
+    await insertAttendance({ userId: id, date: '2000-01-01', checkedInAt: now() - 8 * 3600 });
     const today = await json<{ record: { date: string; checkedOutAt: number | null } }>(call('/api/attendance/today', {}, t));
     expect(today.record).toMatchObject({ date: '2000-01-01', checkedOutAt: null });
     expect((await call('/api/attendance/check-in', { method: 'POST', body: form() }, t)).status).toBe(409);
-    const shift = await env.DB.prepare('SELECT id FROM attendance WHERE user_id = ?').bind(id).first<{ id: number }>();
+    const shift = await db().attendance.findOne({ user_id: id });
     const out = await call('/api/attendance/check-out', { method: 'POST', body: await withFaceTicket(form(), t, 'out', shift!.id) }, t);
     expect(out.status).toBe(200);
     expect((await json<{ record: { workMinutes: number } }>(out)).record.workMinutes).toBeGreaterThanOrEqual(479);
@@ -280,12 +279,11 @@ describe('overnight shifts and missed check-outs', () => {
     const id = await addUser('staff@s.test');
     const t = await login('staff@s.test');
     const today = (await json<{ date: string }>(call('/api/attendance/today', {}, t))).date;
-    await env.DB.prepare('INSERT INTO attendance (user_id, date, checked_in_at, photo_key, lat, lng, accuracy_m, site_id, distance_m, face_score) VALUES (?, ?, ?, ?, 0, 0, 5, NULL, 0, 0.9)')
-      .bind(id, today, now() - 20 * 3600, 'k').run();
+    await insertAttendance({ userId: id, date: today, checkedInAt: now() - 20 * 3600 });
     const res = await call('/api/attendance/check-out', { method: 'POST', body: form() }, t);
     expect(res.status).toBe(409);
     expect((await json<{ error: string }>(res)).error).toMatch(/left open/);
-    await env.DB.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)').bind('old', id, now() - 10).run();
+    await db().sessions.insertOne({ _id: 'old', user_id: id, expires_at: now() - 10 });
     const summary = await runMaintenance(env);
     expect(summary).toMatchObject({ missedCheckouts: 1, expiredSessions: 1 });
   });
@@ -316,98 +314,170 @@ describe('monitoring engine', () => {
 });
 
 describe('employee profiles', () => {
-  const email = 'employee@s.test';
-  const code = 'a123456789b123456789c123456789d1';
-  const register = (over = {}) => call('/api/employee/register', {
-    method: 'POST', body: JSON.stringify({ email, code, name: 'New Employee', password: 'pass-12345', ...over }),
-  });
-
-  it('lets employees claim a branch invite once and edit only their own profile', async () => {
+  it('has no self sign-up and lets people edit only their own profile', async () => {
     const siteId = await addSite('Indiranagar');
     const ownerId = await addUser('owner@s.test', 'admin');
+    await addUser('employee@s.test', 'staff', siteId);
     await addUser('other@s.test');
-    const owner = await login('owner@s.test');
-    const other = await login('other@s.test');
-    const issue = { method: 'PUT', body: JSON.stringify({ email, code, siteId }) };
-    expect((await call('/api/admin/employee-invites', issue, other)).status).toBe(403);
-    expect((await register()).status).toBe(422);
-    expect((await call('/api/admin/employee-invites', issue, owner)).status).toBe(200);
-    expect((await register({ email: 'wrong@s.test' })).status).toBe(422);
-    const claims = await Promise.all([register({ role: 'admin', siteId: null }), register()]);
-    expect(claims.map((r) => r.status).sort()).toEqual([201, 422]);
+    const register = { method: 'POST', body: JSON.stringify({ email: 'new@s.test', code: 'a'.repeat(32), name: 'New', password: 'pass-12345' }) };
+    expect((await call('/api/employee/register', register)).status).toBe(404);
+    const [owner, token, other] = await Promise.all([login('owner@s.test'), login('employee@s.test'), login('other@s.test')]);
+    expect((await call('/api/admin/employee-invites', { method: 'PUT', body: '{}' }, owner)).status).toBe(404);
 
-    const token = await login(email);
     const { user } = await json<{ user: { id: number } }>(call('/api/auth/me', {}, token));
-    expect(user).toMatchObject({ name: 'New Employee', role: 'staff', siteId });
     expect(await json(call('/api/employee/profile', {}, token))).toEqual({ profile: { phone: '', branch: 'Indiranagar' } });
     expect((await call('/api/employee/profile', { method: 'PATCH', body: JSON.stringify({ name: 'A Name', phone: 'invalid' }) }, token)).status).toBe(400);
     expect((await call('/api/employee/profile', {
       method: 'PATCH', body: JSON.stringify({ name: 'A Name', phone: '+91 99001 23456', id: ownerId, email: 'owner@s.test', role: 'admin', siteId: null }),
     }, token)).status).toBe(200);
-    expect(await json(call('/api/auth/me', {}, token))).toMatchObject({ user: { id: user.id, name: 'A Name', email, role: 'staff', siteId } });
+    expect(await json(call('/api/auth/me', {}, token))).toMatchObject({ user: { id: user.id, name: 'A Name', email: 'employee@s.test', role: 'staff', siteId } });
     expect(await json(call('/api/employee/profile', {}, token))).toEqual({ profile: { phone: '+91 99001 23456', branch: 'Indiranagar' } });
     expect(await json(call('/api/auth/me', {}, owner))).toMatchObject({ user: { id: ownerId, name: 'owner', role: 'admin' } });
     expect(await json(call('/api/employee/profile', {}, other))).toEqual({ profile: { phone: '', branch: null } });
   });
+});
 
-  it('rejects replaced, expired and revoked invitations', async () => {
+describe('app control', () => {
+  const set = (body: object, token: string) => call('/api/admin/app-control', { method: 'PUT', body: JSON.stringify(body) }, token);
+
+  it('lets the owner close the app for everyone else, show a message and a banner, and open it again', async () => {
+    await addSite('Office');
     await addUser('owner@s.test', 'admin');
-    const owner = await login('owner@s.test');
-    const replacement = 'b123456789b123456789c123456789d1';
-    const issue = (value: string) => call('/api/admin/employee-invites', { method: 'PUT', body: JSON.stringify({ email, code: value }) }, owner);
-    expect((await issue(code)).status).toBe(200);
-    expect((await issue(replacement)).status).toBe(200);
-    expect((await register()).status).toBe(422);
-    await env.DB.prepare('UPDATE employee_invites SET expires_at = 0').run();
-    expect((await register({ code: replacement })).status).toBe(422);
-    expect((await issue(code)).status).toBe(200);
-    expect((await call(`/api/admin/employee-invites?email=${email}`, { method: 'DELETE' }, owner)).status).toBe(200);
-    expect((await register()).status).toBe(422);
+    await addUser('staff@s.test');
+    const [owner, staff] = await Promise.all([login('owner@s.test'), login('staff@s.test')]);
+    expect(await json(call('/api/app/status'))).toEqual({ mode: 'open', message: '', banner: '' });
+    expect((await set({ mode: 'blocked' }, staff)).status).toBe(403);
+    expect((await set({ mode: 'sideways' }, owner)).status).toBe(400);
+
+    expect((await set({ mode: 'maintenance', message: 'Back at 5 pm', banner: 'New menu today' }, owner)).status).toBe(200);
+    expect(await json(call('/api/app/status'))).toEqual({ mode: 'maintenance', message: 'Back at 5 pm', banner: 'New menu today' });
+    const held = await call('/api/attendance/today', {}, staff);
+    expect(held.status).toBe(503);
+    expect(await json(held)).toMatchObject({ error: 'Back at 5 pm' });
+    expect((await call('/api/auth/me', {}, staff)).status).toBe(200);
+    expect((await call('/api/attendance/today', {}, owner)).status).toBe(200);
+    const signIn = await call('/api/auth/login', { method: 'POST', body: JSON.stringify({ email: 'staff@s.test', password: 'pass-12345' }) });
+    expect(signIn.status).toBe(503);
+
+    expect((await set({ mode: 'blocked', message: '' }, owner)).status).toBe(200);
+    expect(await json(call('/api/app/status'))).toMatchObject({ mode: 'blocked', message: expect.stringContaining('turned off') });
+    expect(await json(call('/api/admin/app-control', {}, owner))).toMatchObject({ mode: 'blocked', updatedBy: 'owner' });
+
+    expect((await set({ mode: 'open', banner: '' }, owner)).status).toBe(200);
+    expect((await call('/api/attendance/today', {}, staff)).status).toBe(200);
+    expect(await login('staff@s.test')).toBeTruthy();
+    const log = await db().audit_log.find({ action: 'app.control' });
+    expect(log).toHaveLength(3);
   });
 });
 
 describe('monthly compensation', () => {
-  it('restricts pay to the employee and admins, with a bonus at the target threshold', async () => {
+  it('restricts pay to the employee and admins, with a bonus for each target that is met', async () => {
     const siteId = await addSite('Office');
     await addUser('owner@s.test', 'admin');
     const employeeId = await addUser('employee@s.test', 'staff', siteId);
     const managerId = await addUser('manager@s.test', 'staff', siteId);
-    await env.DB.prepare('INSERT INTO site_managers (user_id, site_id) VALUES (?, ?)').bind(managerId, siteId).run();
+    await addManager(managerId, siteId);
     const [owner, employee, manager] = await Promise.all([login('owner@s.test'), login('employee@s.test'), login('manager@s.test')]);
     const self = '/api/compensation?month=2026-11';
     const admin = `/api/admin/users/${employeeId}/compensation?month=2026-11`;
     const salaryPaise = 2_800_010;
-    const bonusPaise = 300_015;
-    const settings = { salaryPaise, bonusPaise, targetLabel: 'Client appointments', targetQuantity: 40 };
-    const save = (completedQuantity: number, token: string, over = {}) => call(admin, {
-      method: 'PUT', body: JSON.stringify({ ...settings, completedQuantity, ...over }),
+    const appointments = { label: 'Client appointments', targetQuantity: 40, bonusPaise: 300_015 };
+    const products = { label: 'Product sales', targetQuantity: 10, bonusPaise: 50_000 };
+    const save = (done: [number, number], token: string, over: Record<string, unknown> = {}) => call(admin, {
+      method: 'PUT',
+      body: JSON.stringify({ salaryPaise, targets: [{ ...appointments, completedQuantity: done[0] }, { ...products, completedQuantity: done[1] }], ...over }),
     }, token);
 
     expect((await call(self)).status).toBe(401);
     expect((await call(admin, {}, manager)).status).toBe(403);
-    expect((await save(40, manager)).status).toBe(403);
-    expect((await save(40, employee)).status).toBe(403);
+    expect((await save([40, 10], manager)).status).toBe(403);
+    expect((await save([40, 10], employee)).status).toBe(403);
     expect(await json(call(self, {}, employee))).toEqual({ month: '2026-11', compensation: null });
     expect((await call('/api/compensation?month=2026-13', {}, employee)).status).toBe(400);
-    expect((await save(39, owner, { salaryPaise: 4.99 })).status).toBe(400);
-    expect((await save(39, owner, { targetQuantity: 0 })).status).toBe(400);
-    expect((await save(39, owner)).status).toBe(200);
-    expect(await json(call(admin, {}, owner))).toMatchObject({ compensation: { ...settings, completedQuantity: 39 } });
+    expect((await save([39, 0], owner, { salaryPaise: 4.99 })).status).toBe(400);
+    expect((await save([39, 0], owner, { targets: [{ ...appointments, targetQuantity: 0, completedQuantity: 0 }] })).status).toBe(400);
+    expect((await save([39, 0], owner, { targets: [{ ...appointments, completedQuantity: 0 }, { ...appointments, label: 'client APPOINTMENTS', completedQuantity: 0 }] })).status).toBe(400);
+    expect((await save([39, 0], owner, { targets: Array.from({ length: 11 }, (_, i) => ({ ...appointments, label: `T${i}`, completedQuantity: 0 })) })).status).toBe(400);
+    expect((await save([39, 0], owner, { targets: undefined })).status).toBe(400);
+
+    expect((await save([39, 10], owner)).status).toBe(200);
+    expect(await json(call(admin, {}, owner))).toMatchObject({ compensation: { salaryPaise, targets: [{ ...appointments, completedQuantity: 39 }, { ...products, completedQuantity: 10 }] } });
     expect(await json(call(self, {}, employee))).toMatchObject({
-      compensation: { ...settings, completedQuantity: 39, targetMet: false, earnedBonusPaise: 0, grossPaise: salaryPaise },
+      compensation: {
+        targets: [{ targetMet: false, earnedBonusPaise: 0 }, { targetMet: true, earnedBonusPaise: products.bonusPaise }],
+        targetsMet: 1, earnedBonusPaise: products.bonusPaise, grossPaise: salaryPaise + products.bonusPaise,
+      },
     });
-    expect((await save(40, owner)).status).toBe(200);
+    expect((await save([44, 10], owner)).status).toBe(200);
     const response = await call(self, {}, employee);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
-    expect(await json(response)).toMatchObject({
-      compensation: { completedQuantity: 40, targetMet: true, earnedBonusPaise: bonusPaise, grossPaise: salaryPaise + bonusPaise },
-    });
-    expect((await save(44, owner)).status).toBe(200);
-    expect(await json(call(self, {}, employee))).toMatchObject({ compensation: { completedQuantity: 44, earnedBonusPaise: bonusPaise } });
+    const bonus = appointments.bonusPaise + products.bonusPaise;
+    expect(await json(response)).toMatchObject({ compensation: { targetsMet: 2, earnedBonusPaise: bonus, grossPaise: salaryPaise + bonus } });
+
+    // Removing a target drops it, and a month can hold salary alone.
+    expect((await save([0, 0], owner, { targets: [] })).status).toBe(200);
+    expect(await json(call(self, {}, employee))).toMatchObject({ compensation: { targets: [], targetsMet: 0, earnedBonusPaise: 0, grossPaise: salaryPaise } });
     expect(await json(call('/api/compensation?month=2026-10', {}, employee))).toEqual({ month: '2026-10', compensation: null });
     expect(await json(call(`${self}&userId=${employeeId}`, {}, manager))).toEqual({ month: '2026-11', compensation: null });
     expect(await json(call('/api/admin/audit?entity=compensation', {}, owner))).toMatchObject({
-      entries: [{ after: { month: '2026-11' } }, { after: { month: '2026-11' } }, { after: { month: '2026-11' } }],
+      entries: [{ after: { month: '2026-11', targets: [] } }, { after: { targets: ['Client appointments', 'Product sales'] } }, { after: { month: '2026-11' } }],
     });
+  });
+});
+
+describe('personal goals', () => {
+  it('lets employees manage only their own goals and their managers read them', async () => {
+    const siteId = await addSite('Office');
+    const otherSite = await addSite('Other', FAR);
+    await addUser('owner@g.test', 'admin');
+    const employeeId = await addUser('employee@g.test', 'staff', siteId);
+    await addUser('peer@g.test', 'staff', siteId);
+    const managerId = await addUser('manager@g.test', 'staff', otherSite);
+    await addManager(managerId, otherSite);
+    const [owner, employee, peer, manager] = await Promise.all(['owner', 'employee', 'peer', 'manager'].map((n) => login(`${n}@g.test`)));
+    const create = (goal: Record<string, unknown>, token = employee) => call('/api/goals', { method: 'POST', body: JSON.stringify(goal) }, token);
+    const patch = (id: number, change: Record<string, unknown>, token = employee) => call(`/api/goals/${id}`, { method: 'PATCH', body: JSON.stringify(change) }, token);
+    type G = { goal: { id: number; done: boolean; progress: number; doneAt: number | null } };
+
+    expect((await call('/api/goals')).status).toBe(401);
+    expect(await json(call('/api/goals', {}, employee))).toEqual({ goals: [] });
+    expect((await create({ title: '  ' })).status).toBe(400);
+    expect((await create({ title: 'Sell', targetQuantity: 0 })).status).toBe(400);
+    expect((await create({ title: 'Sell', dueDate: '2026-02-30' })).status).toBe(400);
+
+    const sales = await create({ title: 'Sell 10 hair masks', targetQuantity: 10, dueDate: '2026-12-31' });
+    expect(sales.status).toBe(201);
+    const { goal: counted } = await json<G>(sales);
+    const { goal: course } = await json<G>(create({ title: 'Finish the balayage course', targetQuantity: null, dueDate: '2026-12-15' }));
+    const listed = await json<{ goals: { title: string }[] }>(call('/api/goals', {}, employee));
+    expect(listed.goals.map((g) => g.title)).toEqual(['Finish the balayage course', 'Sell 10 hair masks']);
+
+    // Counted goals finish when progress reaches the target, and reopen if it drops back.
+    expect(await json(patch(counted.id, { progress: 9 }))).toMatchObject({ goal: { progress: 9, done: false, doneAt: null } });
+    const finished = await json<G>(patch(counted.id, { progress: 10 }));
+    expect(finished.goal).toMatchObject({ done: true });
+    expect(await json(patch(counted.id, { done: false }))).toMatchObject({ goal: { done: true, doneAt: finished.goal.doneAt } });
+    expect(await json(patch(counted.id, { progress: 3 }))).toMatchObject({ goal: { done: false } });
+    expect((await patch(counted.id, { progress: -1 })).status).toBe(400);
+    // Other goals are marked done by hand.
+    expect(await json(patch(course.id, { done: true, progress: 50 }))).toMatchObject({ goal: { done: true, progress: 0 } });
+    expect((await patch(course.id, { done: 'yes' })).status).toBe(400);
+    expect(await json(patch(course.id, { title: 'Finish balayage', dueDate: null }))).toMatchObject({ goal: { done: true } });
+
+    // Nobody else can change them; admins and the person's branch managers can read them.
+    expect((await patch(counted.id, { progress: 10 }, peer)).status).toBe(404);
+    expect((await call(`/api/goals/${counted.id}`, { method: 'DELETE' }, peer)).status).toBe(404);
+    expect(await json(call('/api/goals', {}, peer))).toEqual({ goals: [] });
+    expect((await call(`/api/admin/users/${employeeId}/goals`, {}, peer)).status).toBe(403);
+    expect((await call(`/api/admin/users/${employeeId}/goals`, {}, manager)).status).toBe(404);
+    await addManager(managerId, siteId);
+    const managerToken = await login('manager@g.test');
+    expect((await json<{ goals: unknown[] }>(call(`/api/admin/users/${employeeId}/goals`, {}, managerToken))).goals).toHaveLength(2);
+    const seen = await json<{ goals: { title: string; done: boolean }[] }>(call(`/api/admin/users/${employeeId}/goals`, {}, owner));
+    expect(seen.goals).toMatchObject([{ title: 'Sell 10 hair masks', done: false }, { title: 'Finish balayage', done: true }]);
+
+    expect((await call(`/api/goals/${counted.id}`, { method: 'DELETE' }, employee)).status).toBe(200);
+    expect((await call(`/api/goals/${counted.id}`, { method: 'DELETE' }, employee)).status).toBe(404);
   });
 });

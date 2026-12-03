@@ -41,6 +41,29 @@
       ],
       "port": 8787,
       "url": "http://127.0.0.1:8787"
+    },
+    {
+      "name": "studio99-sandbox",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "sandbox"
+      ],
+      "port": 5299
+    },
+    {
+      "name": "studio99-verify",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "sandbox",
+        "--",
+        "--port",
+        "5399",
+        "--persist-to",
+        ".wrangler/verify-sandbox"
+      ],
+      "port": 5399
     }
   ]
 }

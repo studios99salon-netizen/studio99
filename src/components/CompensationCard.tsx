@@ -6,12 +6,16 @@ import type { CompensationResponse } from '../compensation';
 
 const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
 const quantity = new Intl.NumberFormat('en-IN');
+const rupees = (paise: number) => currency.format(paise / 100);
 
 const sample: CompensationResponse = {
   month: '2026-01',
   compensation: {
-    month: '2026-01', salaryPaise: 2_800_000, bonusPaise: 300_000, targetLabel: 'Client appointments',
-    targetQuantity: 40, completedQuantity: 32, targetMet: false, earnedBonusPaise: 0, grossPaise: 2_800_000,
+    month: '2026-01', salaryPaise: 2_800_000, targetsMet: 1, earnedBonusPaise: 50_000, grossPaise: 2_850_000,
+    targets: [
+      { label: 'Client appointments', targetQuantity: 40, completedQuantity: 32, bonusPaise: 300_000, targetMet: false, earnedBonusPaise: 0 },
+      { label: 'Product sales', targetQuantity: 10, completedQuantity: 12, bonusPaise: 50_000, targetMet: true, earnedBonusPaise: 50_000 },
+    ],
   },
 };
 
@@ -26,7 +30,7 @@ export default function CompensationCard({ preview }: { preview: boolean }) {
 
   return <section className="card compensation-card" aria-labelledby="compensation-heading">
     <div className="compensation-header">
-      <div><h2 id="compensation-heading">Pay and targets</h2><p className="muted small">Monthly salary, bonus and progress</p></div>
+      <div><h2 id="compensation-heading">Pay and targets</h2><p className="muted small">Monthly salary, bonuses and progress</p></div>
       <label>Month<input type="month" value={month || selected?.month || ''} disabled={preview} onChange={(e) => setMonth(e.target.value)} /></label>
     </div>
     {error ? <p className="error" role="alert">{error.message}<button className="link" onClick={() => void mutate()}>Try again</button></p>
@@ -34,15 +38,18 @@ export default function CompensationCard({ preview }: { preview: boolean }) {
       : !record ? <p className="muted">Your admin hasn’t added pay or targets for this month.</p>
       : <>
         <dl className="pay-figures">
-          <div><dt>Base salary</dt><dd>{currency.format(record.salaryPaise / 100)}</dd></div>
-          <div><dt>Bonus earned</dt><dd>{currency.format(record.earnedBonusPaise / 100)}</dd></div>
-          <div><dt>Gross total</dt><dd>{currency.format(record.grossPaise / 100)}</dd></div>
+          <div><dt>Base salary</dt><dd>{rupees(record.salaryPaise)}</dd></div>
+          <div><dt>Bonus earned</dt><dd>{rupees(record.earnedBonusPaise)}</dd></div>
+          <div><dt>Gross total</dt><dd>{rupees(record.grossPaise)}</dd></div>
         </dl>
-        <div className="target-block">
-          <div className="target-header"><h3>{record.targetLabel}</h3><span className={`pill ${record.targetMet ? 'green' : 'accent'}`}>{record.targetMet ? 'Target met' : 'In progress'}</span></div>
-          <progress aria-label={`${record.targetLabel} progress`} value={Math.min(record.completedQuantity, record.targetQuantity)} max={record.targetQuantity} />
-          <p className="muted small">{quantity.format(record.completedQuantity)} of {quantity.format(record.targetQuantity)} completed · {currency.format(record.bonusPaise / 100)} bonus at target</p>
-        </div>
+        {record.targets.length === 0 ? <p className="muted small">No targets set for this month.</p> : <>
+          {record.targets.length > 1 && <p className="small targets-summary">{record.targetsMet} of {record.targets.length} targets met</p>}
+          <ul className="target-list">{record.targets.map((t) => <li key={t.label} className={`target-block ${t.targetMet ? 'is-met' : ''}`}>
+            <div className="target-header"><h3>{t.label}</h3><span className={`pill ${t.targetMet ? 'green' : 'accent'}`}>{t.targetMet ? 'Target met' : 'In progress'}</span></div>
+            <progress aria-label={`${t.label} progress`} value={Math.min(t.completedQuantity, t.targetQuantity)} max={t.targetQuantity} />
+            <p className="muted small">{quantity.format(t.completedQuantity)} of {quantity.format(t.targetQuantity)} completed · {t.targetMet ? `${rupees(t.earnedBonusPaise)} bonus earned` : `${rupees(t.bonusPaise)} bonus at target`}</p>
+          </li>)}</ul>
+        </>}
       </>}
   </section>;
 }

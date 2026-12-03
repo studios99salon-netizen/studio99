@@ -8,8 +8,8 @@ import { useAuth } from '../../auth';
 import Dialog from '../../components/Dialog';
 import Icon from '../../components/Icon';
 import { ListSkeleton } from '../../components/Skeleton';
-import EmployeeInvite from './EmployeeInvite';
 import EmployeeCompensation from './EmployeeCompensation';
+import EmployeeGoals from './EmployeeGoals';
 import EmployeeFace from './EmployeeFace';
 
 type UserAction = { kind: 'password' | 'role' | 'active' | 'branch'; user: AdminUser };
@@ -20,15 +20,15 @@ export default function Users() {
   const { data, error: loadError, mutate } = useSWR<{ users: AdminUser[] }, Error>('/api/admin/users');
   const { data: siteData } = useSWR<{ sites: Site[] }, Error>('/api/admin/sites');
   const sites = siteData?.sites ?? [];
-  // Face references are only used (and can only be saved) when the server runs full face verification.
-  const faceVerification = useTodayAttendance().data?.faceCheck === 'verified';
+  // Verified mode: admins upload each reference. Basic mode: employees scan their own face; admins view or reset it.
+  const faceCheck = useTodayAttendance().data?.faceCheck;
   const siteName = (id: number | null) => sites.find((s) => s.id === id)?.name;
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [form, setForm] = useState({ name: '', email: '', password: '', role: 'staff' as Role, siteId: '' });
   const [action, setAction] = useState<UserAction | null>(null);
-  const [inviting, setInviting] = useState(false);
   const [payFor, setPayFor] = useState<AdminUser | null>(null);
+  const [goalsFor, setGoalsFor] = useState<AdminUser | null>(null);
   const [faceFor, setFaceFor] = useState<AdminUser | null>(null);
   const [password, setPassword] = useState('');
   const [home, setHome] = useState('');
@@ -80,7 +80,7 @@ export default function Users() {
   return <div>
     {notice && <p className="notice" role="status">{notice}</p>}
     {error && !action && <p className="error" role="alert">{error}</p>}
-    <div className="admin-columns"><section><div className="section-heading"><h2>People</h2><button className="btn secondary" onClick={() => setInviting(true)}>Invite employee</button></div>
+    <div className="admin-columns"><section><div className="section-heading"><h2>People</h2></div>
       {loadError && <div className="error" role="alert">{loadError.message}<button className="link" onClick={() => void mutate()}>Try again</button></div>}
       {!data && !loadError && <ListSkeleton rows={4} label="Loading people" />}
       {data && <ul className="list">{data.users.map((user) => <li key={user.id} className={`person ${user.active ? '' : 'inactive'}`}>
@@ -90,8 +90,12 @@ export default function Users() {
           <div className="muted small">{siteName(user.siteId) ? `Branch: ${siteName(user.siteId)}` : 'No branch set'}{user.managedSiteIds.length > 0 && ` · Manages ${user.managedSiteIds.map(siteName).filter(Boolean).join(', ')}`}</div>
         </div>
         <div className="actions">
-          {user.active && faceVerification && <button className="link" disabled={busy} onClick={() => { setNotice(null); setFaceFor(user); }}>{user.faceEnrolled ? 'Face reference' : 'Set up face'}</button>}
+          {user.active && faceCheck === 'verified' && <button className="link" disabled={busy} onClick={() => { setNotice(null); setFaceFor(user); }}>{user.faceEnrolled ? 'Face reference' : 'Set up face'}</button>}
+          {user.active && faceCheck === 'basic' && (user.faceEnrolled
+            ? <button className="link" disabled={busy} onClick={() => { setNotice(null); setFaceFor(user); }} aria-label={`Face scan for ${user.name}`}>Face scan</button>
+            : <span className="muted small">No face scan yet</span>)}
           <button className="link" disabled={busy} onClick={() => { setNotice(null); setPayFor(user); }} aria-label={`Pay and targets for ${user.name}`}>Pay &amp; targets</button>
+          <button className="link" disabled={busy} onClick={() => { setNotice(null); setGoalsFor(user); }} aria-label={`Goals for ${user.name}`}>Goals</button>
           <button className="link" disabled={busy} onClick={() => openAction({ kind: 'branch', user })}>Branch</button>
           <button className="link" disabled={busy} onClick={() => openAction({ kind: 'password', user })}>Reset password</button>
           {user.id !== me?.id && <><button className="link" disabled={busy} onClick={() => openAction({ kind: 'role', user })}>{user.role === 'admin' ? 'Make staff' : 'Make admin'}</button><button className="link danger" disabled={busy} onClick={() => openAction({ kind: 'active', user })}>{user.active ? 'Deactivate' : 'Reactivate'}</button></>}
@@ -107,16 +111,17 @@ export default function Users() {
       </div>
       <button className="btn primary" disabled={busy}>{busy && !action ? 'Creating…' : 'Create account'}</button>
     </form></div>
-    {inviting && <EmployeeInvite sites={sites} onClose={() => setInviting(false)} />}
-    {faceFor && <EmployeeFace person={faceFor} onClose={() => setFaceFor(null)} onSaved={(enrolled) => {
-      setNotice(enrolled ? `Face verification set up for ${faceFor.name}.` : `Face reference removed for ${faceFor.name}.`);
+    {faceFor && <EmployeeFace person={faceFor} basic={faceCheck === 'basic'} onClose={() => setFaceFor(null)} onSaved={(enrolled) => {
+      setNotice(enrolled ? `Face verification set up for ${faceFor.name}.`
+        : faceCheck === 'basic' ? `Face scan reset. ${faceFor.name} will scan their face again before their next clock-in.` : `Face reference removed for ${faceFor.name}.`);
       setFaceFor(null);
       void mutate();
     }} />}
     {payFor && <EmployeeCompensation person={payFor} onClose={() => setPayFor(null)} onSaved={() => {
-      setNotice(`Pay and target saved for ${payFor.name}.`);
+      setNotice(`Pay and targets saved for ${payFor.name}.`);
       setPayFor(null);
     }} />}
+    {goalsFor && <EmployeeGoals person={goalsFor} onClose={() => setGoalsFor(null)} />}
     {action && <Dialog label={TITLES[action.kind]} onClose={close} dismissible={!busy}><form onSubmit={applyAction} className="dialog-form">
       <div className="section-heading"><h2>{action.kind === 'active' ? (action.user.active ? 'Deactivate account' : 'Reactivate account') : TITLES[action.kind]}</h2><button type="button" className="icon-button" disabled={busy} onClick={close} aria-label="Cancel account change"><Icon name="close" /></button></div>
       <p>{action.user.name}</p>

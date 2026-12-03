@@ -3,8 +3,14 @@
 import { useRef, useState, type FormEvent } from 'react';
 import useSWR from 'swr';
 import { api, type AdminUser } from '../../api';
-import type { Compensation, CompensationInput, CompensationResponse } from '../../compensation';
+import { MAX_TARGETS, type Compensation, type CompensationInput, type CompensationResponse } from '../../compensation';
 import Dialog from '../../components/Dialog';
+
+/** One editable target; values stay as typed text until the form is saved. */
+interface Row { key: number; label: string; targetQuantity: string; completedQuantity: string; bonus: string }
+
+let nextKey = 0;
+const blankRow = (): Row => ({ key: nextKey++, label: '', targetQuantity: '', completedQuantity: '0', bonus: '0' });
 
 function PayForm({ record, month, path, onSaved, onClose, setSaving }: {
   record: Compensation | null;
@@ -17,6 +23,10 @@ function PayForm({ record, month, path, onSaved, onClose, setSaving }: {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
+  const [rows, setRows] = useState<Row[]>(() => record
+    ? record.targets.map((t) => ({ key: nextKey++, label: t.label, targetQuantity: String(t.targetQuantity), completedQuantity: String(t.completedQuantity), bonus: String(t.bonusPaise / 100) }))
+    : [blankRow()]);
+  const edit = (key: number, change: Partial<Row>) => setRows((list) => list.map((r) => (r.key === key ? { ...r, ...change } : r)));
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -24,10 +34,12 @@ function PayForm({ record, month, path, onSaved, onClose, setSaving }: {
     const form = new FormData(event.currentTarget);
     const values: CompensationInput = {
       salaryPaise: Math.round(Number(form.get('salary')) * 100),
-      bonusPaise: Math.round(Number(form.get('bonus')) * 100),
-      targetLabel: String(form.get('targetLabel')),
-      targetQuantity: Number(form.get('targetQuantity')),
-      completedQuantity: Number(form.get('completedQuantity')),
+      targets: rows.map((r) => ({
+        label: r.label,
+        targetQuantity: Number(r.targetQuantity),
+        completedQuantity: Number(r.completedQuantity),
+        bonusPaise: Math.round(Number(r.bonus) * 100),
+      })),
     };
     pending.current = true;
     setSaving(true);
@@ -46,24 +58,31 @@ function PayForm({ record, month, path, onSaved, onClose, setSaving }: {
   };
 
   return <form className="dialog-form" onSubmit={save}>
-    <div className="when-fields two">
-      <label>Base salary (₹)<input name="salary" required type="number" min="0" max="9999999.99" step="0.01" defaultValue={record ? record.salaryPaise / 100 : ''} disabled={busy} /></label>
-      <label>Bonus at target (₹)<input name="bonus" required type="number" min="0" max="9999999.99" step="0.01" defaultValue={record ? record.bonusPaise / 100 : '0'} disabled={busy} /></label>
-    </div>
-    <label>Target name<input name="targetLabel" placeholder="Client appointments" required maxLength={100} defaultValue={record?.targetLabel} disabled={busy} /></label>
-    <div className="when-fields two">
-      <label>Target quantity<input name="targetQuantity" type="number" min="1" max="999999999" required defaultValue={record?.targetQuantity} disabled={busy} /></label>
-      <label>Quantity completed<input name="completedQuantity" type="number" min="0" max="999999999" required defaultValue={record?.completedQuantity ?? 0} disabled={busy} /></label>
-    </div>
-    <p className="muted small">The full bonus is earned when the completed quantity reaches the target.</p>
+    <label>Base salary (₹)<input name="salary" required type="number" min="0" max="9999999.99" step="0.01" defaultValue={record ? record.salaryPaise / 100 : ''} disabled={busy} /></label>
+    <p className="group-label target-group-label">Targets</p>
+    {rows.length === 0 && <p className="muted small">No targets this month. The employee earns the base salary only.</p>}
+    {rows.map((row, i) => <fieldset key={row.key} className="target-fieldset">
+      <legend className="sr-only">Target {i + 1}</legend>
+      <div className="target-fieldset-head">
+        <label>Target {rows.length > 1 ? i + 1 : ''} name<input placeholder={i === 0 ? 'Client appointments' : 'Product sales'} required maxLength={100} value={row.label} disabled={busy} onChange={(e) => edit(row.key, { label: e.target.value })} /></label>
+        <button type="button" className="link danger" disabled={busy} onClick={() => setRows((list) => list.filter((r) => r.key !== row.key))} aria-label={`Remove target ${row.label || i + 1}`}>Remove</button>
+      </div>
+      <div className="when-fields three">
+        <label>Target<input type="number" inputMode="numeric" min="1" max="999999999" required value={row.targetQuantity} disabled={busy} onChange={(e) => edit(row.key, { targetQuantity: e.target.value })} /></label>
+        <label>Completed<input type="number" inputMode="numeric" min="0" max="999999999" required value={row.completedQuantity} disabled={busy} onChange={(e) => edit(row.key, { completedQuantity: e.target.value })} /></label>
+        <label>Bonus (₹)<input type="number" min="0" max="9999999.99" step="0.01" required value={row.bonus} disabled={busy} onChange={(e) => edit(row.key, { bonus: e.target.value })} /></label>
+      </div>
+    </fieldset>)}
+    {rows.length < MAX_TARGETS && <button type="button" className="btn secondary compact add-target" disabled={busy} onClick={() => setRows((list) => [...list, blankRow()])}>Add target</button>}
+    <p className="muted small">Each target’s bonus is earned in full when its completed quantity reaches the target.</p>
     {error && <p className="error" role="alert">{error}</p>}
-    <button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save pay and target'}</button>
+    <button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save pay and targets'}</button>
     <button className="btn secondary" type="button" disabled={busy} onClick={onClose}>Cancel</button>
   </form>;
 }
 
 export default function EmployeeCompensation({ person, onClose, onSaved }: {
-  person: AdminUser; onClose: () => void; onSaved: () => void;
+  person: Pick<AdminUser, 'id' | 'name'>; onClose: () => void; onSaved: () => void;
 }) {
   const path = `/api/admin/users/${person.id}/compensation`;
   const [month, setMonth] = useState('');

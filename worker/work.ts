@@ -1,11 +1,13 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { oversees, requireCap, teamScope } from './access';
+import { forUsers, oversees, requireCap, teamUserIds } from './access';
 import { idParam } from './attendance';
 import { audit } from './audit';
 import { requireAuth } from './auth';
 import { isValidDate } from './geo';
-import { text } from './protect';
+import { jsonBody, positiveId, text } from './protect';
+import { byId, database, nowSeconds, type Database, type RequestDoc, type TaskDoc } from './db';
+import { BatchAborted, type Doc, type Filter } from './mongo';
 import type { AppEnv, SessionUser } from './types';
 
 const REQUEST_TYPES = ['leave', 'late', 'remote', 'other'] as const;
@@ -19,9 +21,6 @@ type TaskStatus = (typeof TASK_STATUSES)[number];
 
 function bad(message: string): never {
   throw new HTTPException(400, { message });
-}
-async function body<T>(c: { req: { json: <J>() => Promise<J> } }): Promise<Partial<T>> {
-  return c.req.json<Partial<T>>().catch(() => ({}));
 }
 const oneOf = <T extends string>(list: readonly T[], v: unknown): v is T => typeof v === 'string' && (list as readonly string[]).includes(v);
 
@@ -38,14 +37,17 @@ const presentRequest = (r: RequestRow) => ({
   ...(r.user_name !== undefined ? { user: { id: r.user_id, name: r.user_name, email: r.user_email ?? '' } } : {}),
 });
 
-async function requestCounts(db: D1Database, where: { sql: string; binds: unknown[] }) {
-  const { results } = await db
-    .prepare(`SELECT r.status, COUNT(*) AS n FROM requests r JOIN users u ON u.id = r.user_id WHERE ${where.sql} GROUP BY r.status`)
-    .bind(...where.binds)
-    .all<{ status: RequestStatus; n: number }>();
+async function requestCounts(db: Database, filter: Filter) {
+  const rows = await db.requests.aggregate<{ _id: RequestStatus; n: number }>([{ $match: filter }, { $group: { _id: '$status', n: { $sum: 1 } } }]);
   const counts = { pending: 0, approved: 0, declined: 0 };
-  for (const r of results) counts[r.status] = r.n;
+  for (const r of rows) counts[r._id] = r.n;
   return counts;
+}
+
+/** Adds the person's name and email (the old JOIN users), dropping requests from people who no longer exist. */
+async function withPeople(db: Database, rows: RequestDoc[]): Promise<RequestRow[]> {
+  const people = await byId(db.users, rows.map((r) => r.user_id));
+  return rows.filter((r) => people.has(r.user_id)).map((r) => ({ ...r, user_name: people.get(r.user_id)!.name, user_email: people.get(r.user_id)!.email }));
 }
 
 export const work = new Hono<AppEnv>();
@@ -55,48 +57,57 @@ work.get('/requests', async (c) => {
   const user = c.get('user');
   const status = c.req.query('status');
   if (status && !oneOf(REQUEST_STATUSES, status)) bad('Unknown status');
-  const [{ results }, counts] = await Promise.all([
-    c.env.DB.prepare(`SELECT * FROM requests WHERE user_id = ? ${status ? 'AND status = ?' : ''} ORDER BY created_at DESC, id DESC LIMIT 200`)
-      .bind(...(status ? [user.id, status] : [user.id]))
-      .all<RequestRow>(),
-    requestCounts(c.env.DB, { sql: 'r.user_id = ?', binds: [user.id] }),
+  const db = database(c.env);
+  const [results, counts] = await Promise.all([
+    db.requests.find({ user_id: user.id, ...(status ? { status } : {}) }, { sort: { created_at: -1, _id: -1 }, limit: 200 }),
+    requestCounts(db, { user_id: user.id }),
   ]);
   return c.json({ requests: results.map(presentRequest), counts });
 });
 
 work.post('/requests', async (c) => {
   const user = c.get('user');
-  const b = await body<{ type: string; startDate: string; endDate: string; reason: string }>(c);
+  const b = await jsonBody<{ type: string; startDate: string; endDate: string; reason: string }>(c);
   if (!oneOf(REQUEST_TYPES, b.type)) bad('Choose a request type');
   if (!isValidDate(b.startDate) || !isValidDate(b.endDate)) bad('Choose valid dates');
   if (b.endDate < b.startDate) bad('The end date must be on or after the start date');
   if ((Date.parse(b.endDate) - Date.parse(b.startDate)) / 86_400_000 > 90) bad('A single request can cover at most 90 days');
   const reason = text(b.reason, 'Reason', { min: 3, max: 500 });
-  const db = c.env.DB;
-  const open = await db.prepare("SELECT COUNT(*) AS n FROM requests WHERE user_id = ? AND status = 'pending'").bind(user.id).first<{ n: number }>();
-  if ((open?.n ?? 0) >= 20) bad('You have too many open requests. Wait for a review first.');
-  const [inserted] = await db.batch<RequestRow>([
-    db.prepare('INSERT INTO requests (user_id, type, start_date, end_date, reason) VALUES (?, ?, ?, ?, ?) RETURNING *')
-      .bind(user.id, b.type, b.startDate, b.endDate, reason),
-    db.prepare(
-      `INSERT INTO audit_log (actor_id, actor_name, action, entity, entity_id, summary, after_json)
-       VALUES (?, ?, 'request.create', 'request', last_insert_rowid(), ?, ?)`,
-    ).bind(user.id, user.name, `${user.name} requested ${b.type} ${b.startDate}${b.endDate !== b.startDate ? ` to ${b.endDate}` : ''}`, JSON.stringify({ type: b.type, startDate: b.startDate, endDate: b.endDate, reason })),
+  const db = database(c.env);
+  const open = await db.requests.count({ user_id: user.id, status: 'pending' });
+  if (open >= 20) bad('You have too many open requests. Wait for a review first.');
+  const request: RequestDoc = {
+    _id: await db.nextId('requests'), id: 0, user_id: user.id, type: b.type, start_date: b.startDate, end_date: b.endDate, reason,
+    status: 'pending', review_note: null, reviewed_by: null, reviewed_at: null, created_at: nowSeconds(),
+  };
+  request.id = request._id;
+  const { id: _, ...doc } = request;
+  await db.batch([
+    db.requests.insertOne(doc),
+    audit(db, user, {
+      action: 'request.create', entity: 'request', entityId: request.id,
+      summary: `${user.name} requested ${b.type} ${b.startDate}${b.endDate !== b.startDate ? ` to ${b.endDate}` : ''}`,
+      after: { type: b.type, startDate: b.startDate, endDate: b.endDate, reason },
+    }),
   ]);
-  return c.json({ request: presentRequest(inserted.results[0]) }, 201);
+  return c.json({ request: presentRequest(request) }, 201);
 });
 
 work.delete('/requests/:id', async (c) => {
   const id = idParam(c.req.param('id'));
   const user = c.get('user');
-  const db = c.env.DB;
-  const row = await db.prepare("SELECT * FROM requests WHERE id = ? AND user_id = ? AND status = 'pending'").bind(id, user.id).first<RequestRow>();
+  const db = database(c.env);
+  const row = await db.requests.findOne({ _id: id, user_id: user.id, status: 'pending' });
   if (!row) throw new HTTPException(404, { message: 'Only your own open requests can be cancelled' });
-  const [res] = await db.batch([
-    db.prepare("DELETE FROM requests WHERE id = ? AND user_id = ? AND status = 'pending'").bind(id, user.id),
-    audit(db, user, { action: 'request.cancel', entity: 'request', entityId: id, summary: `${user.name} cancelled a ${row.type} request for ${row.start_date}`, before: presentRequest(row) }),
-  ]);
-  if (!res.meta.changes) throw new HTTPException(404, { message: 'Only your own open requests can be cancelled' });
+  try {
+    await db.batch([
+      db.requests.deleteOne({ _id: id, user_id: user.id, status: 'pending' }).require(),
+      audit(db, user, { action: 'request.cancel', entity: 'request', entityId: id, summary: `${user.name} cancelled a ${row.type} request for ${row.start_date}`, before: presentRequest(row) }),
+    ]);
+  } catch (err) {
+    if (err instanceof BatchAborted) throw new HTTPException(404, { message: 'Only your own open requests can be cancelled' });
+    throw err;
+  }
   return c.json({ ok: true });
 });
 
@@ -112,27 +123,39 @@ const presentTask = (t: TaskRow) => ({
   assignee: t.assignee_id ? { id: t.assignee_id, name: t.assignee_name ?? '' } : null,
   createdAt: t.created_at * 1000, updatedAt: t.updated_at * 1000,
 });
-const TASK_SELECT = `SELECT t.*, u.name AS assignee_name FROM tasks t LEFT JOIN users u ON u.id = t.assignee_id`;
-const TASK_ORDER = `ORDER BY CASE t.status WHEN 'in_progress' THEN 0 WHEN 'backlog' THEN 1 WHEN 'on_hold' THEN 2 ELSE 3 END, t.due_date IS NULL, t.due_date, t.id DESC`;
+/** Tasks in board order (in progress, backlog, on hold, done; then by due date, undated last; newest first), with the assignee's name. */
+async function listTasks(db: Database, filter: Filter, limit: number): Promise<TaskRow[]> {
+  return db.tasks.aggregate<TaskRow>([
+    { $match: filter },
+    {
+      $addFields: {
+        _rank: { $switch: { branches: [{ case: { $eq: ['$status', 'in_progress'] }, then: 0 }, { case: { $eq: ['$status', 'backlog'] }, then: 1 }, { case: { $eq: ['$status', 'on_hold'] }, then: 2 }], default: 3 } },
+        _undated: { $cond: [{ $eq: [{ $ifNull: ['$due_date', null] }, null] }, 1, 0] },
+      },
+    },
+    { $sort: { _rank: 1, _undated: 1, due_date: 1, _id: -1 } },
+    { $limit: limit },
+    { $lookup: { from: 'users', localField: 'assignee_id', foreignField: '_id', as: '_assignee' } },
+    { $addFields: { id: '$_id', assignee_name: { $ifNull: [{ $first: '$_assignee.name' }, null] } } },
+    { $project: { _rank: 0, _undated: 0, _assignee: 0 } },
+  ]);
+}
+const oneTask = async (db: Database, filter: Filter) => (await listTasks(db, filter, 1))[0] ?? null;
 
 work.get('/tasks', async (c) => {
-  const { results } = await c.env.DB.prepare(`${TASK_SELECT} WHERE t.assignee_id = ? ${TASK_ORDER} LIMIT 200`)
-    .bind(c.get('user').id)
-    .all<TaskRow>();
+  const results = await listTasks(database(c.env), { assignee_id: c.get('user').id }, 200);
   return c.json({ tasks: results.map(presentTask) });
 });
 
 work.patch('/tasks/:id', async (c) => {
-  const b = await body<{ status: string }>(c);
+  const b = await jsonBody<{ status: string }>(c);
   if (!oneOf(TASK_STATUSES, b.status)) bad('Unknown task status');
   const id = idParam(c.req.param('id'));
-  const db = c.env.DB;
-  const [res, sel] = await db.batch<TaskRow>([
-    db.prepare('UPDATE tasks SET status = ?, updated_at = unixepoch() WHERE id = ? AND assignee_id = ?').bind(b.status, id, c.get('user').id),
-    db.prepare(`${TASK_SELECT} WHERE t.id = ? AND t.assignee_id = ?`).bind(id, c.get('user').id),
-  ]);
-  if (!res.meta.changes || !sel.results[0]) throw new HTTPException(404, { message: 'Task not found' });
-  return c.json({ task: presentTask(sel.results[0]) });
+  const db = database(c.env);
+  const res = await db.tasks.updateOne({ _id: id, assignee_id: c.get('user').id }, { $set: { status: b.status, updated_at: nowSeconds() } });
+  const task = res.changes ? await oneTask(db, { _id: id, assignee_id: c.get('user').id }) : null;
+  if (!task) throw new HTTPException(404, { message: 'Task not found' });
+  return c.json({ task: presentTask(task) });
 });
 
 // ---- Team: review requests, manage tasks (admins everywhere, managers for their branches) ----
@@ -142,48 +165,48 @@ workAdmin.use('*', requireAuth);
 workAdmin.get('/requests', requireCap('requests.review'), async (c) => {
   const status = c.req.query('status');
   if (status && !oneOf(REQUEST_STATUSES, status)) bad('Unknown status');
-  const scope = teamScope(c.get('user'), 'u.site_id');
-  const [{ results }, counts] = await Promise.all([
-    c.env.DB.prepare(
-      `SELECT r.*, u.name AS user_name, u.email AS user_email FROM requests r JOIN users u ON u.id = r.user_id
-       WHERE ${scope.sql} ${status ? 'AND r.status = ?' : ''} ORDER BY r.created_at DESC, r.id DESC LIMIT 200`,
-    )
-      .bind(...scope.binds, ...(status ? [status] : []))
-      .all<RequestRow>(),
-    requestCounts(c.env.DB, scope),
+  const db = database(c.env);
+  const scope = forUsers(await teamUserIds(db, c.get('user')));
+  const [rows, counts] = await Promise.all([
+    db.requests.find({ ...scope, ...(status ? { status } : {}) }, { sort: { created_at: -1, _id: -1 }, limit: 200 }),
+    requestCounts(db, scope),
   ]);
-  return c.json({ requests: results.map(presentRequest), counts });
+  return c.json({ requests: (await withPeople(db, rows)).map(presentRequest), counts });
 });
 
 workAdmin.patch('/requests/:id', requireCap('requests.review'), async (c) => {
-  const b = await body<{ status: string; note: string }>(c);
+  const b = await jsonBody<{ status: string; note: string }>(c);
   if (b.status !== 'approved' && b.status !== 'declined') bad('Choose approve or decline');
   const note = b.note === undefined || String(b.note).trim() === '' ? null : text(b.note, 'Note', { max: 300 });
   const id = idParam(c.req.param('id'));
   const me = c.get('user');
-  const db = c.env.DB;
-  const current = await db.prepare('SELECT r.*, u.name AS user_name, u.email AS user_email, u.site_id AS user_site FROM requests r JOIN users u ON u.id = r.user_id WHERE r.id = ?')
-    .bind(id).first<RequestRow & { user_site: number | null }>();
+  const db = database(c.env);
+  const found = await db.requests.findOne({ _id: id });
+  const owner = found ? await db.users.findOne({ _id: found.user_id }) : null;
+  const current = found && owner ? { ...found, user_name: owner.name, user_email: owner.email, user_site: owner.site_id } : null;
   if (!current || !oversees(me, current.user_site)) throw new HTTPException(404, { message: 'Request not found' });
   if (current.user_id === me.id && me.access !== 'admin') throw new HTTPException(403, { message: 'Ask another manager or the owner to review your own request' });
   // The status guard makes two reviewers racing each other safe: only the first one changes anything.
-  const [res, sel] = await db.batch<RequestRow>([
-    db.prepare("UPDATE requests SET status = ?, review_note = ?, reviewed_by = ?, reviewed_at = unixepoch() WHERE id = ? AND status = 'pending'")
-      .bind(b.status, note, me.id, id),
-    db.prepare('SELECT r.*, u.name AS user_name, u.email AS user_email FROM requests r JOIN users u ON u.id = r.user_id WHERE r.id = ?').bind(id),
-    db.prepare(
-      `INSERT INTO audit_log (actor_id, actor_name, action, entity, entity_id, summary, before_json, after_json, reason)
-       SELECT ?, ?, 'request.review', 'request', ?, ?, ?, ?, ? WHERE changes() > 0`,
-    ).bind(me.id, me.name, id, `${b.status === 'approved' ? 'Approved' : 'Declined'} ${current.user_name}’s ${current.type} request (${current.start_date})`,
-      JSON.stringify({ status: current.status }), JSON.stringify({ status: b.status }), note),
-  ]);
-  if (!res.meta.changes) throw new HTTPException(409, { message: 'This request was already reviewed' });
-  return c.json({ request: presentRequest(sel.results[0]) });
+  let updated: RequestDoc | null;
+  try {
+    [updated] = await db.batch([
+      db.requests.findOneAndUpdate({ _id: id, status: 'pending' }, { $set: { status: b.status, review_note: note, reviewed_by: me.id, reviewed_at: nowSeconds() } }).require(),
+      audit(db, me, {
+        action: 'request.review', entity: 'request', entityId: id,
+        summary: `${b.status === 'approved' ? 'Approved' : 'Declined'} ${current.user_name}’s ${current.type} request (${current.start_date})`,
+        before: { status: current.status }, after: { status: b.status }, reason: note,
+      }),
+    ]);
+  } catch (err) {
+    if (err instanceof BatchAborted) throw new HTTPException(409, { message: 'This request was already reviewed' });
+    throw err;
+  }
+  return c.json({ request: presentRequest({ ...updated!, user_name: current.user_name, user_email: current.user_email }) });
 });
 
 interface TaskInput { title: string; description: string; status: string; dueDate: string | null; startTime: string | null; endTime: string | null; assigneeId: number | null }
 
-async function validTask(db: D1Database, me: SessionUser, b: Partial<TaskInput>, partial: boolean) {
+async function validTask(db: Database, me: SessionUser, b: Partial<TaskInput>, partial: boolean) {
   const out: Record<string, string | number | null> = {};
   if (!partial || b.title !== undefined) out.title = text(b.title, 'Title', { max: 120 });
   if (b.description !== undefined) out.description = b.description === null || String(b.description).trim() === '' ? '' : text(b.description, 'Details', { max: 1000 });
@@ -202,66 +225,72 @@ async function validTask(db: D1Database, me: SessionUser, b: Partial<TaskInput>,
     out[col] = v;
   }
   if (b.assigneeId !== undefined) {
-    if (b.assigneeId !== null) {
-      const assignee = await db.prepare('SELECT id, site_id FROM users WHERE id = ? AND active = 1').bind(Number(b.assigneeId)).first<{ id: number; site_id: number | null }>();
+    if (b.assigneeId === null) {
+      out.assignee_id = null;
+    } else {
+      // Strict: `true` or "1.0" must not quietly become person #1.
+      const assigneeId = positiveId(b.assigneeId);
+      const assignee = assigneeId === null ? null
+        : await db.users.findOne({ _id: assigneeId, active: true });
       if (!assignee || !(oversees(me, assignee.site_id) || assignee.id === me.id)) bad('Choose an active member of your team');
+      out.assignee_id = assignee.id;
     }
-    out.assignee_id = b.assigneeId === null ? null : Number(b.assigneeId);
   }
   return out;
 }
 
 /** Tasks a person may manage: everything for admins; for managers, their team's tasks and ones they created. */
-function taskScope(me: SessionUser) {
-  if (me.access === 'admin') return { sql: '1 = 1', binds: [] as number[] };
-  const team = teamScope(me, 'au.site_id');
-  return { sql: `(t.created_by = ? OR t.assignee_id IN (SELECT au.id FROM users au WHERE ${team.sql}))`, binds: [me.id, ...team.binds] };
+async function taskScope(db: Database, me: SessionUser): Promise<Filter> {
+  const team = await teamUserIds(db, me);
+  if (team === null) return {};
+  return { $or: [{ created_by: me.id }, { assignee_id: { $in: team } }] };
 }
 
-async function loadTask(db: D1Database, me: SessionUser, id: number) {
-  const scope = taskScope(me);
-  const task = await db.prepare(`${TASK_SELECT} WHERE t.id = ? AND ${scope.sql}`).bind(id, ...scope.binds).first<TaskRow>();
+async function loadTask(db: Database, me: SessionUser, id: number) {
+  const task = await oneTask(db, { _id: id, ...await taskScope(db, me) });
   if (!task) throw new HTTPException(404, { message: 'Task not found' });
   return task;
 }
 
 workAdmin.get('/tasks', requireCap('tasks.manage'), async (c) => {
-  const scope = taskScope(c.get('user'));
-  const { results } = await c.env.DB.prepare(`${TASK_SELECT} WHERE ${scope.sql} ${TASK_ORDER} LIMIT 300`).bind(...scope.binds).all<TaskRow>();
+  const db = database(c.env);
+  const results = await listTasks(db, await taskScope(db, c.get('user')), 300);
   return c.json({ tasks: results.map(presentTask) });
 });
 
 workAdmin.post('/tasks', requireCap('tasks.manage'), async (c) => {
   const me = c.get('user');
-  const db = c.env.DB;
-  const fields = await validTask(db, me, await body<TaskInput>(c), false);
+  const db = database(c.env);
+  const fields = await validTask(db, me, await jsonBody<TaskInput>(c), false);
   fields.created_by = me.id;
-  const cols = Object.keys(fields);
-  const [inserted] = await db.batch<{ id: number }>([
-    db.prepare(`INSERT INTO tasks (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')}) RETURNING id`).bind(...cols.map((k) => fields[k])),
-    db.prepare(
-      `INSERT INTO audit_log (actor_id, actor_name, action, entity, entity_id, summary, after_json)
-       VALUES (?, ?, 'task.create', 'task', last_insert_rowid(), ?, ?)`,
-    ).bind(me.id, me.name, `Created task “${fields.title}”`, JSON.stringify(fields)),
+  const id = await db.nextId('tasks');
+  const now = nowSeconds();
+  const doc: Omit<TaskDoc, 'id'> = {
+    _id: id, title: '', description: '', status: 'backlog', due_date: null, start_time: null, end_time: null, assignee_id: null,
+    created_by: me.id, created_at: now, updated_at: now, ...(fields as Doc),
+  };
+  await db.batch([
+    db.tasks.insertOne(doc),
+    audit(db, me, { action: 'task.create', entity: 'task', entityId: id, summary: `Created task “${fields.title}”`, after: fields }),
   ]);
-  const task = await db.prepare(`${TASK_SELECT} WHERE t.id = ?`).bind(inserted.results[0].id).first<TaskRow>();
+  const task = await oneTask(db, { _id: id });
   return c.json({ task: presentTask(task!) }, 201);
 });
 
 workAdmin.patch('/tasks/:id', requireCap('tasks.manage'), async (c) => {
   const id = idParam(c.req.param('id'));
   const me = c.get('user');
-  const db = c.env.DB;
+  const db = database(c.env);
   const before = await loadTask(db, me, id);
-  const fields = await validTask(db, me, await body<TaskInput>(c), true);
+  const fields = await validTask(db, me, await jsonBody<TaskInput>(c), true);
   const cols = Object.keys(fields);
   if (cols.length) {
     await db.batch([
-      db.prepare(`UPDATE tasks SET ${cols.map((k) => `${k} = ?`).join(', ')}, updated_at = unixepoch() WHERE id = ?`).bind(...cols.map((k) => fields[k]), id),
+      db.tasks.updateOne({ _id: id }, { $set: { ...fields, updated_at: nowSeconds() } }),
       audit(db, me, { action: 'task.update', entity: 'task', entityId: id, summary: `Updated task “${before.title}” (${cols.join(', ').replace(/_/g, ' ')})`, before: presentTask(before), after: fields }),
     ]);
   }
-  const task = await db.prepare(`${TASK_SELECT} WHERE t.id = ?`).bind(id).first<TaskRow>();
+  const task = await oneTask(db, { _id: id });
   if (!task) throw new HTTPException(404, { message: 'Task not found' });
   return c.json({ task: presentTask(task) });
 });
@@ -269,10 +298,10 @@ workAdmin.patch('/tasks/:id', requireCap('tasks.manage'), async (c) => {
 workAdmin.delete('/tasks/:id', requireCap('tasks.manage'), async (c) => {
   const id = idParam(c.req.param('id'));
   const me = c.get('user');
-  const db = c.env.DB;
+  const db = database(c.env);
   const before = await loadTask(db, me, id);
   await db.batch([
-    db.prepare('DELETE FROM tasks WHERE id = ?').bind(id),
+    db.tasks.deleteOne({ _id: id }),
     audit(db, me, { action: 'task.delete', entity: 'task', entityId: id, summary: `Deleted task “${before.title}”`, before: presentTask(before) }),
   ]);
   return c.json({ ok: true });

@@ -11,8 +11,6 @@
     "preview": "wrangler dev --config wrangler.jsonc --ip 127.0.0.1 --port 5173",
     "test": "vitest run && npm run test:performance",
     "typegen": "wrangler types worker/worker-configuration.d.ts",
-    "db:migrate:local": "wrangler d1 migrations apply attendance --local",
-    "db:migrate:remote": "wrangler d1 migrations apply attendance --remote",
     "create-admin": "node scripts/create-admin.mjs",
     "deploy": "npm run build && wrangler deploy --config wrangler.jsonc",
     "build:android": "node scripts/build-android.mjs",
@@ -24,14 +22,18 @@
     "typecheck": "next typegen && tsc --noEmit && tsc -p tsconfig.worker.json",
     "styles": "tailwindcss -i src/styles.css -o src/generated.css --minify",
     "predev:web": "node scripts/copy-mediapipe.mjs && node scripts/copy-dotlottie.mjs && npm run styles",
-    "test:performance": "node --experimental-strip-types --test test/visibility.test.mjs"
+    "test:performance": "node --experimental-strip-types --test test/visibility.test.mjs",
+    "db:copy-from-d1": "node scripts/copy-d1-to-mongo.mjs",
+    "release:android": "node scripts/release-android.mjs"
   },
   "dependencies": {
     "@capacitor/core": "^8.6.0",
     "@lottiefiles/dotlottie-react": "^0.21.1",
     "@mediapipe/tasks-vision": "^1.2.2",
+    "@vladmandic/human": "^3.3.6",
     "gsap": "^3.15.1",
     "hono": "^4.13.16",
+    "mongodb": "^6.22.0",
     "motion": "^14.10.1",
     "next": "^16.4.5",
     "react": "^19.3.1",

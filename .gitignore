@@ -19,3 +19,9 @@ src/generated.css
 backups/
 
 public/animations/dotlottie-player.wasm
+public/models/human
+
+# App signing key: every update must be signed with it. Keep a backup somewhere safe.
+android/signing/
+# Built Android releases (the published copies live in R2)
+app-releases/*.apk

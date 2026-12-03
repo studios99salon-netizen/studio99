@@ -1,18 +1,19 @@
-import { env } from 'cloudflare:test';
+import { createExecutionContext, env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEVICE_FACE_MODEL, EMBEDDING_SIZE, SCAN_POSES } from '../src/face-scan';
 import { FRAME_COUNT, type LivenessResult, type LivenessStep } from '../src/liveness';
 import { hashPassword } from '../worker/crypto';
 import { forgetPolicy } from '../worker/settings';
 import { app } from '../worker/index';
 import { EMBEDDING, withFaceTicket } from './face-fixture';
+import { db, insertSite, insertUser, resetDb } from './db';
 
 const OFFICE = { lat: 12.9716, lng: 77.5946 };
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1, 0xff, 0xd9]);
 
 async function addUser(email: string, password: string, role: 'admin' | 'staff' = 'staff') {
   const { hash, salt } = await hashPassword(password);
-  await env.DB.prepare('INSERT INTO users (email, name, password_hash, salt, role) VALUES (?, ?, ?, ?, ?)')
-    .bind(email, email.split('@')[0], hash, salt, role).run();
+  await insertUser({ email, hash, salt, role });
 }
 
 const call = (path: string, init: RequestInit = {}, token?: string) => {
@@ -38,12 +39,31 @@ function checkInForm(over: Partial<Record<string, string>> = {}, photo: Uint8Arr
   return f;
 }
 
+/** A stand-in 1024-number face embedding; each seed is a different person. */
+function faceVector(seed: number): number[] {
+  let x = seed * 2654435761 % 4294967296;
+  return Array.from({ length: EMBEDDING_SIZE }, () => {
+    x = (x * 1664525 + 1013904223) % 4294967296;
+    return (x / 4294967296 - 0.5) * 2;
+  });
+}
+/** The same person in another frame: tiny differences only. */
+const nudge = (v: number[], seed: number) => v.map((n, i) => n + (((i * 31 + seed * 17) % 7) - 3) * 0.004);
+
+function scanForm(poses: number[][], scores: Record<string, string>) {
+  const f = new FormData();
+  f.append('photo', new File([JPEG], 'face.jpg', { type: 'image/jpeg' }));
+  f.append('embeddings', JSON.stringify(poses));
+  for (const [k, v] of Object.entries(scores)) f.append(k, v);
+  return f;
+}
+
 beforeEach(async () => {
-  await env.DB.batch(['employee_invites', 'audit_log', 'idempotency_keys', 'site_managers', 'requests', 'tasks', 'attendance', 'sessions', 'login_failures', 'sites', 'settings', 'users'].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await resetDb();
   forgetPolicy();
   await addUser('admin@studio99.test', 'admin-pass-1', 'admin');
   await addUser('staff@studio99.test', 'staff-pass-1');
-  await env.DB.prepare('INSERT INTO sites (name, lat, lng, radius_m) VALUES (?, ?, ?, ?)').bind('Office', OFFICE.lat, OFFICE.lng, 150).run();
+  await insertSite('Office', OFFICE.lat, OFFICE.lng, 150);
 });
 
 describe('auth', () => {
@@ -76,10 +96,64 @@ describe('auth', () => {
   });
 });
 
+describe('devices', () => {
+  type Session = { id: string; current: boolean; device: string | null; platform: string | null; appVersion: string | null; appBuild: number | null; signedInAt: number };
+  const sessions = async (token: string) => ((await (await call('/api/auth/sessions', {}, token)).json()) as { sessions: Session[]; latest: { build: number } });
+  const report = (token: string, device: Record<string, unknown>) => call('/api/auth/device', { method: 'POST', body: JSON.stringify(device) }, token);
+
+  it('lists each signed-in device with what the app reported, this one first', async () => {
+    const phone = await login('staff@studio99.test', 'staff-pass-1');
+    const laptop = await login('staff@studio99.test', 'staff-pass-1');
+    await login('admin@studio99.test', 'admin-pass-1'); // someone else's session never shows
+    expect((await report(phone, { name: 'realme 11 Pro+', platform: 'android', version: '1.16', build: 16 })).status).toBe(200);
+    expect((await report(laptop, { name: 'Chrome on Mac', platform: 'web', version: null, build: null })).status).toBe(200);
+
+    const { sessions: list, latest } = await sessions(laptop);
+    expect(latest.build).toBe(0);
+    expect(list).toHaveLength(2);
+    expect(list[0]).toMatchObject({ current: true, device: 'Chrome on Mac', platform: 'web', appVersion: null });
+    expect(list[1]).toMatchObject({ current: false, device: 'realme 11 Pro+', platform: 'android', appVersion: '1.16', appBuild: 16 });
+    expect(list[1].id).toMatch(/^[0-9a-f]{16}$/);
+    expect(list[1].signedInAt).toBeGreaterThan(Date.now() - 60_000);
+  });
+
+  it('ignores malformed reports instead of storing them', async () => {
+    const token = await login('staff@studio99.test', 'staff-pass-1');
+    await report(token, { name: `  ${'x'.repeat(200)}\u0007 `, platform: 'ios', version: '1.0 <b>', build: -3 });
+    const [me] = (await sessions(token)).sessions;
+    expect(me).toMatchObject({ platform: null, appVersion: null, appBuild: null });
+    expect(me.device).toHaveLength(80);
+  });
+
+  it('signs out another device, but not this one, and not someone else’s', async () => {
+    const phone = await login('staff@studio99.test', 'staff-pass-1');
+    const laptop = await login('staff@studio99.test', 'staff-pass-1');
+    const admin = await login('admin@studio99.test', 'admin-pass-1');
+    const [self, other] = (await sessions(laptop)).sessions;
+
+    expect((await call(`/api/auth/sessions/${self.id}`, { method: 'DELETE' }, laptop)).status).toBe(400);
+    expect((await call(`/api/auth/sessions/${other.id}`, { method: 'DELETE' }, admin)).status).toBe(404);
+    expect((await call('/api/auth/me', {}, phone)).status).toBe(200);
+
+    expect((await call(`/api/auth/sessions/${other.id}`, { method: 'DELETE' }, laptop)).status).toBe(200);
+    expect((await call('/api/auth/me', {}, phone)).status).toBe(401);
+    expect((await call('/api/auth/me', {}, laptop)).status).toBe(200);
+    expect((await call(`/api/auth/sessions/${other.id}`, { method: 'DELETE' }, laptop)).status).toBe(404);
+  });
+
+  it('signs out every other device at once', async () => {
+    const tokens = [await login('staff@studio99.test', 'staff-pass-1'), await login('staff@studio99.test', 'staff-pass-1'), await login('staff@studio99.test', 'staff-pass-1')];
+    const res = await call('/api/auth/sessions', { method: 'DELETE' }, tokens[0]);
+    expect(((await res.json()) as { signedOut: number }).signedOut).toBe(2);
+    expect((await sessions(tokens[0])).sessions).toHaveLength(1);
+    expect((await call('/api/auth/me', {}, tokens[1])).status).toBe(401);
+  });
+});
+
 describe('check-in', () => {
   it('issues each movement after verification and binds attendance to the verified selfie', async () => {
     const staff = await login('staff@studio99.test', 'staff-pass-1');
-    const user = (await env.DB.prepare("SELECT id FROM users WHERE role = 'staff'").first<{ id: number }>())!;
+    const user = (await db().users.findOne({ role: 'staff' }))!;
     const bindings = { ...env, FACE_VERIFIER_URL: 'https://verifier.example', FACE_VERIFIER_SECRET: 'worker-test-secret' };
     const verifier = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
       expect(String(url)).toBe('https://verifier.example/step');
@@ -93,8 +167,7 @@ describe('check-in', () => {
         body: JSON.stringify({ action: 'in' }),
       }, bindings);
       expect((await start()).status).toBe(422);
-      await env.DB.prepare("INSERT INTO attendance_faces (user_id, version, embedding) VALUES (?, 'test-face', ?)")
-        .bind(user.id, EMBEDDING).run();
+      await db().attendance_faces.insertOne({ _id: user.id, user_id: user.id, version: 'test-face', embedding: EMBEDDING, model: 'sface', photo_key: null, enrolled_at: null });
       const started = await start();
       expect(started.status).toBe(201);
       let step = await started.json() as LivenessStep;
@@ -111,7 +184,7 @@ describe('check-in', () => {
           method: 'POST', headers: { Authorization: `Bearer ${staff}` }, body: form,
         }, bindings);
         if (i === 0) expect((await submit()).status).toBe(422);
-        await env.DB.prepare('UPDATE attendance_liveness SET issued_at = ? WHERE id = ?').bind(Date.now() - 5000, step.id).run();
+        await db().attendance_liveness.updateOne({ id: step.id }, { $set: { issued_at: Date.now() - 5000 } });
         const answer = await submit();
         expect(answer.status).toBe(200);
         const result = await answer.json() as LivenessResult;
@@ -125,7 +198,7 @@ describe('check-in', () => {
       const correct = await call('/api/attendance/check-in', { method: 'POST', body: checkInForm({ livenessTicket: ticket, faceScore: '1' }) }, staff);
       expect(correct.status).toBe(201);
       expect(await correct.json()).toMatchObject({ record: { faceScore: 0.92 } });
-      expect(await env.DB.prepare('SELECT id FROM attendance_liveness WHERE id = ?').bind(ticket).first()).toBeNull();
+      expect(await db().attendance_liveness.findOne({ id: ticket })).toBeNull();
     } finally {
       verifier.mockRestore();
     }
@@ -138,7 +211,7 @@ describe('check-in', () => {
     const { record } = (await res.json()) as { record: { id: number; siteName: string } };
     expect(record.siteName).toBe('Office');
 
-    const row = await env.DB.prepare('SELECT photo_key FROM attendance WHERE id = ?').bind(record.id).first<{ photo_key: string }>();
+    const row = await db().attendance.findOne({ _id: record.id });
     expect(await env.PHOTOS.get(row!.photo_key)).not.toBeNull();
 
     const again = await call('/api/attendance/check-in', { method: 'POST', body: checkInForm() }, token);
@@ -164,25 +237,95 @@ describe('check-in', () => {
     expect(spoof.status).toBe(422);
     expect(await spoof.json()).toMatchObject({ error: expect.stringContaining('face check') });
     expect((await post(checkInForm({}, new TextEncoder().encode('not an image')))).status).toBe(400);
-    expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM attendance').first<{ n: number }>())!.n).toBe(0);
+    expect(await db().attendance.count()).toBe(0);
   });
 
-  it('basic mode accepts an on-device face score and still checks location', async () => {
+  // Each test signs in a fresh account: the attendance limiter allows 10 attempts a minute per person.
+  const basicMode = async () => {
     const token = await login('staff@studio99.test', 'staff-pass-1');
     const basic = { ...env, FACE_CHECK_MODE: 'basic' };
-    const post = (path: string, body: FormData) => app.request(path, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body }, basic);
-    const today = await app.request('/api/attendance/today', { headers: { Authorization: `Bearer ${token}` } }, basic);
-    expect(await today.json()).toMatchObject({ faceCheck: 'basic' });
-    expect((await post('/api/attendance/check-in', checkInForm())).status).toBe(422);
-    expect((await post('/api/attendance/check-in', checkInForm({ faceScore: '0.3' }))).status).toBe(422);
-    expect((await post('/api/attendance/check-in', checkInForm({ faceScore: '0.9', lat: '13.0827', lng: '80.2707' }))).status).toBe(422);
-    const arrival = await post('/api/attendance/check-in', checkInForm({ faceScore: '0.9' }));
+    const auth = { Authorization: `Bearer ${token}` };
+    return {
+      post: (path: string, body: FormData) => app.request(path, { method: 'POST', headers: auth, body }, basic, createExecutionContext()),
+      today: async () => (await (await app.request('/api/attendance/today', { headers: auth }, basic)).json()) as { faceCheck: string; faceEnrolled: boolean },
+      admin: async () => {
+        const headers = { Authorization: `Bearer ${await login('admin@studio99.test', 'admin-pass-1')}` };
+        return (path: string, init: RequestInit = {}) => app.request(path, { ...init, headers }, basic, createExecutionContext());
+      },
+    };
+  };
+  const me = faceVector(1);
+  const someoneElse = faceVector(2);
+  const live = { real: '0.93', live: '0.88' };
+  const clockForm = (frames: number[][], over: Record<string, string> = {}) =>
+    checkInForm({ faceScore: '0.9', embeddings: JSON.stringify(frames), ...live, ...over });
+
+  it('basic mode: an employee scans their face once, and only an admin can reset it', async () => {
+    const { post, today, admin } = await basicMode();
+    expect(await today()).toMatchObject({ faceCheck: 'basic', faceEnrolled: false });
+    // No scan yet: clock-in is refused before anything is stored.
+    expect((await post('/api/attendance/check-in', clockForm([me, me]))).status).toBe(409);
+
+    expect((await post('/api/attendance/face', scanForm(SCAN_POSES.map(() => me), { real: '0.2', live: '0.9' }))).status).toBe(422);
+    const swapped = await post('/api/attendance/face', scanForm([me, someoneElse, me], live));
+    expect(swapped.status).toBe(422);
+    expect(await swapped.json()).toMatchObject({ error: expect.stringContaining('different face') });
+    expect((await post('/api/attendance/face', scanForm([me, me], live))).status).toBe(400);
+    expect((await post('/api/attendance/face', scanForm(SCAN_POSES.map((_, i) => nudge(me, i)), live))).status).toBe(201);
+    expect((await post('/api/attendance/face', scanForm(SCAN_POSES.map(() => someoneElse), live))).status).toBe(409);
+    expect(await today()).toMatchObject({ faceEnrolled: true });
+
+    const adminCall = await admin();
+    const { users } = await (await adminCall('/api/admin/users')).json() as { users: { id: number; email: string; faceEnrolled: boolean; facePhoto: boolean }[] };
+    const staff = users.find((u) => u.email === 'staff@studio99.test')!;
+    expect(staff).toMatchObject({ faceEnrolled: true, facePhoto: true });
+    const photo = await adminCall(`/api/admin/users/${staff.id}/face/photo`);
+    expect(photo.status).toBe(200);
+    expect(photo.headers.get('Content-Type')).toBe('image/jpeg');
+    expect((await adminCall(`/api/admin/users/${staff.id}/face`, { method: 'PUT', body: scanForm([me], live) })).status).toBe(409);
+    expect((await adminCall(`/api/admin/users/${staff.id}/face`, { method: 'DELETE' })).status).toBe(200);
+    expect((await adminCall(`/api/admin/users/${staff.id}/face/photo`)).status).toBe(404);
+    expect(await today()).toMatchObject({ faceEnrolled: false });
+    expect((await post('/api/attendance/face', scanForm(SCAN_POSES.map(() => someoneElse), live))).status).toBe(201);
+  });
+
+  it('basic mode: every clock-in must be live and match the saved scan', async () => {
+    const { post } = await basicMode();
+    expect((await post('/api/attendance/face', scanForm(SCAN_POSES.map((_, i) => nudge(me, i)), live))).status).toBe(201);
+
+    const stranger = await post('/api/attendance/check-in', clockForm([someoneElse, someoneElse]));
+    expect(stranger.status).toBe(422);
+    expect(await stranger.json()).toMatchObject({ error: expect.stringContaining('does not match') });
+    // A real person did the movements, then a photo of the employee was held up at the end.
+    expect((await post('/api/attendance/check-in', clockForm([me, someoneElse, me]))).status).toBe(422);
+    // Photo or screen held up to the camera: the phone's anti-spoofing score is low or missing.
+    expect((await post('/api/attendance/check-in', clockForm([me, me], { real: '0.1' }))).status).toBe(422);
+    expect((await post('/api/attendance/check-in', clockForm([me, me], { live: '' }))).status).toBe(422);
+    expect((await post('/api/attendance/check-in', clockForm([me, me], { lat: '13.0827', lng: '80.2707' }))).status).toBe(422);
+    expect(await db().attendance.count()).toBe(0);
+
+    expect((await post('/api/attendance/check-in', clockForm([]))).status).toBe(400);
+    // The app sends one front-facing frame per clock-in.
+    const arrival = await post('/api/attendance/check-in', clockForm([nudge(me, 7)]));
     expect(arrival.status).toBe(201);
     const { record } = await arrival.json() as { record: { id: number; faceScore: number } };
     expect(record.faceScore).toBe(0.9);
-    const leave = await post('/api/attendance/check-out', checkInForm({ faceScore: '0.88', shiftId: String(record.id) }));
+    const leave = await post('/api/attendance/check-out', clockForm([me, me], { shiftId: String(record.id) }));
     expect(leave.status).toBe(200);
     expect(await leave.json()).toMatchObject({ record: { hasCheckoutPhoto: true } });
+  });
+
+  it('a server face reference does not count as a phone face scan', async () => {
+    const token = await login('staff@studio99.test', 'staff-pass-1');
+    const { id } = (await db().users.findOne({ email: 'staff@studio99.test' }))!;
+    await db().attendance_faces.insertOne({ _id: id, user_id: id, version: 'v', embedding: EMBEDDING, model: 'sface', photo_key: null, enrolled_at: null });
+    const basic = { ...env, FACE_CHECK_MODE: 'basic' };
+    const today = await app.request('/api/attendance/today', { headers: { Authorization: `Bearer ${token}` } }, basic);
+    expect(await today.json()).toMatchObject({ faceEnrolled: false });
+    const scan = scanForm(SCAN_POSES.map(() => faceVector(3)), { real: '0.9', live: '0.9' });
+    const saved = await app.request('/api/attendance/face', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: scan }, basic, createExecutionContext());
+    expect(saved.status).toBe(201);
+    expect(await db().attendance_faces.findOne({ _id: id })).toMatchObject({ model: DEVICE_FACE_MODEL });
   });
 
   it('verified mode reports itself to the app', async () => {
@@ -278,8 +421,7 @@ describe('clock-out', () => {
     expect(checkout.headers.get('Cache-Control')).toBe('no-store');
     const data = new Uint8Array(await checkout.arrayBuffer());
     expect([...data]).toEqual([...departure]);
-    const stored = await env.DB.prepare('SELECT photo_key, checkout_photo_key FROM attendance WHERE id = ?').bind(shift.id)
-      .first<{ photo_key: string; checkout_photo_key: string }>();
+    const stored = await db().attendance.findOne({ _id: shift.id });
     expect(stored!.checkout_photo_key).not.toBe(stored!.photo_key);
     expect((await call(path, {}, admin)).status).toBe(404);
     expect((await call(`/api/admin/photo/${shift.id}?kind=checkout`, {}, admin)).status).toBe(200);
@@ -355,7 +497,7 @@ describe('tasks', () => {
 describe('fixes', () => {
   it('accepts a check-in inside a larger site even when a smaller one is nearer', async () => {
     // 1 km campus centred 600 m north; the 150 m office is ~500 m away.
-    await env.DB.prepare('INSERT INTO sites (name, lat, lng, radius_m) VALUES (?, ?, ?, ?)').bind('Campus', OFFICE.lat + 0.0054, OFFICE.lng, 1000).run();
+    await insertSite('Campus', OFFICE.lat + 0.0054, OFFICE.lng, 1000);
     const staff = await login('staff@studio99.test', 'staff-pass-1');
     const res = await call('/api/attendance/check-in', { method: 'POST', body: await withFaceTicket(checkInForm({ lat: String(OFFICE.lat + 0.0045) }), staff) }, staff);
     expect(res.status).toBe(201);
@@ -373,7 +515,7 @@ describe('fixes', () => {
   it('exports clock-out time and work hours', async () => {
     const staff = await login('staff@studio99.test', 'staff-pass-1');
     await call('/api/attendance/check-in', { method: 'POST', body: await withFaceTicket(checkInForm(), staff) }, staff);
-    const shift = await env.DB.prepare('SELECT id FROM attendance').first<{ id: number }>();
+    const shift = await db().attendance.findOne({});
     const out = await call('/api/attendance/check-out', { method: 'POST', body: await withFaceTicket(checkInForm(), staff, 'out', shift!.id) }, staff);
     expect(out.status).toBe(200);
     const admin = await login('admin@studio99.test', 'admin-pass-1');

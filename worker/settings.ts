@@ -1,3 +1,4 @@
+import { database } from './db';
 import { isValidTimezone } from './geo';
 import { DEFAULT_RULES, validateRules, type Rules } from './rules';
 
@@ -10,8 +11,8 @@ let cached: { policy: Policy; at: number } | null = null;
 
 export async function getPolicy(env: Env): Promise<Policy> {
   if (cached && Date.now() - cached.at < TTL_MS) return cached.policy;
-  const { results } = await env.DB.prepare("SELECT key, value FROM settings WHERE key IN ('timezone', 'rules')").all<{ key: string; value: string }>();
-  const map = new Map(results.map((r) => [r.key, r.value]));
+  const results = await database(env).settings.find({ _id: { $in: ['timezone', 'rules'] } });
+  const map = new Map(results.map((r) => [r._id, r.value]));
   const tz = map.get('timezone') ?? env.DEFAULT_TIMEZONE;
   let rules = DEFAULT_RULES;
   try { rules = validateRules(JSON.parse(map.get('rules') ?? '{}')); } catch { /* fall back to defaults */ }
