@@ -2121,7 +2121,7 @@ const HeroContent = () => {
       </HeroReveal>
 
       <HeroReveal delay={INTRO.cta} y={0}>
-        <div className='mt-[max(20px,calc(1.4*var(--u)))] flex flex-wrap items-center gap-x-[max(24px,calc(2.3*var(--u)))] gap-y-4'>
+        <div className='lm-cta-row mt-[max(20px,calc(1.4*var(--u)))] flex flex-wrap items-center gap-3'>
           <a
             href={COPY.primaryCta.href}
             className='lm-primary-cta bg-lm-primary flex h-11 items-center gap-3 rounded-full px-6 text-[0.9375rem] font-medium text-white md:h-[max(40px,calc(2.9*var(--u)))] md:px-[max(22px,calc(1.75*var(--u)))] md:text-[max(15px,calc(1.1*var(--u)))]'
@@ -2131,7 +2131,7 @@ const HeroContent = () => {
           </a>
           <a
             href={COPY.secondaryCta.href}
-            className='lm-secondary-cta text-[0.9375rem] font-medium underline decoration-[1.5px] underline-offset-[7px] md:text-[max(15px,calc(1.15*var(--u)))]'
+            className='lm-secondary-cta flex h-11 items-center rounded-full px-6 text-[0.9375rem] font-medium md:h-[max(40px,calc(2.9*var(--u)))] md:px-[max(22px,calc(1.75*var(--u)))] md:text-[max(15px,calc(1.1*var(--u)))]'
           >
             {COPY.secondaryCta.label}
           </a>
@@ -2504,18 +2504,58 @@ const BLOCK_CSS = `/* Theme tokens of the block (its @theme), scoped to the comp
 /* Every link takes a 44px touch: the pills grow to it, the text links get an invisible larger hit area. */
 @media (pointer: coarse) {
   .lm-nav-cta,
-  .lm-primary-cta {
+  .lm-primary-cta,
+  .lm-secondary-cta {
     min-height: 44px;
   }
 }
 
-.lm-nav-logo,
+/* The two hero buttons are a pair of capsules: one filled, one outlined. On phones they stack at full width with
+   centred labels, so they line up whatever the labels' lengths. */
 .lm-secondary-cta {
+  border: 1.5px solid color-mix(in srgb, var(--color-lm-ink) 24%, transparent);
+  transition:
+    border-color 0.25s ease,
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lm-secondary-cta:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) {
+  .lm-secondary-cta:hover {
+    border-color: var(--color-lm-ink);
+  }
+}
+
+@media (max-width: 479px) {
+  .lm-cta-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .lm-cta-row > a {
+    justify-content: center;
+    height: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lm-secondary-cta {
+    transition: none;
+  }
+
+  .lm-secondary-cta:active {
+    transform: none;
+  }
+}
+
+.lm-nav-logo {
   position: relative;
 }
 
-.lm-nav-logo::after,
-.lm-secondary-cta::after {
+.lm-nav-logo::after {
   content: '';
   position: absolute;
   inset: 50% -8px auto;
