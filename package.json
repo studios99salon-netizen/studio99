@@ -24,7 +24,8 @@
     "predev:web": "node scripts/copy-mediapipe.mjs && node scripts/copy-dotlottie.mjs && npm run styles",
     "test:performance": "node --experimental-strip-types --test test/visibility.test.mjs",
     "db:copy-from-d1": "node scripts/copy-d1-to-mongo.mjs",
-    "release:android": "node scripts/release-android.mjs"
+    "release:android": "node scripts/release-android.mjs",
+    "ship:logo": "node scripts/ship-logo.mjs"
   },
   "dependencies": {
     "@capacitor/core": "^8.6.0",

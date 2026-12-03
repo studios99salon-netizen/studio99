@@ -9,3 +9,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 <!-- END:nextjs-agent-rules -->
 
 Follow the [Design principles](README.md#design-principles) when adding or changing app UI.
+
+To put a new logo live (web icons plus an Android release) without shipping unfinished work, run `npm run ship:logo -- <image.png>`; see [scripts/ship-logo.mjs](scripts/ship-logo.mjs). The `live` branch in `../studio99-release` is what is deployed.
