@@ -25,30 +25,38 @@ for (let y = 0; y < info.height; y++) for (let x = 0; x < info.width; x++) {
 const midX = (minX + maxX) / 2, midY = (minY + maxY) / 2;
 // How far the logo reaches from its centre, as a share of half the picture: 1 touches a circle drawn inside it.
 let reach = 0;
-const bare = Buffer.from(data);
 for (let y = 0; y < info.height; y++) for (let x = 0; x < info.width; x++) {
   const o = (y * info.width + x) * 4;
   if (strong(o)) reach = Math.max(reach, Math.hypot(x - midX, y - midY) / (info.width / 2));
-  else { bare[o] = paper[0]; bare[o + 1] = paper[1]; bare[o + 2] = paper[2]; }
 }
 /** The scale at which the logo stays inside a circle covering `share` of the icon's width. */
 const fit = (share) => Math.min(1, share / reach);
 const dx = Math.round((info.width - 1) / 2 - midX), dy = Math.round((info.height - 1) / 2 - midY);
-const centre = (input) => input
-  .extract({ left: Math.max(0, -dx), top: Math.max(0, -dy), width: info.width - Math.abs(dx), height: info.height - Math.abs(dy) })
-  .extend({ left: Math.max(0, dx), right: Math.max(0, -dx), top: Math.max(0, dy), bottom: Math.max(0, -dy), background: PAPER })
-  .png().toBuffer();
-const centred = await centre(sharp(SOURCE));
-// The same logo without the decoration, for icons that shrink it: cut off short of the icon's edge, the
-// decoration would end in a hard line.
-const plain = await centre(sharp(bare, { raw: { width: info.width, height: info.height, channels: 4 } }));
+// Where the picture has to be moved or shrunk, the gap is filled with a mirror image of the background decoration
+// rather than plain paper, so the decoration carries on to the icon's edge instead of stopping at a hard line.
+// The logo itself is left out of the mirror image: the area around every logo pixel is painted over first.
+const HALO = 4;
+const near = new Uint8Array(info.width * info.height);
+for (let y = 0; y < info.height; y++) for (let x = 0; x < info.width; x++) {
+  if (!strong((y * info.width + x) * 4)) continue;
+  for (let j = Math.max(0, y - HALO); j <= Math.min(info.height - 1, y + HALO); j++) near.fill(1, j * info.width + Math.max(0, x - HALO), j * info.width + Math.min(info.width - 1, x + HALO) + 1);
+}
+const decoration = Buffer.from(data);
+near.forEach((hit, i) => { if (hit) { decoration[i * 4] = paper[0]; decoration[i * 4 + 1] = paper[1]; decoration[i * 4 + 2] = paper[2]; } });
+const DECORATION = await sharp(decoration, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toBuffer();
+/** `picture` with a margin added, the margin drawn from `backdrop` (the same picture without its logo). */
+const padded = async (picture, backdrop, margin) => sharp(backdrop).extend({ ...margin, extendWith: 'mirror' })
+  .composite([{ input: picture, left: margin.left, top: margin.top }]).png().toBuffer();
+const window = { left: Math.max(0, -dx), top: Math.max(0, -dy), width: info.width - Math.abs(dx), height: info.height - Math.abs(dy) };
+const shift = { left: Math.max(0, dx), right: Math.max(0, -dx), top: Math.max(0, dy), bottom: Math.max(0, -dy) };
+const centred = await padded(await sharp(SOURCE).extract(window).png().toBuffer(), await sharp(DECORATION).extract(window).png().toBuffer(), shift);
+const centredDecoration = await sharp(DECORATION).extract(window).extend({ ...shift, extendWith: 'mirror' }).png().toBuffer();
 
-/** The logo shrunk to `scale` of the canvas, centred on its paper colour, as a square PNG of `size` pixels. */
-async function icon(size, scale = 1, { round = false, decorated = scale === 1 } = {}) {
-  const inner = Math.round(size * scale);
-  const logo = await sharp(decorated ? centred : plain).resize(inner, inner).png().toBuffer();
-  let img = sharp({ create: { width: size, height: size, channels: 4, background: PAPER } })
-    .composite([{ input: logo, gravity: 'centre' }]);
+/** The picture with its logo shrunk to `scale` of the canvas and centred, as a square PNG of `size` pixels. */
+async function icon(size, scale = 1, { round = false } = {}) {
+  const inner = Math.round(size * scale), before = Math.floor((size - inner) / 2), after = size - inner - before;
+  const shrink = (input) => sharp(input).resize(inner, inner).png().toBuffer();
+  let img = sharp(await padded(await shrink(centred), await shrink(centredDecoration), { left: before, right: after, top: before, bottom: after }));
   if (round) {
     const mask = Buffer.from(`<svg width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}"/></svg>`);
     img = sharp(await img.png().toBuffer()).composite([{ input: mask, blend: 'dest-in' }]);
