@@ -15,7 +15,7 @@ import { join, resolve } from 'node:path';
 
 const ROOT = resolve(new URL('..', import.meta.url).pathname);
 const LIVE = resolve(ROOT, '../studio99-release');
-const ICONS = ['resources/app-icon.png', 'android/app/src/main/res/mipmap-*', 'public/pwa-*.png', 'public/maskable-icon-512x512.png', 'public/apple-touch-icon-180x180.png', 'public/favicon.ico'];
+const ICONS = ['resources/app-icon.png', 'scripts/make-icons.mjs', 'android/app/src/main/res/values/ic_launcher_background.xml', 'android/app/src/main/res/mipmap-*', 'public/pwa-*.png', 'public/maskable-icon-512x512.png', 'public/apple-touch-icon-180x180.png', 'public/favicon.ico'];
 const RELEASE = ['android/app/build.gradle', 'app-releases/android.json'];
 
 const args = process.argv.slice(2);
