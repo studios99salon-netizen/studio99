@@ -1,16 +1,16 @@
 {
-  "version": "1.20",
-  "build": 21,
-  "published": "2026-12-03T05:11:56.798Z",
+  "version": "1.21",
+  "build": 22,
+  "published": "2026-12-03T05:21:19.370Z",
   "notes": [
-    "New Studio99 logo"
+    "Updated Studio99 logo colours"
   ],
   "minBuild": 0,
   "signer": "7c47d69a1ad711322feef797e4b0cbd630946fd8b0c4b60b745b965a26012969",
   "apk": {
-    "file": "studio99-1.20-21.apk",
-    "sha256": "e2d973581010c22fc26608770a519621c91aaf5a22015aa681c4ace3c661d1a2",
-    "size": 22091076
+    "file": "studio99-1.21-22.apk",
+    "sha256": "536982bbf56a7d97bfc7a1b002867dcc78e35ffd4ec39da134a7ac942cf26560",
+    "size": 22107096
   },
   "releases": [
     {
@@ -60,6 +60,14 @@
       "published": "2026-12-03T05:11:56.798Z",
       "notes": [
         "New Studio99 logo"
+      ]
+    },
+    {
+      "version": "1.21",
+      "build": 22,
+      "published": "2026-12-03T05:21:19.370Z",
+      "notes": [
+        "Updated Studio99 logo colours"
       ]
     }
   ]
