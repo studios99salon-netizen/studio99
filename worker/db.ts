@@ -3,6 +3,7 @@
 import { mongo, type Collection, type Mongo } from './mongo';
 import type { Freeze } from './journal';
 import type { Role } from './types';
+import { NO_CONSENT, type Consent } from '../src/consent';
 
 export interface UserDoc {
   [k: string]: unknown;
@@ -12,6 +13,15 @@ export interface UserDoc {
   managed_site_ids: number[];
   /** YYYY-MM-DD, set by an admin; age is worked out from it. */
   date_of_birth: string | null;
+  /** What this person agreed to in onboarding (worker/consent.ts). Missing until they first go through it. */
+  consent?: ConsentDoc;
+}
+/** Each answer with when it was given. The change journal keeps every earlier version, which is the consent record. */
+export interface ConsentDoc {
+  terms_version?: string | null; terms_at?: number | null;
+  team_version?: string | null; team_at?: number | null;
+  face?: boolean | null; face_at?: number | null;
+  location?: boolean | null; location_at?: number | null;
 }
 export type DevicePlatform = 'android' | 'web';
 /**
@@ -129,5 +139,17 @@ export async function byId<T extends { _id: number }>(col: Collection<T>, ids: (
 export function newUser(f: Pick<UserDoc, 'email' | 'name' | 'password_hash' | 'salt' | 'role'> & Partial<Omit<UserDoc, '_id' | 'id'>> & { _id: number | string }) {
   return {
     active: true, created_at: nowSeconds(), phone: '', site_id: null, managed_site_ids: [], date_of_birth: null, ...f,
+  };
+}
+
+/** A person's consent as the app sees it (kept here, not in consent.ts, so auth.ts can use it without an import cycle). */
+export function presentConsent(doc: ConsentDoc | undefined | null): Consent {
+  if (!doc) return NO_CONSENT;
+  return {
+    terms: doc.terms_version ?? null,
+    termsAt: doc.terms_at ? doc.terms_at * 1000 : null,
+    team: doc.team_version ?? null,
+    face: typeof doc.face === 'boolean' ? doc.face : null,
+    location: typeof doc.location === 'boolean' ? doc.location : null,
   };
 }

@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { HTTPException } from 'hono/http-exception';
 import { accessLevel } from './access';
-import { database, type DevicePlatform, type SessionDoc, type UserDoc } from './db';
+import { database, presentConsent, type DevicePlatform, type SessionDoc, type UserDoc } from './db';
 import { hashPassword, newSessionToken, sha256Hex, verifyPassword } from './crypto';
 import { audit } from './audit';
 import { closedMessage, getControl, latestAndroid } from './app-state';
@@ -26,7 +26,7 @@ const sessionUser = (u: UserDoc): SessionUser => {
   const managedSiteIds = u.managed_site_ids ?? [];
   return {
     id: u.id, email: u.email, name: u.name, role: u.role, siteId: u.site_id, managedSiteIds,
-    access: accessLevel(u.role, managedSiteIds),
+    access: accessLevel(u.role, managedSiteIds), consent: presentConsent(u.consent),
   };
 };
 

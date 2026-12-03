@@ -8,6 +8,7 @@ import { useAuth } from '../../auth';
 import DotMark from '../../components/DotMark';
 import Icon, { type IconName } from '../../components/Icon';
 import NavLink from '../../components/NavLink';
+import Onboarding, { useOnboardingGate } from '../../components/Onboarding';
 import { Skeleton } from '../../components/Skeleton';
 
 export const DASHBOARD = '/dashboard/';
@@ -26,6 +27,7 @@ const TEAM_TOOLS: { href: string; label: string; adminOnly?: boolean }[] = [
   { href: '/admin/requests/', label: 'Requests' },
   { href: '/admin/tasks/', label: 'Tasks' },
   { href: '/admin/sites/', label: 'Branches', adminOnly: true },
+  { href: '/settings/privacy/', label: 'Privacy & consent' },
 ];
 
 function ShellSkeleton() {
@@ -56,6 +58,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
   const { user, loading, logout } = useAuth();
   const onLogin = pathname.replace(/\/$/, '') === DASHBOARD_LOGIN.replace(/\/$/, '');
   const access = accessOf(user);
+  const onboarding = useOnboardingGate(user);
 
   useEffect(() => {
     if (!onLogin && !loading && !user) router.replace(DASHBOARD_LOGIN);
@@ -64,6 +67,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
   if (onLogin) return children;
   if (loading || !user) return <ShellSkeleton />;
   if (access === 'staff') return <StaffOnly name={user.name} onSignOut={() => void logout()} />;
+  if (onboarding.active) return <Onboarding surface="dashboard" onDone={onboarding.done} />;
 
   const isAdmin = access === 'admin';
   return <div className="db-shell">

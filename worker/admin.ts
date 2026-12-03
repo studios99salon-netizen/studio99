@@ -12,7 +12,7 @@ import { healthReport } from './observe';
 import { jsonBody, positiveId, text } from './protect';
 import { shiftDate, validateRules } from './rules';
 import { forgetPolicy, getPolicy } from './settings';
-import { byId, database, newUser, nowSeconds, type Database, type FaceDoc, type UserDoc } from './db';
+import { byId, database, newUser, nowSeconds, presentConsent, type Database, type FaceDoc, type UserDoc } from './db';
 import { isDuplicate, type Doc, type Op } from './mongo';
 import type { AppEnv, Role } from './types';
 
@@ -35,6 +35,8 @@ const presentUser = (env: Env) => ({ user: u, face }: { user: UserDoc; face: Fac
     id: u.id, email: u.email, name: u.name, role: u.role, active: !!u.active, createdAt: u.created_at * 1000,
     siteId: u.site_id, managedSiteIds: u.managed_site_ids ?? [], faceEnrolled,
     facePhoto: faceEnrolled && !!face?.photo_key, phone: u.phone ?? '', dateOfBirth: u.date_of_birth ?? null,
+    // So managers know who said no to face check or location and needs attendance added by hand.
+    consent: presentConsent(u.consent),
   };
 };
 
@@ -114,6 +116,7 @@ admin.put('/users/:id/face', requireCap('users.manage'), async (c) => {
   const db = database(c.env);
   const person = await db.users.findOne({ _id: id, active: true });
   if (!person) throw new HTTPException(404, { message: 'Active account not found' });
+  if (person.consent?.face === false) throw new HTTPException(409, { message: `${person.name} has turned off face check in their Privacy settings. Add their attendance by hand instead.` });
   const form = await c.req.formData().catch(() => null);
   const photo = form?.get('photo');
   if (!(photo instanceof File)) bad('Choose a JPEG reference photo.');

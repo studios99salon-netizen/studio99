@@ -1,3 +1,5 @@
+import type { Consent } from './consent';
+
 // API base: same origin on the web; the Android build points at the deployed Worker.
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE?.replace(/\/$/, '') ?? '';
 
@@ -82,8 +84,8 @@ export async function photoUrl(path: string, signal?: AbortSignal): Promise<stri
 export type Role = 'admin' | 'staff';
 /** Owners/admins see everything, managers see their branches, staff see themselves. */
 export type AccessLevel = 'admin' | 'manager' | 'staff';
-export interface User { id: number; email: string; name: string; role: Role; siteId?: number | null; managedSiteIds?: number[]; access?: AccessLevel }
-export interface AdminUser extends User { active: boolean; createdAt: number; siteId: number | null; managedSiteIds: number[]; faceEnrolled: boolean; facePhoto?: boolean; phone?: string; dateOfBirth?: string | null }
+export interface User { id: number; email: string; name: string; role: Role; siteId?: number | null; managedSiteIds?: number[]; access?: AccessLevel; consent?: Consent }
+export interface AdminUser extends User { active: boolean; createdAt: number; siteId: number | null; managedSiteIds: number[]; faceEnrolled: boolean; facePhoto?: boolean; phone?: string; dateOfBirth?: string | null; consent?: Consent }
 export const accessOf = (u: Pick<User, 'role' | 'access'> | null | undefined): AccessLevel => u?.access ?? (u?.role === 'admin' ? 'admin' : 'staff');
 export interface DayStatus {
   late: boolean; lateMinutes: number; earlyLeaveMinutes: number; overtimeMinutes: number;

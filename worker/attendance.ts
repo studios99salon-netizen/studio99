@@ -7,6 +7,7 @@ import { evaluateDay, shiftDate } from './rules';
 import { getPolicy, type Policy } from './settings';
 import { audit } from './audit';
 import { basicFaceCheck } from './face-verifier';
+import { requireConsent } from './consent';
 import { activeFaceModel, readScan, requireMatch } from './face-scan';
 import { consumeLiveness, startLiveness, submitLivenessStep } from './liveness';
 import { byId, database, type Database } from './db';
@@ -114,6 +115,8 @@ export async function photoResponse(env: Env, key: string) {
 
 export const attendance = new Hono<AppEnv>();
 attendance.use('*', requireAuth);
+// Someone who said no to face check or location is not face-checked or located; their manager adds attendance by hand.
+// (Each route below carries its own requireConsent.)
 
 /** The shift that is still open for this person, if it began within the allowed window (overnight shifts included). */
 async function openShift(db: Database, userId: number, policy: Policy, now: number) {
@@ -215,7 +218,7 @@ async function verifyCapture(c: Context<AppEnv>, capture: Awaited<ReturnType<typ
  * The employee's one-time face scan (basic mode). It can be saved once; replacing it needs an admin to reset it, so
  * someone holding a signed-in phone cannot swap in their own face.
  */
-attendance.post('/face', sensitiveRateLimit('attendance'), async (c) => {
+attendance.post('/face', requireConsent('face'), sensitiveRateLimit('attendance'), async (c) => {
   if (!basicFaceCheck(c.env)) throw new HTTPException(409, { message: 'Ask your admin to set up face verification in People.' });
   const user = c.get('user');
   const db = database(c.env);
@@ -251,7 +254,7 @@ attendance.post('/face', sensitiveRateLimit('attendance'), async (c) => {
   return c.json({ faceEnrolled: true }, 201);
 });
 
-attendance.post('/liveness', sensitiveRateLimit('attendance'), async (c) => {
+attendance.post('/liveness', requireConsent('face'), sensitiveRateLimit('attendance'), async (c) => {
   const body = await c.req.json<{ action?: unknown; shiftId?: unknown }>().catch(() => null);
   if (body?.action === 'in') return startLiveness(c, 'in', null);
   if (body?.action !== 'out' || typeof body.shiftId !== 'number' || !Number.isSafeInteger(body.shiftId)) {
@@ -265,9 +268,9 @@ attendance.post('/liveness', sensitiveRateLimit('attendance'), async (c) => {
 
 // Steps are not counted against the tight limit: starting a check and clocking in already are, and each
 // step only works for the attempt it belongs to. Counting them left room for a single attempt per minute.
-attendance.post('/liveness/:id', submitLivenessStep);
+attendance.post('/liveness/:id', requireConsent('face'), submitLivenessStep);
 
-attendance.post('/check-in', sensitiveRateLimit('attendance'), async (c) => {
+attendance.post('/check-in', requireConsent('face', 'location'), sensitiveRateLimit('attendance'), async (c) => {
   const user = c.get('user');
   const db = database(c.env);
   const upload = await captureUpload(c, 'check in');
@@ -313,7 +316,7 @@ attendance.post('/check-in', sensitiveRateLimit('attendance'), async (c) => {
   }
 });
 
-attendance.post('/check-out', sensitiveRateLimit('attendance'), async (c) => {
+attendance.post('/check-out', requireConsent('face', 'location'), sensitiveRateLimit('attendance'), async (c) => {
   const user = c.get('user');
   const db = database(c.env);
   const upload = await captureUpload(c, 'clock out');

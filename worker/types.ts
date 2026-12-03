@@ -1,3 +1,5 @@
+import type { Consent } from '../src/consent';
+
 export type Role = 'admin' | 'staff';
 /** Effective access: owners/admins see everything, managers see their branches, staff see themselves. */
 export type AccessLevel = 'admin' | 'manager' | 'staff';
@@ -12,6 +14,8 @@ export interface SessionUser {
   /** Branches this person manages (empty unless they are a manager). */
   managedSiteIds: number[];
   access: AccessLevel;
+  /** What they agreed to in onboarding; the app shows onboarding until it is complete. */
+  consent: Consent;
 }
 
 export type AppEnv = {

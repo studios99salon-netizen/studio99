@@ -1145,3 +1145,53 @@ textarea { display: block; min-height: 96px; resize: vertical; line-height: 1.45
 .db-yes::before { background: var(--ok); }
 .db-no { color: var(--faint); }
 .db-no::before { background: var(--faint); }
+
+/* Onboarding: terms, privacy choices and the owner's privacy contact (src/components/Onboarding.tsx). */
+.onboard-screen { min-height: 100dvh; background-color: var(--bg); }
+.onboard-screen[data-surface="dashboard"] { display: grid; place-items: center; background-image: radial-gradient(rgb(var(--ink-rgb) / .1) 1.2px, transparent 1.6px); background-size: 22px 22px; }
+.onboard { display: flex; flex-direction: column; width: 100%; max-width: 520px; min-height: 100dvh; margin-inline: auto; padding: calc(28px + var(--safe-top)) var(--page-end) calc(24px + var(--safe-bottom)) var(--page-start); }
+.onboard-screen[data-surface="dashboard"] .onboard { min-height: 0; padding: 48px var(--gutter); background: var(--bg); }
+.onboard h1 { margin-top: 24px; font-size: clamp(2rem, 8.5vw, 2.75rem); line-height: 1.06; letter-spacing: -.04em; overflow-wrap: anywhere; }
+.onboard-progress { display: flex; gap: 6px; }
+.onboard-progress span { width: 22px; height: 4px; border-radius: 2px; background: var(--line-strong); transition: background-color 240ms var(--ease); }
+.onboard-progress span[data-on] { background: var(--accent); }
+.onboard-body { margin-top: 20px; }
+.onboard-body p { font-size: 1rem; line-height: 1.5; }
+.onboard-body p + p { margin-top: 14px; }
+.onboard-body b { font-weight: 500; }
+.text-link { display: inline; min-height: 0; padding: 0; border: 0; background: none; color: var(--accent-text); font: inherit; font-weight: 500; text-align: inherit; cursor: pointer; }
+.text-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.onboard-actions { display: flex; flex-direction: column; gap: 12px; margin-top: auto; padding-top: var(--space-section); text-align: center; }
+.onboard-actions .error { margin: 0; text-align: left; }
+.onboard-signout { margin-top: 4px; }
+.onboard-rows { list-style: none; margin: 28px 0 0; padding: 0; }
+.onboard-row { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 16px; padding: 20px 0; border-top: 1px solid var(--line); }
+.onboard-row:first-child { padding-top: 4px; border-top: 0; }
+.onboard-row > svg { margin-top: 1px; color: var(--accent); }
+.onboard-row h3 { margin-bottom: 4px; font-size: 1rem; font-weight: 500; letter-spacing: -.01em; }
+.onboard-row p { color: var(--muted); font-size: .875rem; line-height: 1.5; }
+.onboard-choice { max-width: 300px; margin: 14px 0 0; }
+.onboard-note { padding: 12px 16px; border-radius: var(--r-sm); background: var(--subtle); font-size: .875rem; line-height: 1.45; text-align: left; }
+.onboard-form { display: flex; flex-direction: column; gap: 16px; margin-top: 24px; }
+.onboard-form input { border-color: var(--line-strong); }
+.onboard-form .error { margin: 0; }
+.onboard-later { align-self: center; }
+
+/* The documents people agree to, as a sheet (src/components/LegalSheet.tsx). */
+.legal-sheet { max-width: 560px; }
+.legal-intro { margin-top: 4px; color: var(--muted); font-size: .9375rem; line-height: 1.5; }
+.legal-section { padding: 16px 0; border-top: 1px solid var(--line); }
+.legal-intro + .legal-section { margin-top: 16px; }
+.legal-section h3 { margin-bottom: 6px; font-size: .9375rem; font-weight: 500; letter-spacing: -.01em; }
+.legal-section p { color: var(--muted); font-size: .875rem; line-height: 1.55; }
+.legal-section p + p { margin-top: 8px; }
+.legal-done { margin-top: 8px; }
+
+/* Profile → Privacy: choices and the privacy contact. */
+.choice-list > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
+.choice-list .choice-text { flex: 1 1 200px; min-width: 0; }
+.choice-list .segmented { flex: 0 1 240px; margin: 0; }
+.privacy-contact { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-bottom: 8px; }
+.privacy-contact h3 { margin-bottom: 2px; font-size: .9375rem; font-weight: 500; }
+.privacy-contact p { font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; }
+.privacy-contact a { color: var(--accent-text); }
