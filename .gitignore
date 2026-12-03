@@ -10,6 +10,8 @@ android/local.properties
 *.tsbuildinfo
 .DS_Store
 public/mediapipe
+# Written by each production build (next.config.ts)
+public/version.json
 
 .next/
 out/
