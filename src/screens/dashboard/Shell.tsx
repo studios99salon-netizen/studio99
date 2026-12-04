@@ -7,7 +7,7 @@ import { MotionConfig, motion } from 'motion/react';
 import { CircleHelp, Inbox, ListChecks, LogOut, MapPin, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { accessOf } from '../../api';
 import { useAuth } from '../../auth';
-import DotMark from '../../components/DotMark';
+import Wordmark from '../../components/Wordmark';
 import Onboarding, { useOnboardingGate } from '../../components/Onboarding';
 import { Skeleton } from '../../components/Skeleton';
 import Tour, { startTour, type TourStep } from '../../components/Tour';
@@ -88,7 +88,8 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
 
   const isAdmin = access === 'admin';
   const nav = NAV.filter((item) => isAdmin || !item.adminOnly);
-  const current = nav.find((item) => same(pathname, item.href))?.href ?? null;
+  // Pages below a tab (an employee's profile) keep that tab selected.
+  const current = (nav.find((item) => same(pathname, item.href)) ?? nav.find((item) => item.href !== DASHBOARD && pathname.startsWith(item.href)))?.href ?? null;
 
   return <MotionConfig reducedMotion="user">
     <div data-theme="light" className="cb relative isolate w-full min-w-0 overflow-x-clip lg:h-[100dvh] lg:overflow-hidden">
@@ -116,10 +117,9 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
         {/* Top bar: the mark, the pages and who is signed in. */}
         <motion.header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-3 px-4 pb-3 pt-[calc(16px+env(safe-area-inset-top))] sm:px-6 lg:grid-cols-[auto_1fr_auto] lg:gap-5 lg:pb-5 lg:pl-[104px] lg:pr-7 lg:pt-[22px]"
           initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: EXPO }}>
-          <Link href={DASHBOARD} className="inline-flex min-w-0 items-center gap-3 rounded-[14px]" aria-label="Studio99 dashboard">
-            <span className="grid h-10 w-[64px] flex-none place-items-center rounded-[13px] bg-[var(--cb-glass-2)] px-2 shadow-[inset_0_0_0_1px_var(--cb-rim)]"><DotMark /></span>
+          <Link href={DASHBOARD} className="inline-flex min-w-0 items-center gap-3 rounded-[14px]" aria-label="Studio 99 dashboard">
             <span className="grid min-w-0 leading-[1.2]">
-              <b className="truncate text-[17px] font-bold tracking-[-0.02em] max-md:text-[15px]">Studio99</b>
+              <Wordmark />
               <small className="cb-muted whitespace-nowrap text-xs">Dashboard</small>
             </span>
           </Link>

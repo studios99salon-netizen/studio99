@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, API_BASE } from '../api';
 import { hasUpdater as supported, START_UPDATE_EVENT, updater } from '../device';
-import DotMark from './DotMark';
+import Wordmark from './Wordmark';
 import Icon from './Icon';
 
 type Release = { build: number; version?: string; notes?: string[]; minBuild?: number; apk?: { file: string; sha256: string; size: number } };
@@ -73,7 +73,7 @@ export default function AppUpdate() {
 
   if (required) {
     return <div className="login-screen app-update-required"><div className="login app-closed" role="alert">
-      <DotMark />
+      <Wordmark />
       <h1>Update needed</h1>
       <p className="login-intro">Version {release.version} is required to keep using Studio99.</p>
       {!!release.notes?.length && <ul className="app-update-notes">{release.notes.map((n) => <li key={n}>{n}</li>)}</ul>}

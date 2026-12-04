@@ -11,7 +11,7 @@ export const STAGGER = { chars: 0.02, items: 0.05, words: 0.1, hero: 0.2 } as co
 /** Hidden start states. Each reveal tweens back to the element's natural style. */
 export const PRESETS = {
   /** Default: content and list rows. */
-  fade: { y: 8, filter: 'blur(6px)', duration: DUR.base },
+  fade: { duration: DUR.base },
   /** Header controls: rise and grow into place. */
   rise: { y: 24, scale: 0.9, duration: 0.5 },
   /** Feature panels: grow from slightly smaller while sharpening. */

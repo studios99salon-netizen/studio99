@@ -25,7 +25,7 @@ const present = (r: GoalRow): Goal => ({
 });
 
 // Open goals first, soonest due date first; then the 50 most recently finished.
-async function listGoals(db: Database, userId: number) {
+export async function listGoals(db: Database, userId: number) {
   const [open, done] = await db.batch([
     db.employee_goals.find({ user_id: userId, done_at: null }, { sort: { created_at: 1, _id: 1 } }),
     db.employee_goals.find({ user_id: userId, done_at: { $ne: null } }, { sort: { done_at: -1, _id: -1 }, limit: 50 }),

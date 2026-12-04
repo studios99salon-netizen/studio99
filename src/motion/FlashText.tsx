@@ -1,8 +1,8 @@
 'use client';
 
 import { Fragment, useLayoutEffect, useRef } from 'react';
-import { attachMotion, cssVar, type Trigger } from './engine';
-import { DUR, STAGGER } from './tokens';
+import { attachMotion, type Trigger } from './engine';
+import { DUR, EASE, STAGGER } from './tokens';
 
 type Part = string | { text: string; className?: string };
 
@@ -18,9 +18,7 @@ interface Props {
 const words = (text: string) => text.split(/\s+/).filter(Boolean);
 
 /**
- * The signature "ignition" heading: each word appears in brand blue, shifts to light blue, then settles into the
- * heading's own colour. Colours come from `--flash-a` and `--flash-b`, so coloured panels can set their own.
- * React renders the word spans itself; the engine only tweens their inline styles.
+ * The shared heading reveal: the whole heading fades in once. React renders the text; the engine only tweens opacity.
  */
 export default function FlashText({ text, as: Tag = 'span', className, trigger = 'mount', stagger = STAGGER.words, delay = 0 }: Props) {
   const ref = useRef<HTMLElement>(null);
@@ -31,19 +29,10 @@ export default function FlashText({ text, as: Tag = 'span', className, trigger =
     const el = ref.current;
     if (!el) return;
     return attachMotion(el, (tl, node, gsap) => {
-      const targets = Array.from(node.querySelectorAll<HTMLElement>('.flash-word'));
-      const a = cssVar(node, '--flash-a', '#2f5bea');
-      const b = cssVar(node, '--flash-b', '#8aa3ff');
-      // Read each word's settled colour before overriding it; muted parts keep their own tone.
-      const settled = targets.map((word) => getComputedStyle(word).color);
-      gsap.set(targets, { autoAlpha: 0, color: a });
-      targets.forEach((word, i) => {
-        tl.to(word, { autoAlpha: 1, duration: DUR.quick }, i * stagger)
-          .to(word, { color: b, duration: DUR.snap })
-          .to(word, { color: settled[i], duration: DUR.settle, clearProps: 'color,opacity,visibility' });
-      });
+      gsap.set(node, { autoAlpha: 0 });
+      tl.to(node, { autoAlpha: 1, duration: DUR.base, ease: EASE, clearProps: 'opacity,visibility' });
     }, trigger, delay);
-  }, [key, trigger, stagger, delay]);
+  }, [key, trigger, delay]);
 
   return <Tag ref={ref as never} className={className} data-motion="">
     {parts.map((part, p) => <Fragment key={p}>

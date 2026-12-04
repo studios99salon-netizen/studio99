@@ -51,7 +51,7 @@ function ago(ms: number | null, devices = 0) {
 }
 
 /** A readable starting password: three short words' worth of letters and digits, no look-alike characters. */
-function generatePassword() {
+export function generatePassword() {
   const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
   const bytes = crypto.getRandomValues(new Uint8Array(12));
   const raw = Array.from(bytes, (b) => chars[b % chars.length]).join('');

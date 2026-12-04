@@ -10,12 +10,14 @@ import { activeFaceModel } from './face-scan';
 import { basicFaceCheck, isEmbedding, unavailable, verifyFace } from './face-verifier';
 import { dateInTimezone, isValidDate, isValidTimezone } from './geo';
 import { healthReport } from './observe';
+import { createForward, isCompanyAddress, mailboxState, mailDomain, mailInfo } from './mail';
 import { jsonBody, positiveId, text } from './protect';
 import { evaluateDay, shiftDate, validateRules, zonedEpoch } from './rules';
 import { forgetPolicy, getPolicy } from './settings';
 import { byId, database, newUser, nowSeconds, presentConsent, type Database, type FaceDoc, type UserDoc } from './db';
 import { isDuplicate, type Doc, type Op } from './mongo';
 import type { AppEnv, Role } from './types';
+import { LOCAL_PART_RE, MAX_BULK_LOGINS, MAX_LOCAL_PART, RESERVED_LOCAL_PARTS, type BulkLoginInput, type BulkLoginResult } from '../src/company-email';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD = 8;
@@ -38,6 +40,7 @@ const presentUser = (env: Env) => ({ user: u, face }: { user: UserDoc; face: Fac
     facePhoto: faceEnrolled && !!face?.photo_key, phone: u.phone ?? '', dateOfBirth: u.date_of_birth ?? null,
     // So managers know who said no to face check or location and needs attendance added by hand.
     consent: presentConsent(u.consent),
+    mailbox: mailboxState(env, u),
   };
 };
 
@@ -185,6 +188,79 @@ admin.post('/users', requireCap('users.manage'), async (c) => {
     throw err;
   }
   return c.json({ user: presentUser(c.env)((await loadUser(db, id))!) }, 201);
+});
+
+// ---- Company email addresses: many logins at once, each on the studio's domain (worker/mail.ts) ----
+admin.get('/mail', requireCap('users.manage'), (c) => c.json(mailInfo(c.env)));
+
+/**
+ * Creates up to MAX_BULK_LOGINS staff logins in one go, all or none. Each person signs in with their company address
+ * and the starting password the dashboard generated; mail to the address is forwarded once the logins are saved.
+ * Passwords arrive in the request and are never sent back, so they are not kept anywhere in readable form.
+ */
+admin.post('/users/bulk', requireCap('users.manage'), async (c) => {
+  const domain = mailDomain(c.env);
+  if (!domain) throw new HTTPException(409, { message: 'No company email domain is set up for this app.' });
+  const b = await jsonBody<{ people: unknown; siteId: number | null }>(c);
+  if (!Array.isArray(b.people) || !b.people.length) bad('Add at least one person');
+  if (b.people.length > MAX_BULK_LOGINS) bad(`Add up to ${MAX_BULK_LOGINS} people at a time`);
+  const seen = new Set<string>();
+  const people = b.people.map((p: Partial<BulkLoginInput> | null, i) => {
+    const name = text(p?.name, `Name ${i + 1}`, { max: 100 });
+    const local = typeof p?.local === 'string' ? p.local.trim().toLowerCase() : '';
+    if (local.length > MAX_LOCAL_PART || !LOCAL_PART_RE.test(local)) bad(`Choose an address for ${name} using letters, digits and dots.`);
+    if (RESERVED_LOCAL_PARTS.has(local)) bad(`${local}@${domain} is reserved. Choose another address for ${name}.`);
+    if (seen.has(local)) bad(`${local}@${domain} is listed twice. Give each person their own address.`);
+    seen.add(local);
+    return { name, email: `${local}@${domain}`, password: password(p?.password) };
+  });
+  const db = database(c.env);
+  const siteId = b.siteId === undefined || b.siteId === null ? null : (await validSiteIds(db, [b.siteId]))[0];
+  const inUse = await db.users.findOne({ email: { $in: people.map((p) => p.email) } });
+  if (inUse) throw new HTTPException(409, { message: `${inUse.email} already belongs to ${inUse.name}. Choose another address.` });
+
+  const rows: { id: number; name: string; email: string; hash: string; salt: string }[] = [];
+  for (const p of people) rows.push({ id: await db.nextId('users'), name: p.name, email: p.email, ...await hashPassword(p.password) });
+  try {
+    await db.batch([
+      ...rows.map((r) => db.users.insertOne(newUser({ _id: r.id, email: r.email, name: r.name, password_hash: r.hash, salt: r.salt, role: 'staff', site_id: siteId }))),
+      ...rows.map((r) => audit(db, c.get('user'), {
+        action: 'user.create', entity: 'user', entityId: r.id,
+        summary: `Created staff account for ${r.name} (${r.email})`, after: { email: r.email, name: r.name, role: 'staff', siteId },
+      })),
+    ]);
+  } catch (err) {
+    if (isDuplicate(err)) throw new HTTPException(409, { message: 'One of those addresses was just taken. Check the list and try again.' });
+    throw err;
+  }
+
+  // The logins exist from here on; forwarding is added afterwards and each failure is reported, not fatal.
+  const forwards = await Promise.all(rows.map((r) => createForward(c.env, r.email, r.name)));
+  const made = rows.flatMap((r, i) => { const f = forwards[i]; return 'ruleId' in f ? [db.users.updateOne({ _id: r.id }, { $set: { mail_rule_id: f.ruleId } })] : []; });
+  if (made.length) await db.batch(made);
+  const users: BulkLoginResult[] = rows.map((r, i) => {
+    const f = forwards[i];
+    return { id: r.id, name: r.name, email: r.email, mailbox: 'ruleId' in f ? 'forwarding' : 'none', mailError: 'error' in f ? f.error : null };
+  });
+  return c.json({ users }, 201);
+});
+
+/** Adds mail forwarding for a company address that has none yet, e.g. when Cloudflare was unreachable at creation. */
+admin.post('/users/:id/mailbox', requireCap('users.manage'), async (c) => {
+  const id = idParam(c.req.param('id'));
+  const db = database(c.env);
+  const person = await db.users.findOne({ _id: id });
+  if (!person) throw new HTTPException(404, { message: 'User not found' });
+  if (!isCompanyAddress(c.env, person.email)) bad(`${person.email} is not a company address, so there is nothing to forward.`);
+  if (person.mail_rule_id) return c.json({ mailbox: 'forwarding' });
+  if (!mailInfo(c.env).forwarding) throw new HTTPException(409, { message: 'Mail forwarding is not connected yet.' });
+  const forward = await createForward(c.env, person.email, person.name);
+  if ('error' in forward) throw new HTTPException(502, { message: forward.error });
+  await db.batch([
+    db.users.updateOne({ _id: id }, { $set: { mail_rule_id: forward.ruleId } }),
+    audit(db, c.get('user'), { action: 'user.mailbox', entity: 'user', entityId: id, summary: `Turned on mail forwarding for ${person.email}` }),
+  ]);
+  return c.json({ mailbox: 'forwarding' });
 });
 
 admin.patch('/users/:id', requireCap('users.manage'), async (c) => {

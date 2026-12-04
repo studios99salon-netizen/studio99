@@ -41,6 +41,15 @@
     // "verified": server liveness and 1:1 face match; needs FACE_VERIFIER_URL and FACE_VERIFIER_SECRET.
     "FACE_CHECK_MODE": "basic",
     // Database name inside the Atlas cluster. Local dev overrides it in .dev.vars; tests use studio99_test.
-    "MONGODB_DB": "studio99"
+    "MONGODB_DB": "studio99",
+    // Company email addresses (worker/mail.ts): staff sign in as name@EMAIL_DOMAIN and Cloudflare Email Routing
+    // forwards their mail to EMAIL_FORWARD_TO, which must be a verified destination address on the zone.
+    // EMAIL_CATCH_ALL "true" means the zone's catch-all rule forwards every address, so no rule is made per person.
+    // Set it to "false" to have the app add one rule per address instead; that needs the secret
+    // CLOUDFLARE_EMAIL_TOKEN (Email Routing Rules: Edit on this zone).
+    "EMAIL_DOMAIN": "salon99.studio",
+    "EMAIL_ZONE_ID": "fd320decaadd2ad88fef3fb635be1aee",
+    "EMAIL_FORWARD_TO": "studios99salon@gmail.com",
+    "EMAIL_CATCH_ALL": "true"
   }
 }

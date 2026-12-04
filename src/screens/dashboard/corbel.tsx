@@ -135,21 +135,10 @@ export function PillTabs({ items, value, label, variant = 'ink' }: { items: Pill
   </nav>;
 }
 
-/** Letters ride up out of a per-word mask. */
+/** The page title: a plain fade in. */
 export function RiseTitle({ text }: { text: string }) {
-  const words = text.split(' ');
-  let n = 0;
-  return <h1 aria-label={text} className="text-[28px] font-semibold leading-[1.04] tracking-[-0.03em] lg:text-[clamp(28px,2.4vw,38px)]">
-    {words.map((w, wi) => <span key={`${text}-${wi}`} aria-hidden="true">
-      <span className="-mb-[.08em] inline-block overflow-hidden pb-[.08em] align-top">
-        {[...w].map((c, ci) => {
-          const d = n++ * 0.02;
-          return <motion.span key={ci} className="inline-block" initial={{ y: '110%' }} animate={{ y: 0 }} transition={{ duration: 0.8, ease: EXPO, delay: d }}>{c}</motion.span>;
-        })}
-      </span>
-      {wi < words.length - 1 ? ' ' : null}
-    </span>)}
-  </h1>;
+  return <motion.h1 className="text-[28px] font-semibold leading-[1.04] tracking-[-0.03em] lg:text-[clamp(28px,2.4vw,38px)]"
+    initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4, ease: 'easeOut' }}>{text}</motion.h1>;
 }
 
 /** An odometer: each digit is a rolling strip. */

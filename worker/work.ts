@@ -30,7 +30,7 @@ interface RequestRow {
   status: RequestStatus; review_note: string | null; reviewed_at: number | null; created_at: number;
   user_name?: string; user_email?: string;
 }
-const presentRequest = (r: RequestRow) => ({
+export const presentRequest = (r: RequestRow) => ({
   id: r.id, userId: r.user_id, type: r.type, startDate: r.start_date, endDate: r.end_date, reason: r.reason,
   status: r.status, reviewNote: r.review_note, reviewedAt: r.reviewed_at ? r.reviewed_at * 1000 : null,
   createdAt: r.created_at * 1000,
@@ -117,14 +117,14 @@ interface TaskRow {
   start_time: string | null; end_time: string | null; assignee_id: number | null; assignee_name: string | null;
   created_at: number; updated_at: number;
 }
-const presentTask = (t: TaskRow) => ({
+export const presentTask = (t: TaskRow) => ({
   id: t.id, title: t.title, description: t.description, status: t.status, dueDate: t.due_date,
   startTime: t.start_time, endTime: t.end_time,
   assignee: t.assignee_id ? { id: t.assignee_id, name: t.assignee_name ?? '' } : null,
   createdAt: t.created_at * 1000, updatedAt: t.updated_at * 1000,
 });
 /** Tasks in board order (in progress, backlog, on hold, done; then by due date, undated last; newest first), with the assignee's name. */
-async function listTasks(db: Database, filter: Filter, limit: number): Promise<TaskRow[]> {
+export async function listTasks(db: Database, filter: Filter, limit: number): Promise<TaskRow[]> {
   return db.tasks.aggregate<TaskRow>([
     { $match: filter },
     {

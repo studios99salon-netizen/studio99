@@ -29,8 +29,8 @@ const APP_TOUR: TourStep[] = [
   { target: 'tab-profile', title: 'Pay, targets and help', body: 'Your pay, sales targets, devices and help live in Profile. You can take this tour again from there.' },
 ];
 
-/** A small pill snapping between tabs: quick, with a little bounce. */
-const PILL = springFromResponse(0.35, 0.85);
+/** The capsule snapping between tabs: fast, with a touch of bounce. */
+const PILL = springFromResponse(0.28, 0.86);
 const LOCK = 10;
 /** The furthest the pill can be pulled past the first or last tab. */
 const OVERSCRUB = 16;
@@ -67,7 +67,17 @@ export default function Layout({ children }: { children: ReactNode }) {
   // The pill is one full-width shape clipped to the current tab, so moving it only repaints: no layout per frame.
   const center = useMotionValue(0);
   const width = useMotionValue(0);
-  const geometry = useRef({ slots: [] as Slot[], trackWidth: 0, radius: 17 });
+  const geometry = useRef({ slots: [] as Slot[], trackWidth: 0, radius: 24, grow: 2.35 });
+  // The open tab is wider than the others, so where each tab sits depends on which one is open. Worked out from the
+  // track width instead of read from the page, because the columns are still easing over when the capsule sets off.
+  const slotsFor = (open: number): Slot[] => {
+    const { trackWidth, grow } = geometry.current;
+    const unit = trackWidth / (open < 0 ? tabs.length : tabs.length - 1 + grow);
+    let left = 0;
+    return tabs.map((_, i) => { const w = i === open ? unit * grow : unit; left += w; return { center: left - w / 2, width: w }; });
+  };
+  const layout = useRef(activeIndex);
+  layout.current = activeIndex;
   const clipFor = (c: number, w: number) => {
     const { trackWidth, radius } = geometry.current;
     const half = w / 2;
@@ -87,13 +97,10 @@ export default function Layout({ children }: { children: ReactNode }) {
     const rail = track.current;
     if (!nav || !rail) return;
     const origin = rail.getBoundingClientRect();
-    const tabsEls = [...nav.querySelectorAll<HTMLElement>('.tab')];
-    const styles = getComputedStyle(nav);
-    geometry.current = {
-      trackWidth: origin.width,
-      radius: parseFloat(styles.getPropertyValue('--dock-r')) - parseFloat(styles.getPropertyValue('--tab-pad')) || 17,
-      slots: tabsEls.map((el) => { const r = el.getBoundingClientRect(); return { center: r.left - origin.left + r.width / 2, width: r.width - 2 }; }),
-    };
+    geometry.current.trackWidth = origin.width;
+    geometry.current.radius = origin.height / 2 || 24;
+    geometry.current.grow = parseFloat(getComputedStyle(nav).getPropertyValue('--tab-open')) || 2.35;
+    geometry.current.slots = slotsFor(layout.current);
   };
 
   // Between two tabs the pill takes an in-between width, so scrubbing past a wide tab grows it smoothly.
@@ -113,7 +120,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 
   const sendTo = (index: number, velocity = 0) => {
     heading.current = index;
-    const slot = geometry.current.slots[index];
+    const slot = slotsFor(index)[index];
     if (!slot) return;
     animate(center, slot.center, { ...spring(PILL), velocity });
     animate(width, slot.width, spring(PILL));
@@ -141,7 +148,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       surface.style.setProperty('--dock-height', `${nav.offsetHeight}px`);
       if (scrub.current.phase === 'scrubbing') return;
       measure();
-      const slot = geometry.current.slots[heading.current];
+      const slot = slotsFor(heading.current)[heading.current];
       if (slot) { center.jump(slot.center); width.jump(slot.width); }
       paint();
     });
@@ -232,7 +239,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       <span ref={track} className="tab-track" aria-hidden="true"><span ref={indicator} className="tab-indicator" style={{ clipPath: 'inset(0 100% 0 0)' }} /></span>
       {tabs.map((tab, index) => {
         const active = index === activeIndex;
-        return <Link key={tab.label} href={hrefFor(index)} data-tour={`tab-${tab.label.toLowerCase()}`} className={`tab${active ? ' active' : ''}`} aria-current={index === routeIndex ? 'page' : undefined} draggable={false}
+        return <Link key={tab.label} href={hrefFor(index)} data-tour={`tab-${tab.label.toLowerCase()}`} className={`tab${active ? ' active' : ''}`} aria-label={tab.label} aria-current={index === routeIndex ? 'page' : undefined} draggable={false}
           onClick={(event) => { if (!event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setPressed({ index, from: pathname }); }}>
           <span className="tab-icon"><Icon name={tab.icon} size={22} /></span><span className="tab-label">{tab.label}</span>
         </Link>;

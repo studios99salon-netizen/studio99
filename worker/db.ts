@@ -13,6 +13,8 @@ export interface UserDoc {
   managed_site_ids: number[];
   /** YYYY-MM-DD, set by an admin; age is worked out from it. */
   date_of_birth: string | null;
+  /** The Cloudflare Email Routing rule that forwards this person's company address (worker/mail.ts), once made. */
+  mail_rule_id?: string | null;
   /** What this person agreed to in onboarding (worker/consent.ts). Missing until they first go through it. */
   consent?: ConsentDoc;
 }
