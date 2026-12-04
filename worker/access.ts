@@ -25,7 +25,7 @@ export function accessLevel(role: Role, managedSiteIds: number[]): AccessLevel {
   return managedSiteIds.length ? 'manager' : 'staff';
 }
 
-export function can(user: SessionUser, cap: Capability): boolean {
+function can(user: SessionUser, cap: Capability): boolean {
   if (user.access === 'admin') return true;
   return user.access === 'manager' && MANAGER_CAPS.has(cap);
 }

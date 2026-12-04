@@ -11,3 +11,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Follow the [Design principles](README.md#design-principles) when adding or changing app UI.
 
 To put a new logo live (web icons plus an Android release) without shipping unfinished work, run `npm run ship:logo -- <image.png>`; see [scripts/ship-logo.mjs](scripts/ship-logo.mjs). The `live` branch in `../studio99-release` is what is deployed.
+
+## Checking a change
+
+- `npm run typecheck` and `npm run build` take seconds; run both after any change.
+- `npm test` talks to the `studio99_test` database on Atlas and opens a connection per request, so the full run takes about 20 minutes and a slow connection can time a test out (re-run that file). Run one file while iterating (`npx vitest run test/messages.test.ts`) and the full suite before shipping.
+- `npm run preview` serves the built `out/` folder with the local Worker on port 5173; `/preview/` shows the employee screens without signing in.
+- Import `m` with `import * as m from 'motion/react-m'`, never `m` or `motion` from `motion/react`: that entry point pulls the whole animation feature set into startup JavaScript. Reveals in `src/motion` use the browser's Web Animations; do not add an animation library for them.

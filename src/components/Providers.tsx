@@ -14,21 +14,23 @@ import VersionCheck from './VersionCheck';
 const loadMotionFeatures = () => import('./motion-features').then((module) => module.default);
 
 /** Keeps this device's entry in Profile → Devices current: on open and whenever the app comes back. */
-function useDeviceReport(userId: number | undefined) {
+function useDeviceReport(accountKey: string | undefined) {
   useEffect(() => {
-    if (userId === undefined) return;
+    if (accountKey === undefined) return;
     void reportDevice();
     const onVisible = () => { if (document.visibilityState === 'visible') void reportDevice(); };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [userId]);
+  }, [accountKey]);
 }
 
 function AccountCache({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  useDeviceReport(user?.id);
+  // Live and demo databases can assign the same numeric ID to different accounts.
+  const accountKey = user ? `${user.id}:${user.email}` : undefined;
+  useDeviceReport(accountKey);
   // A fresh cache per account prevents one person's records carrying into another session.
-  return <SWRConfig key={user?.id ?? 'guest'} value={{
+  return <SWRConfig key={accountKey ?? 'guest'} value={{
     provider: () => new Map(),
     fetcher: api,
     dedupingInterval: 10_000,

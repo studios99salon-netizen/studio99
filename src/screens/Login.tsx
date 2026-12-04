@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { ApiError } from '../api';
 import { useAuth } from '../auth';
-import DotMark from '../components/DotMark';
+import Wordmark from '../components/Wordmark';
 import FlashText from '../motion/FlashText';
 import { useReveal } from '../motion/useReveal';
 
@@ -40,9 +40,8 @@ export default function Login() {
 
   return (
     <div className="login-screen"><div className="login">
-      <DotMark />
+      <Wordmark />
       <FlashText as="h1" text="Sign in" delay={0.15} />
-      <p className="login-intro">Studio99</p>
       <form onSubmit={submit} {...fields}>
         <label>Email
           <input type="email" autoComplete="username" inputMode="email" autoCapitalize="none" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />

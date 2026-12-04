@@ -1,6 +1,7 @@
 'use client';
 
-import { animate, m, useMotionValue, useTransform, type MotionValue } from 'motion/react';
+import { animate, useMotionValue, useTransform, type MotionValue } from 'motion/react';
+import * as m from 'motion/react-m';
 import { useEffect, useRef, useState, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { VelocityTracker, applyRubberBand, project, springFromResponse } from '../motion/physics';
 import { useMotionPreference } from '../motion/use-motion-preference';

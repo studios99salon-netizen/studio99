@@ -16,7 +16,7 @@ export const history = new Hono<AppEnv>();
 history.use('*', requireAuth);
 
 /** What each journaled collection is called on screen. */
-export const COLLECTION_LABELS: Record<string, string> = {
+const COLLECTION_LABELS: Record<string, string> = {
   users: 'Person', sites: 'Branch', settings: 'Setting', attendance: 'Attendance', requests: 'Request', tasks: 'Task',
   attendance_faces: 'Face reference', employee_invites: 'Invite', employee_pay: 'Pay & targets', employee_goals: 'Goal',
   freezes: 'Freeze',

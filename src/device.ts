@@ -41,7 +41,7 @@ async function hintedModel(): Promise<string | null> {
 }
 
 /** "Chrome on Mac", "Safari on iPhone", "Samsung Internet on SM-S911B". */
-export function describeBrowser(ua: string, model: string | null = null, touchPoints = 0): string {
+function describeBrowser(ua: string, model: string | null = null, touchPoints = 0): string {
   const browser = /EdgA?\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /SamsungBrowser\//.test(ua) ? 'Samsung Internet'
     : /Firefox\/|FxiOS\//.test(ua) ? 'Firefox' : /CriOS\/|Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
   const system = /iPhone/.test(ua) ? 'iPhone'

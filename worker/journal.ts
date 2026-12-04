@@ -29,7 +29,7 @@ export function ownerOf(c: string, doc: Record<string, unknown> | null): number 
 }
 
 /** The month (YYYY-MM) a record belongs to, for month freezes on attendance, pay and requests. */
-export function monthOf(c: string, doc: Record<string, unknown> | null): string | null {
+function monthOf(c: string, doc: Record<string, unknown> | null): string | null {
   if (!doc) return null;
   const v = c === 'attendance' ? doc.date : c === 'employee_pay' ? doc.month : c === 'requests' ? doc.start_date : null;
   return typeof v === 'string' && /^\d{4}-\d{2}/.test(v) ? v.slice(0, 7) : null;

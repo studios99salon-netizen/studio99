@@ -1,4 +1,6 @@
+import { DurableObject } from 'cloudflare:workers';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
@@ -9,18 +11,19 @@ import { compensation, compensationAdmin } from './compensation';
 import { consent, consentAdmin } from './consent';
 import { appGate, appStatus, controlAdmin } from './control';
 import { employee } from './employee';
+import { employeeProfile } from './employee-profile';
+import { DEMO_DATABASE, DEMO_EMAIL, isDemoToken } from './demo';
 import { goals, goalsAdmin } from './goals';
 import { history } from './history';
 import { Frozen } from './journal';
 import { idempotency } from './idempotency';
+import { messages, messagesAdmin } from './messages';
 import { healthReport, log, observe, runMaintenance } from './observe';
-import { apiRateLimit, bodySizeLimit } from './protect';
+import { apiRateLimit, bodySizeLimit, MAX_JSON_BYTES } from './protect';
 import { work, workAdmin } from './work';
 import type { AppEnv } from './types';
 
 import { setWriteContext, withDatabase } from './mongo';
-
-export { MongoDO } from './mongo';
 
 export const app = new Hono<AppEnv>().basePath('/api');
 
@@ -45,8 +48,15 @@ app.use('*', (c, next) =>
 app.use('*', secureHeaders({ crossOriginResourcePolicy: false, crossOriginOpenerPolicy: false }));
 app.use('*', bodySizeLimit);
 app.use('*', apiRateLimit);
+app.use('*', async (c, next) => {
+  if (c.env.MONGODB_DB !== DEMO_DATABASE) return next();
+  const { method, path } = c.req;
+  if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS'
+    || (method === 'POST' && ['/api/auth/login', '/api/auth/logout', '/api/auth/device'].includes(path))) return next();
+  throw new HTTPException(403, { message: 'The client demo is read-only.' });
+});
 app.use('*', appGate);
-app.use('*', idempotency);
+app.use('*', (c, next) => c.env.MONGODB_DB === DEMO_DATABASE ? next() : idempotency(c, next));
 
 app.route('/auth', auth);
 app.route('/attendance', attendance);
@@ -54,11 +64,14 @@ app.route('/employee', employee);
 app.route('/consent', consent);
 app.route('/compensation', compensation);
 app.route('/goals', goals);
+app.route('/messages', messages);
 app.route('/app', appStatus);
 app.route('/admin', controlAdmin);
 app.route('/admin', consentAdmin);
 app.route('/admin', compensationAdmin);
 app.route('/admin', goalsAdmin);
+app.route('/admin', messagesAdmin);
+app.route('/admin', employeeProfile);
 app.route('/admin', history);
 app.route('/admin', workAdmin);
 app.route('/admin', admin);
@@ -89,8 +102,37 @@ app.onError((err, c) => {
   return c.json({ error: 'Something went wrong. Please try again.', requestId }, 500);
 });
 
+// The shared demo's MongoDB and chart work runs on its own Durable Object.
+// The Worker handles ordinary API requests directly.
+export class MongoDO extends DurableObject<Env> {
+  async serveDemo(request: Request): Promise<Response> {
+    return app.fetch(request, { ...this.env, MONGODB_DB: DEMO_DATABASE });
+  }
+}
+
+const apiGateway = new Hono<AppEnv>();
+apiGateway.post('/api/auth/login',
+  bodyLimit({ maxSize: MAX_JSON_BYTES, onError: (c) => c.json({ error: 'That request is too large' }, 413) }),
+  async (c) => {
+    const body = await c.req.raw.clone().json<{ email?: unknown }>().catch(() => null);
+    if (typeof body?.email === 'string' && body.email.trim().toLowerCase() === DEMO_EMAIL) {
+      return c.env.MONGO.getByName(DEMO_DATABASE).serveDemo(c.req.raw);
+    }
+    return app.fetch(c.req.raw, c.env, c.executionCtx);
+  },
+);
+function fetchApi(request: Request, env: Env, ctx: ExecutionContext): Response | Promise<Response> {
+  if (isDemoToken(request.headers.get('Authorization') ?? undefined)) {
+    return env.MONGO.getByName(DEMO_DATABASE).serveDemo(request);
+  }
+  if (request.method === 'POST' && new URL(request.url).pathname === '/api/auth/login') {
+    return apiGateway.fetch(request, env, ctx);
+  }
+  return app.fetch(request, env, ctx);
+}
+
 export default {
-  fetch: app.fetch,
+  fetch: fetchApi,
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(withDatabase(env, () => runMaintenance(env)).catch((e) => log('error', 'maintenance.failed', { message: String(e) })));
   },

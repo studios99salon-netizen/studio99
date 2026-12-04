@@ -1,6 +1,6 @@
 'use client';
 
-import { m } from 'motion/react';
+import * as m from 'motion/react-m';
 import type { ReactNode } from 'react';
 
 /** Re-mounts on every navigation, so each page eases in instead of snapping. */

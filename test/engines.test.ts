@@ -481,5 +481,5 @@ describe('personal goals', () => {
 
     expect((await call(`/api/goals/${counted.id}`, { method: 'DELETE' }, employee)).status).toBe(200);
     expect((await call(`/api/goals/${counted.id}`, { method: 'DELETE' }, employee)).status).toBe(404);
-  });
+  }, 120_000);
 });

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import useSWR from 'swr';
 import type { EmployeeOverview, EmployeesResponse } from '../../compensation';
@@ -8,6 +9,8 @@ import { formatTime } from '../../format';
 import type { DayData } from '../admin/Dashboard';
 import EmployeeCompensation from '../admin/EmployeeCompensation';
 import { DetailsDialog } from '../admin/Employees';
+import AddEmployeesDialog from './AddEmployees';
+import { profileHref } from './EmployeeProfile';
 import { AddPersonDialog } from './People';
 import { DashHeader, PersonCell, Progress, StatePill, StatRow, dayStates, monthLabel, percent, quantity, rupees, type DayState } from './parts';
 
@@ -72,6 +75,7 @@ function EmployeePanel({ e, state, timezone, onPay, onDetails, onClose }: {
       <span className="small muted">{t.targetMet ? `Met · ${rupees(t.earnedBonusPaise)} bonus added` : `${rupees(t.bonusPaise)} bonus when met · ${quantity.format(Math.max(0, t.targetQuantity - t.completedQuantity))} to go`}</span>
     </li>)}</ul> : <p className="muted small">No targets set for this month.</p>}
     <button className="btn primary compact" onClick={onPay}>Edit pay &amp; targets</button>
+    <Link className="btn secondary compact" href={profileHref(e.id)}>Open full profile</Link>
   </aside>;
 }
 
@@ -85,7 +89,7 @@ export default function Employees() {
   const [payFor, setPayFor] = useState<EmployeeOverview | null>(null);
   const [detailsFor, setDetailsFor] = useState<EmployeeOverview | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<'one' | 'several' | null>(null);
   const { data, error, mutate } = useSWR<EmployeesResponse, Error>(month ? `/api/admin/employees?month=${month}` : '/api/admin/employees', { keepPreviousData: true });
   const day = useSWR<DayData, Error>('/api/admin/attendance', { refreshInterval: 60_000 });
   const states = useMemo(() => dayStates(day.data), [day.data]);
@@ -112,7 +116,8 @@ export default function Employees() {
   return <div className="db-page">
     <DashHeader eyebrow="Employees" title={shownMonth ? monthLabel(shownMonth) : 'Employees'}>
       <label><span className="sr-only">Month</span><input className="db-month" type="month" value={shownMonth} onChange={(e) => e.target.value && setMonth(e.target.value)} /></label>
-      <button className="btn primary compact" onClick={() => { setNotice(null); setAdding(true); }}><Icon name="plus" size={16} />Add employee</button>
+      <button className="btn primary compact" onClick={() => { setNotice(null); setAdding('one'); }}><Icon name="plus" size={16} />Add employee</button>
+      <button className="btn secondary compact" onClick={() => { setNotice(null); setAdding('several'); }}>Add several</button>
     </DashHeader>
 
     {notice && <p className="notice" role="status">{notice}</p>}
@@ -140,10 +145,10 @@ export default function Employees() {
           <thead><tr>
             <th scope="col">Employee</th><th scope="col">Today</th><th scope="col" className="num">Salary</th>
             <th scope="col" className="num">Target</th><th scope="col" className="num">Done</th><th scope="col">Progress</th>
-            <th scope="col" className="num">Bonus</th><th scope="col" className="num">Days</th>
+            <th scope="col" className="num">Bonus</th><th scope="col" className="num">Days</th><th scope="col"><span className="sr-only">Full profile</span></th>
           </tr></thead>
           <tbody>
-            {!data && !error && Array.from({ length: 6 }, (_, i) => <tr key={i} aria-hidden="true"><td colSpan={8}><span className="skeleton sk-line" style={{ width: `${75 - i * 8}%` }} /></td></tr>)}
+            {!data && !error && Array.from({ length: 6 }, (_, i) => <tr key={i} aria-hidden="true"><td colSpan={9}><span className="skeleton sk-line" style={{ width: `${75 - i * 8}%` }} /></td></tr>)}
             {rows.map((e) => {
               const targets = !!e.compensation?.targets.length;
               return <tr key={e.id} className={`${e.active ? '' : 'inactive'} ${e.id === selectedId ? 'selected' : ''}`}>
@@ -157,6 +162,7 @@ export default function Employees() {
                 <td>{targets ? <Progress done={e.completedQuantity} of={e.targetQuantity} label={`${e.name}: ${e.completedQuantity} of ${e.targetQuantity}`} /> : <span className="muted small">{e.compensation ? 'No targets' : '—'}</span>}</td>
                 <td className="num">{e.compensation ? rupees(e.compensation.earnedBonusPaise) : <span className="muted">—</span>}</td>
                 <td className="num">{e.daysPresent}</td>
+                <td><Link className="link" href={profileHref(e.id)} aria-label={`Open ${e.name}’s full profile`}>Profile</Link></td>
               </tr>;
             })}
           </tbody>
@@ -167,7 +173,9 @@ export default function Employees() {
         onPay={() => { setNotice(null); setPayFor(selected); }} onDetails={() => { setNotice(null); setDetailsFor(selected); }} onClose={() => setSelectedId(null)} />}
     </div>
 
-    {adding && <AddPersonDialog onClose={() => setAdding(false)} onCreated={(message) => { setAdding(false); setNotice(message); void mutate(); }} />}
+    {adding === 'one' && <AddPersonDialog onClose={() => setAdding(null)} onCreated={(message) => { setAdding(null); setNotice(message); void mutate(); }} />}
+    {adding === 'several' && <AddEmployeesDialog takenEmails={data?.employees.map((e) => e.email) ?? []} onClose={() => setAdding(null)}
+      onCreated={(count) => { setNotice(count === 1 ? '1 login created.' : `${count} logins created.`); void mutate(); }} />}
     {payFor && <EmployeeCompensation person={payFor} onClose={() => setPayFor(null)} onSaved={() => {
       setNotice(`Pay and targets saved for ${payFor.name}.`);
       setPayFor(null);

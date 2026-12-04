@@ -17,7 +17,7 @@ export interface LegalContext {
 
 export interface LegalText { title: string; intro: string; sections: { heading: string; body: string[] }[] }
 
-export const studioName = (ctx: LegalContext) => ctx.contact?.studio.trim() || 'Studio99';
+const studioName = (ctx: LegalContext) => ctx.contact?.studio.trim() || 'Studio99';
 
 const contactLine = (ctx: LegalContext) => {
   const c = ctx.contact;

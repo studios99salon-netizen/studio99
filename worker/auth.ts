@@ -3,6 +3,7 @@ import { createMiddleware } from 'hono/factory';
 import { HTTPException } from 'hono/http-exception';
 import { accessLevel } from './access';
 import { database, presentConsent, type DevicePlatform, type SessionDoc, type UserDoc } from './db';
+import { bearer, DEMO_DATABASE, DEMO_EMAIL, DEMO_TOKEN_PREFIX, isDemoToken } from './demo';
 import { hashPassword, newSessionToken, sha256Hex, verifyPassword } from './crypto';
 import { audit } from './audit';
 import { closedMessage, getControl, latestAndroid } from './app-state';
@@ -16,11 +17,6 @@ const FAILURE_WINDOW_S = 15 * 60;
 const MAX_PASSWORD = 128;
 
 const now = () => Math.floor(Date.now() / 1000);
-
-function bearer(header: string | undefined): string | null {
-  const m = header?.match(/^Bearer\s+(.+)$/i);
-  return m ? m[1].trim() : null;
-}
 
 const sessionUser = (u: UserDoc): SessionUser => {
   const managedSiteIds = u.managed_site_ids ?? [];
@@ -66,10 +62,12 @@ auth.post('/login', sensitiveRateLimit('login'), async (c) => {
   const password = typeof body.password === 'string' ? body.password : '';
   if (!email || !password) throw new HTTPException(400, { message: 'Email and password are required' });
   if (email.length > 254 || password.length > MAX_PASSWORD) throw new HTTPException(401, { message: 'Wrong email or password' });
-
+  const demo = c.env.MONGODB_DB === DEMO_DATABASE;
+  if (demo !== (email === DEMO_EMAIL)) throw new HTTPException(401, { message: 'Wrong email or password' });
+  if (!demo && isDemoToken(c.req.header('Authorization'))) throw new HTTPException(401, { message: 'Sign out of the demo first' });
   const db = database(c.env);
   const since = now() - FAILURE_WINDOW_S;
-  const [failures, user] = await db.batch([
+  const [failures, user] = demo ? [0, await db.users.findOne({ email })] as const : await db.batch([
     db.login_failures.count({ email, at: { $gt: since } }),
     db.users.findOne({ email }),
   ]);
@@ -79,6 +77,7 @@ auth.post('/login', sensitiveRateLimit('login'), async (c) => {
 
   const ok = user ? await verifyPassword(password, user.password_hash, user.salt) : false;
   if (!user || !ok || !user.active) {
+    if (demo) throw new HTTPException(401, { message: 'Wrong email or password' });
     const why = !user ? 'no account with this email' : !ok ? 'wrong password' : 'access removed';
     await db.batch([
       db.login_failures.insertOne({ email, at: now() }),
@@ -97,19 +96,18 @@ auth.post('/login', sensitiveRateLimit('login'), async (c) => {
     if (control.mode !== 'open') throw new HTTPException(503, { message: closedMessage(control) });
   }
 
-  const token = newSessionToken();
+  const token = (demo ? DEMO_TOKEN_PREFIX : '') + newSessionToken();
   const signedIn = sessionUser(user);
   const tokenHash = await sha256Hex(token);
   await db.batch([
     db.sessions.insertOne({
-      _id: tokenHash, user_id: user.id, expires_at: now() + SESSION_DAYS * 86_400,
+      _id: tokenHash, user_id: user.id, expires_at: now() + (demo ? 1 : SESSION_DAYS) * 86_400,
       created_at: now(), last_seen_at: now(), ...place(c),
     }),
-    db.login_failures.deleteMany({ email }),
-    audit(db, signedIn, {
+    ...(demo ? [db.sessions.deleteMany({ expires_at: { $lt: now() } })] : [db.login_failures.deleteMany({ email }), audit(db, signedIn, {
       action: 'auth.login', entity: 'auth', entityId: user.id, summary: `${user.name} signed in${where(c)}`,
       after: { session: publicId(tokenHash), ...place(c) },
-    }),
+    })]),
   ]);
   return c.json({ token, user: sessionUser(user) });
 });
@@ -117,6 +115,10 @@ auth.post('/login', sensitiveRateLimit('login'), async (c) => {
 auth.post('/logout', requireAuth, async (c) => {
   const user = c.get('user');
   const db = database(c.env);
+  if (c.env.MONGODB_DB === DEMO_DATABASE) {
+    await db.sessions.deleteOne({ _id: c.get('tokenHash') });
+    return c.json({ ok: true });
+  }
   await db.batch([
     db.sessions.deleteOne({ _id: c.get('tokenHash') }),
     audit(db, user, { action: 'auth.logout', entity: 'auth', entityId: user.id, summary: `${user.name} signed out`, after: { session: publicId(c.get('tokenHash')) } }),
@@ -131,6 +133,7 @@ auth.get('/me', requireAuth, (c) => c.json({ user: c.get('user') }));
 
 /** The city, region and country Cloudflare places the connecting network in. Approximate, and the IP is not kept. */
 function place(c: Context<AppEnv>): Pick<SessionDoc, 'city' | 'region' | 'country'> {
+  if (c.env.MONGODB_DB === DEMO_DATABASE) return { city: null, region: null, country: null };
   const cf = (c.req.raw as Request & { cf?: IncomingRequestCfProperties }).cf;
   const field = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 80) : null);
   return { city: field(cf?.city), region: field(cf?.region), country: field(cf?.country) };
@@ -179,6 +182,7 @@ const presentSession = (s: SessionDoc, current: string) => ({
 const deviceLabel = (s: SessionDoc) => [s.device ?? 'an unknown device', s.city].filter(Boolean).join(', ');
 
 auth.post('/device', requireAuth, async (c) => {
+  if (c.env.MONGODB_DB === DEMO_DATABASE) return c.json({ ok: true });
   const body = await jsonBody<Record<'name' | 'platform' | 'version' | 'build', unknown>>(c);
   const where = place(c);
   // Keep the last known place when this request has none (local development has no Cloudflare location).
@@ -191,7 +195,10 @@ auth.get('/sessions', requireAuth, async (c) => {
   const user = c.get('user');
   const current = c.get('tokenHash');
   const [rows, latest] = await Promise.all([
-    database(c.env).sessions.find({ user_id: user.id, expires_at: { $gt: now() } }, { limit: 100 }),
+    database(c.env).sessions.find({
+      user_id: user.id, expires_at: { $gt: now() },
+      ...(c.env.MONGODB_DB === DEMO_DATABASE ? { _id: current } : {}),
+    }, { limit: 100 }),
     latestAndroid(c.env),
   ]);
   const sessions = rows.map((s) => presentSession(s, current))

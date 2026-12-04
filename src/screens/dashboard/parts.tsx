@@ -85,7 +85,7 @@ export function StatePill({ state }: { state: DayState | undefined }) {
   return <span className={`pill ${tone}`}>{label}</span>;
 }
 
-export function Initial({ name }: { name: string }) {
+function Initial({ name }: { name: string }) {
   return <span className="db-avatar" aria-hidden="true">{name.trim().charAt(0).toUpperCase() || '?'}</span>;
 }
 
