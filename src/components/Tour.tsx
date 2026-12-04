@@ -33,7 +33,7 @@ const PAD = 8;
 
 function measure(name: string | undefined): Box | null {
   if (!name) return null;
-  const el = document.querySelector<HTMLElement>(`[data-tour="${name}"]`);
+  const el = document.querySelector<HTMLElement>(`[data-tour="${CSS.escape(name)}"]`);
   if (!el) return null;
   const r = el.getBoundingClientRect();
   if (!r.width || !r.height) return null;
@@ -79,7 +79,7 @@ export default function Tour({ id, steps, autoStart = false, onFinish }: { id: s
   // Bring the target into view, then keep the spotlight on it while the page scrolls or resizes.
   useLayoutEffect(() => {
     if (!step) return;
-    const el = step.target ? document.querySelector<HTMLElement>(`[data-tour="${step.target}"]`) : null;
+    const el = step.target ? document.querySelector<HTMLElement>(`[data-tour="${CSS.escape(step.target)}"]`) : null;
     el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     let frame = 0;
     const sync = () => {
