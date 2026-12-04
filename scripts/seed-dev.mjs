@@ -10,8 +10,8 @@ if (where === LIVE_DB) {
   process.exit(1);
 }
 const run = (args, env = {}) => execFileSync('npm', ['run', '--silent', ...args], { stdio: 'inherit', env: { ...process.env, ...env } });
-run(['create-admin', '--', '--email', 'admin@studio99.test', '--name', 'Dev Admin'], { ADMIN_PASSWORD: 'dev-admin-123' });
-run(['create-admin', '--', '--email', 'staff@studio99.test', '--name', 'Dev Staff', '--role', 'staff'], { ADMIN_PASSWORD: 'dev-staff-123' });
+run(['create-admin', '--', '--email', 'admin@studio99.test', '--name', 'Tester Admin'], { ADMIN_PASSWORD: 'dev-admin-123' });
+run(['create-admin', '--', '--email', 'staff@studio99.test', '--name', 'Tester Staff', '--role', 'staff'], { ADMIN_PASSWORD: 'dev-staff-123' });
 
 const { client, db } = await connect(where);
 try {

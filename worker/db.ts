@@ -13,6 +13,8 @@ export interface UserDoc {
   managed_site_ids: number[];
   /** YYYY-MM-DD, set by an admin; age is worked out from it. */
   date_of_birth: string | null;
+  /** The Cloudflare Email Routing rule that forwards this person's company address (worker/mail.ts), once made. */
+  mail_rule_id?: string | null;
   /** What this person agreed to in onboarding (worker/consent.ts). Missing until they first go through it. */
   consent?: ConsentDoc;
 }
@@ -91,6 +93,12 @@ export interface ChangeDoc {
   before: Record<string, unknown> | null; after: Record<string, unknown> | null; fields: string[]; user_id: number | null;
   batch: string; actor_id: number | null; actor_name: string; request_id: string | null; method: string | null; path: string | null;
 }
+/** A note from an admin or branch manager to staff (worker/messages.ts). `read_by` holds who has read it. */
+export interface MessageDoc {
+  [k: string]: unknown;
+  _id: number; id: number; sender_id: number; sender_name: string; body: string; audience: 'all' | 'people';
+  recipient_ids: number[]; read_by: number[]; created_at: number;
+}
 export type FreezeDoc = Freeze & { [k: string]: unknown };
 
 export interface Database extends Mongo {
@@ -111,12 +119,13 @@ export interface Database extends Mongo {
   employee_goals: Collection<GoalDoc>;
   change_log: Collection<ChangeDoc>;
   freezes: Collection<FreezeDoc>;
+  messages: Collection<MessageDoc>;
 }
 
 const NAMES = [
   'users', 'sessions', 'login_failures', 'sites', 'settings', 'attendance', 'requests', 'tasks', 'attendance_faces',
   'attendance_liveness', 'audit_log', 'idempotency_keys', 'employee_invites', 'employee_pay', 'employee_goals',
-  'change_log', 'freezes',
+  'change_log', 'freezes', 'messages',
 ] as const;
 
 export function database(env: Env): Database {

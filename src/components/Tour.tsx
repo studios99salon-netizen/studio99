@@ -1,6 +1,7 @@
 'use client';
 
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence } from 'motion/react';
+import * as m from 'motion/react-m';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /**
@@ -18,7 +19,7 @@ export interface TourStep {
 const START = 'studio99-tour';
 const seenKey = (id: string) => `studio99.tour.${id}.v1`;
 
-export function tourSeen(id: string) {
+function tourSeen(id: string) {
   try { return localStorage.getItem(seenKey(id)) === 'done'; } catch { return true; }
 }
 
@@ -32,7 +33,7 @@ const PAD = 8;
 
 function measure(name: string | undefined): Box | null {
   if (!name) return null;
-  const el = document.querySelector<HTMLElement>(`[data-tour="${name}"]`);
+  const el = document.querySelector<HTMLElement>(`[data-tour="${CSS.escape(name)}"]`);
   if (!el) return null;
   const r = el.getBoundingClientRect();
   if (!r.width || !r.height) return null;
@@ -78,7 +79,7 @@ export default function Tour({ id, steps, autoStart = false, onFinish }: { id: s
   // Bring the target into view, then keep the spotlight on it while the page scrolls or resizes.
   useLayoutEffect(() => {
     if (!step) return;
-    const el = step.target ? document.querySelector<HTMLElement>(`[data-tour="${step.target}"]`) : null;
+    const el = step.target ? document.querySelector<HTMLElement>(`[data-tour="${CSS.escape(step.target)}"]`) : null;
     el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     let frame = 0;
     const sync = () => {
@@ -124,11 +125,11 @@ export default function Tour({ id, steps, autoStart = false, onFinish }: { id: s
 
   return <div className="tour" role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-body">
     <button type="button" className="tour-scrim" aria-label="Skip the tour" tabIndex={-1} onClick={close} />
-    <motion.span className="tour-spot" aria-hidden="true" initial={false}
+    <m.span className="tour-spot" aria-hidden="true" initial={false}
       animate={box ? { x: box.x, y: box.y, width: box.w, height: box.h, borderRadius: box.r, opacity: 1 } : { x: view.w / 2, y: view.h / 2, width: 0, height: 0, borderRadius: 999, opacity: 1 }}
       transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }} />
     <AnimatePresence mode="wait">
-      <motion.div key={index} ref={card} className="tour-card" style={{ width: cardW, ...pos }}
+      <m.div key={index} ref={card} className="tour-card" style={{ width: cardW, ...pos }}
         initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4, transition: { duration: 0.15 } }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>
         <p className="tour-count">{index + 1} of {steps.length}</p>
         <h2 id="tour-title">{step.title}</h2>
@@ -139,7 +140,7 @@ export default function Tour({ id, steps, autoStart = false, onFinish }: { id: s
           {index > 0 && <button type="button" className="tour-back" onClick={() => setIndex(index - 1)}>Back</button>}
           <button type="button" className="tour-next" ref={focusOnMount} onClick={() => (last ? close() : setIndex(index + 1))}>{last ? 'Got it' : index === 0 ? 'Show me' : 'Next'}</button>
         </div>
-      </motion.div>
+      </m.div>
     </AnimatePresence>
   </div>;
 }

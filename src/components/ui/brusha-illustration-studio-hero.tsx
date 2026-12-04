@@ -15,7 +15,8 @@
 
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ComponentType, CSSProperties, ReactNode, RefObject, SVGProps } from 'react'
-import { animate, AnimatePresence, domAnimation, LazyMotion, m, MotionConfig, useMotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react'
+import { animate, AnimatePresence, domAnimation, LazyMotion, MotionConfig, useMotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react'
+import * as m from 'motion/react-m'
 import type { MotionStyle, TargetAndTransition, Transition, Variants } from 'motion/react'
 import { ArrowRight, Menu, X } from 'lucide-react'
 

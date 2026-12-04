@@ -11,7 +11,7 @@ import { getTimezone } from './settings';
 import { database, type TargetDoc } from './db';
 import type { AppEnv } from './types';
 
-export const payId = (userId: number, month: string) => `${userId}:${month}`;
+const payId = (userId: number, month: string) => `${userId}:${month}`;
 export { toInput as targetInput };
 
 const toInput = (t: TargetDoc): TargetInput => ({

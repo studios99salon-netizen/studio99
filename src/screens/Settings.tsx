@@ -6,7 +6,6 @@ import useSWR from 'swr';
 import { accessOf, api } from '../api';
 import { useAuth } from '../auth';
 import { hasUpdater, START_UPDATE_EVENT, updater, type DeviceSessions } from '../device';
-import DotMark from '../components/DotMark';
 import Dialog from '../components/Dialog';
 import CompensationCard from '../components/CompensationCard';
 import GoalsCard from '../components/GoalsCard';
@@ -183,6 +182,6 @@ export default function Settings({ preview = false }: { preview?: boolean }) {
       {preview ? <Link href="/login" className="danger"><Icon name="logout" size={20} /><span>Go to sign in</span></Link>
         : <button onClick={logout} className="danger"><Icon name="logout" size={20} /><span>Sign out</span></button>}
     </div>
-    <div className="profile-footnote"><DotMark /><span>Studio99 Attendance</span></div>
+    <div className="profile-footnote"><span>Studio 99 Attendance</span></div>
   </>;
 }

@@ -8,9 +8,9 @@ import { isDemoToken } from './demo';
 import type { AppEnv } from './types';
 
 export const MAX_JSON_BYTES = 32 * 1024;
-export const MAX_UPLOAD_BYTES = 3 * 1024 * 1024; // a 2 MB selfie plus form fields
+const MAX_UPLOAD_BYTES = 3 * 1024 * 1024; // a 2 MB selfie plus form fields
 
-export function clientIp(c: Context<AppEnv>): string {
+function clientIp(c: Context<AppEnv>): string {
   return c.req.header('CF-Connecting-IP') ?? c.req.header('X-Forwarded-For')?.split(',')[0].trim() ?? 'local';
 }
 

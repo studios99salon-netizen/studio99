@@ -7,7 +7,7 @@ export interface AppControl { mode: AppMode; message: string; banner: string; up
 
 export const MODES: AppMode[] = ['open', 'maintenance', 'blocked'];
 export const CONTROL_KEY = 'app_control';
-export const DEFAULT_MESSAGES: Record<Exclude<AppMode, 'open'>, string> = {
+const DEFAULT_MESSAGES: Record<Exclude<AppMode, 'open'>, string> = {
   maintenance: 'The app is under maintenance. Please check back soon.',
   blocked: 'Access to this app has been turned off. Please contact your manager.',
 };

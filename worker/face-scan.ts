@@ -11,7 +11,7 @@ function embedding(value: unknown): number[] | null {
 }
 
 /** A form field holding a JSON list of embeddings, or null when it is missing or malformed. */
-export function embeddingList(raw: string | File | null, count: { min: number; max: number }): number[][] | null {
+function embeddingList(raw: string | File | null, count: { min: number; max: number }): number[][] | null {
   if (typeof raw !== 'string' || raw.length > 200_000) return null;
   let parsed: unknown;
   try { parsed = JSON.parse(raw); } catch { return null; }
@@ -30,7 +30,7 @@ const notLive = () => new HTTPException(422, {
 });
 
 /** The phone's anti-spoofing and liveness confidences for the final frame. */
-export function requireLive(form: FormData) {
+function requireLive(form: FormData) {
   const real = score(form.get('real'));
   const live = score(form.get('live'));
   if (real === null || live === null || real < MIN_REAL || live < MIN_LIVE) throw notLive();

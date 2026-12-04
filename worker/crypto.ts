@@ -1,10 +1,10 @@
 // Password hashing (PBKDF2-SHA256) and session tokens, using WebCrypto only.
 // Workers cap PBKDF2 at 100k iterations; scripts/create-admin.mjs must match.
-export const PBKDF2_ITERATIONS = 100_000;
+const PBKDF2_ITERATIONS = 100_000;
 
 const enc = new TextEncoder();
 
-export function toHex(buf: ArrayBuffer | Uint8Array): string {
+function toHex(buf: ArrayBuffer | Uint8Array): string {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 

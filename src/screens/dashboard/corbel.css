@@ -35,7 +35,6 @@
   .cb-muted { color: var(--cb-muted); }
   .cb-faint { color: var(--cb-faint); }
   .cb-pane { position: relative; min-width: 0; border-radius: 22px; background: var(--cb-glass); box-shadow: inset 0 0 0 1px var(--cb-rim), var(--cb-shadow); }
-  .cb-float { background: var(--cb-float); box-shadow: var(--cb-shadow-pop), inset 0 0 0 1px var(--cb-line); }
   .cb-well { background: var(--cb-well); }
   .cb-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 40px; padding: 0 16px; border-radius: 999px; background: var(--cb-glass-2); box-shadow: inset 0 0 0 1px var(--cb-line-2); color: var(--cb-text); font-weight: 550; font-size: 13.5px; white-space: nowrap; transition: background-color .2s, color .2s; }
   .cb-btn:hover { background: var(--cb-glass-3); }

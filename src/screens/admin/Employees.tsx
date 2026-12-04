@@ -35,7 +35,7 @@ function sortBy(list: EmployeeOverview[], sort: Sort) {
 }
 
 /** Sets or clears someone's date of birth; age on this screen is worked out from it. */
-export function DetailsDialog({ person, today, onClose, onSaved }: { person: EmployeeOverview; today: string; onClose: () => void; onSaved: () => void }) {
+export function DetailsDialog({ person, today, onClose, onSaved }: { person: Pick<EmployeeOverview, 'id' | 'name' | 'dateOfBirth'>; today: string; onClose: () => void; onSaved: () => void }) {
   const [dob, setDob] = useState(person.dateOfBirth ?? '');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

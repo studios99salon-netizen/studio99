@@ -34,7 +34,7 @@ const PERMISSIONS: { label: string; staff: boolean; manager: boolean | 'branch';
   { label: 'Undo changes, freeze and unfreeze data', staff: false, manager: false, admin: true },
 ];
 
-export const levelOf = (u: Pick<AdminUser, 'role' | 'managedSiteIds'>): Level => (u.role === 'admin' ? 'admin' : u.managedSiteIds.length ? 'manager' : 'staff');
+const levelOf = (u: Pick<AdminUser, 'role' | 'managedSiteIds'>): Level => (u.role === 'admin' ? 'admin' : u.managedSiteIds.length ? 'manager' : 'staff');
 
 function ago(ms: number | null, devices = 0) {
   // Older sessions predate activity tracking, so they have no time.
@@ -51,7 +51,7 @@ function ago(ms: number | null, devices = 0) {
 }
 
 /** A readable starting password: three short words' worth of letters and digits, no look-alike characters. */
-function generatePassword() {
+export function generatePassword() {
   const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
   const bytes = crypto.getRandomValues(new Uint8Array(12));
   const raw = Array.from(bytes, (b) => chars[b % chars.length]).join('');

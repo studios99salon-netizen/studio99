@@ -1,6 +1,7 @@
 'use client';
 
-import { animate, m, useMotionValue, useTransform } from 'motion/react';
+import { animate, useMotionValue, useTransform } from 'motion/react';
+import * as m from 'motion/react-m';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { FADE, clamp, project, rubberBand, rubberBandInverse, springFromResponse, stretch } from '../motion/physics';
 import { useDrag } from '../motion/use-drag';

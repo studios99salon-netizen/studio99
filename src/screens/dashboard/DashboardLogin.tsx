@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { ApiError } from '../../api';
 import { useAuth } from '../../auth';
-import DotMark from '../../components/DotMark';
+import Wordmark from '../../components/Wordmark';
 import FlashText from '../../motion/FlashText';
 import { useReveal } from '../../motion/useReveal';
 import { DASHBOARD } from './Shell';
@@ -43,8 +43,8 @@ export default function DashboardLogin() {
   return <div className="db-login-screen">
     <div className="db-login">
       <section className="db-login-brand">
-        <DotMark />
-        <span className="eyebrow">Studio99 Dashboard</span>
+        <Wordmark />
+        <span className="eyebrow">Dashboard</span>
         <p className="db-login-lede">Who’s in today, what everyone earns and how close they are to target, in one place.</p>
         <ul className="db-login-points">
           <li>Live attendance across every branch</li>

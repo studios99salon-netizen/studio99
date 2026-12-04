@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSelectedLayoutSegment } from 'next/navigation';
 import { api, APP_STATUS_EVENT, type AppStatus } from '../api';
 import { useAuth } from '../auth';
-import DotMark from './DotMark';
+import Wordmark from './Wordmark';
 import AppUpdate from './AppUpdate';
 import Icon from './Icon';
 
@@ -47,7 +47,7 @@ function ClosedScreen({ status, onRetry, onAdmin }: { status: AppStatus; onRetry
   const { user, logout } = useAuth();
   const maintenance = status.mode === 'maintenance';
   return <div className="login-screen"><div className="login app-closed" role="alert">
-    <DotMark />
+    <Wordmark />
     <h1>{maintenance ? 'Back soon' : 'Access paused'}</h1>
     <p className="login-intro">{status.message}</p>
     <div className="app-closed-actions">

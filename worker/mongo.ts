@@ -53,7 +53,7 @@ export class BatchAborted extends Error {
 }
 
 /** A unique index refused a write (an email already in use, a request key already claimed...). */
-export class DuplicateKey extends Error {
+class DuplicateKey extends Error {
   constructor(message: string) { super(message.startsWith('E11000') ? message : `E11000 ${message}`); }
 }
 
@@ -80,17 +80,18 @@ const INDEXES: Record<string, { key: Record<string, 1 | -1>; unique?: boolean }[
   employee_pay: [{ key: { user_id: 1, month: 1 }, unique: true }],
   employee_goals: [{ key: { user_id: 1, done_at: 1, created_at: 1 } }],
   attendance_liveness: [{ key: { expires_at: 1 } }],
+  messages: [{ key: { recipient_ids: 1, created_at: -1 } }, { key: { audience: 1, created_at: -1 } }, { key: { sender_id: 1, created_at: -1 } }],
   // The change journal (worker/journal.ts). Ids sort by time, so the newest come first on `_id: -1`.
   change_log: [{ key: { c: 1, doc_id: 1, _id: -1 } }, { key: { user_id: 1, _id: -1 } }, { key: { actor_id: 1, _id: -1 } }, { key: { batch: 1 } }],
 };
 
-export const COLLECTIONS = [
+const COLLECTIONS = [
   'counters', 'users', 'sessions', 'login_failures', 'sites', 'settings', 'attendance', 'requests', 'tasks',
   'attendance_faces', 'attendance_liveness', 'audit_log', 'idempotency_keys', 'employee_invites', 'employee_pay',
-  'employee_goals', 'change_log', 'freezes',
+  'employee_goals', 'change_log', 'freezes', 'messages',
 ] as const;
 
-export async function ensureIndexes(db: Db) {
+async function ensureIndexes(db: Db) {
   await Promise.all(Object.entries(INDEXES).map(([name, specs]) =>
     db.collection(name).createIndexes(specs.map((s) => (s.unique ? { key: s.key, unique: true } : { key: s.key })))));
 }

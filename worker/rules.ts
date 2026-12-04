@@ -45,7 +45,7 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const minutesOf = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
 /** Length of the configured shift in minutes (overnight shifts wrap past midnight). */
-export function shiftMinutes(rules: Rules): number {
+function shiftMinutes(rules: Rules): number {
   const length = minutesOf(rules.shiftEnd) - minutesOf(rules.shiftStart);
   return length > 0 ? length : length + 1440;
 }

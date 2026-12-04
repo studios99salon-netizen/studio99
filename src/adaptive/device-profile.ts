@@ -6,8 +6,8 @@
  *    expensive parts (blur filters, backdrop blur, long staggers). Every feature stays available.
  *  - `data-perf="full"` everywhere else.
  *
- * Frame rate needs no setting: CSS transitions, GSAP and motion springs all run on requestAnimationFrame, which
- * follows the display (60, 90 or 120 Hz).
+ * Frame rate needs no setting: CSS transitions, Web Animations and motion springs all follow the display's
+ * refresh rate (60, 90 or 120 Hz).
  */
 export type PerfTier = 'lite' | 'full';
 

@@ -6,11 +6,12 @@ import { todayLocal } from '../format';
 import TaskCards from '../components/TaskCards';
 import { RequestGridSkeleton } from '../components/Skeleton';
 import { previewRequestCounts, previewTasks, previewUser } from '../reference-data';
+import Icon from '../components/Icon';
+import { sentLabel, useInbox, useMarkRead } from '../messages-data';
 import { useMyRequests, useMyTasks, useTaskStatus } from '../work-data';
 import FlashText from '../motion/FlashText';
 import HoverStagger from '../motion/HoverStagger';
 import { useReveal } from '../motion/useReveal';
-import { STAGGER } from '../motion/tokens';
 
 const TILES = [{ key: 'pending', label: 'Pending', tone: 'accent' }, { key: 'approved', label: 'Approved', tone: 'ok' }, { key: 'declined', label: 'Declined', tone: 'bad' }] as const;
 
@@ -23,6 +24,9 @@ export default function Home({ preview = false }: { preview?: boolean }) {
   const requests = useMyRequests(null, !preview);
   const tasks = useMyTasks(!preview);
   const setStatus = useTaskStatus();
+  const inbox = useInbox(!preview);
+  const markRead = useMarkRead();
+  const unread = inbox.data?.messages.filter((m) => !m.read) ?? [];
   const counts = preview ? previewRequestCounts : requests.data?.counts;
   const openTasks = (preview ? previewTasks : tasks.data?.tasks)?.filter((t) => t.status !== 'done').slice(0, 3);
   const prefix = preview ? '/preview' : '';
@@ -34,11 +38,22 @@ export default function Home({ preview = false }: { preview?: boolean }) {
 
   return <div className="home-page">
     <header className="home-top">
-      <div><time className="eyebrow" dateTime={today}>{longDate(today)}</time><FlashText as="h1" stagger={STAGGER.hero} text={[`${greeting(preview ? 9 : new Date().getHours())},`, firstName]} /></div>
-      <div className="home-actions" {...actions}><Link href={`${prefix}/settings`} className="avatar" aria-label="Your profile">{initials}</Link></div>
+      <div><time className="eyebrow" dateTime={today}>{longDate(today)}</time><FlashText as="h1" text={[`${greeting(preview ? 9 : new Date().getHours())},`, firstName]} /></div>
+      <div className="home-actions" {...actions}>
+        {!preview && <Link href="/messages" className="icon-button home-bell" aria-label={unread.length ? `Messages, ${unread.length} new` : 'Messages'}><Icon name="bell" size={22} />{unread.length > 0 && <b className="badge-count" aria-hidden="true">{unread.length > 9 ? '9+' : unread.length}</b>}</Link>}
+        <Link href={`${prefix}/settings`} className="avatar" aria-label="Your profile">{initials}</Link></div>
     </header>
 
     <p className="muted">Your tasks and requests in one place.</p>
+
+    {unread.length > 0 && <section className="section home-messages" aria-label="New messages">
+      <div className="section-heading"><h2>New {unread.length === 1 ? 'message' : 'messages'}</h2><Link href="/messages">See all</Link></div>
+      <ul className="message-cards">{unread.slice(0, 3).map((m) => <li key={m.id}>
+        <p className="message-body">{m.body}</p>
+        <div><span className="muted small">{m.from} · {sentLabel(m.sentAt)}</span><button className="text-button" onClick={() => void markRead([m.id]).catch(() => {})}><Icon name="check" size={16} />Got it</button></div>
+      </li>)}</ul>
+      {unread.length > 3 && <p className="muted small">And {unread.length - 3} more in Messages.</p>}
+    </section>}
 
     <section className="section" data-tour="home-requests">
       <div className="section-heading"><FlashText as="h2" text="Requests" trigger="visible" /><Link href={`${prefix}/requests`}><HoverStagger text="See all" /></Link></div>

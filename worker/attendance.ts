@@ -16,7 +16,7 @@ import { BatchAborted, isDuplicate } from './mongo';
 import type { AppEnv } from './types';
 
 export const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
-export const MAX_GPS_ACCURACY_M = 100;
+const MAX_GPS_ACCURACY_M = 100;
 
 export interface AttendanceRow {
   id: number;

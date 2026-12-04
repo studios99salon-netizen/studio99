@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import useSWR from 'swr';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence } from 'motion/react';
+import * as m from 'motion/react-m';
 import { ArrowRight, Check, Clock, Download } from 'lucide-react';
 import { ApiError, accessOf, apiFetch, type Rules } from '../../api';
 import { useAuth } from '../../auth';
@@ -131,20 +132,20 @@ export default function Overview() {
       </div>
     </DashHeader>
 
-    <motion.div className="flex flex-wrap items-center justify-between gap-2.5" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.15 }}>
+    <m.div className="flex flex-wrap items-center justify-between gap-2.5" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.15 }}>
       <p className="cb-faint flex items-center gap-1.5 text-[12.5px]"><Clock size={15} aria-hidden="true" />
         {d?.rules ? `Shift ${formatClock(d.rules.shiftStart)}–${formatClock(d.rules.shiftEnd)} · ${d.rules.graceMinutes} min grace` : 'Today'}
       </p>
       <div className="flex gap-2 max-sm:w-full">
         <Link className="cb-btn max-sm:flex-1" href="/dashboard/attendance/">Open attendance</Link>
         <button type="button" className="cb-btn cb-btn-ink max-sm:flex-1" onClick={() => void doExport()} disabled={!d || exporting === 'busy'}>
-          <motion.span key={exporting} initial={{ scale: 0.72 }} animate={{ scale: 1 }} transition={{ duration: 0.55, ease: CALM }} className="inline-flex">
+          <m.span key={exporting} initial={{ scale: 0.72 }} animate={{ scale: 1 }} transition={{ duration: 0.55, ease: CALM }} className="inline-flex">
             {exporting === 'done' ? <Check size={16} aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
-          </motion.span>
+          </m.span>
           {exporting === 'busy' ? 'Exporting…' : 'Export month'}
         </button>
       </div>
-    </motion.div>
+    </m.div>
     {exportError && <p className="text-[12.5px] font-semibold text-[var(--cb-down)]" role="alert">{exportError}</p>}
     {day.error && <ErrorBar error={day.error} retry={() => void day.mutate()} />}
 
@@ -192,10 +193,10 @@ export default function Overview() {
             <Gauge score={score ?? 0} delta={score !== null && lastScore !== null ? score - lastScore : null} label="Punctuality" />
             <div className="flex flex-col @[1100px]:contents">
               <AnimatePresence mode="wait" initial={false}>
-                <motion.div key={note[0]} className="mt-4 grid gap-1" aria-live="polite" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6, transition: { duration: 0.2 } }} transition={{ duration: 0.5, ease: CALM }}>
+                <m.div key={note[0]} className="mt-4 grid gap-1" aria-live="polite" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6, transition: { duration: 0.2 } }} transition={{ duration: 0.5, ease: CALM }}>
                   <h3 className="text-sm font-semibold">{note[0]}</h3>
                   <p className="cb-muted text-[12.5px]">{note[1]}</p>
-                </motion.div>
+                </m.div>
               </AnimatePresence>
               <Link href="/dashboard/attendance/" className="mt-auto inline-flex items-center gap-1.5 self-start pt-3.5 text-[12.5px] font-semibold underline decoration-[var(--cb-line-2)] underline-offset-[3px] hover:decoration-current">
                 See today’s arrivals <ArrowRight size={14} aria-hidden="true" />
@@ -260,7 +261,7 @@ export default function Overview() {
           {!d && !day.error && <div className="grid gap-3 px-5 pb-5" aria-hidden="true">{[0, 1, 2].map((i) => <Skeleton key={i} className="sk-line" style={{ width: `${90 - i * 14}%`, height: 14 }} />)}</div>}
           {d && d.present.length === 0 && <p className="cb-muted px-5 pb-5 text-[13.5px] max-sm:px-4">No one has clocked in yet today.</p>}
           {d && d.present.length > 0 && <ul className="m-0 list-none p-0">
-            {d.present.map(({ user: p, record }, i) => <motion.li key={record.id} className="cb-row flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[var(--cb-line)] px-5 py-3 max-sm:px-4"
+            {d.present.map(({ user: p, record }, i) => <m.li key={record.id} className="cb-row flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[var(--cb-line)] px-5 py-3 max-sm:px-4"
               initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: CALM, delay: Math.min(i, 10) * 0.035 + 0.3 }}>
               <span className="flex min-w-0 flex-[1_1_180px] items-center gap-2.5 leading-[1.3]">
                 <Avatar name={p.name} size={30} />
@@ -272,7 +273,7 @@ export default function Overview() {
                 <span className="cb-muted w-16 text-xs">{record.checkedOutAt ? formatDuration(record.workMinutes) : 'Still in'}</span>
               </span>
               <span className="flex flex-wrap gap-1.5"><DayStatusTags record={record} compact /></span>
-            </motion.li>)}
+            </m.li>)}
           </ul>}
         </Land>
 
@@ -302,11 +303,11 @@ export default function Overview() {
                 { label: 'Payroll with bonus', value: t.payrollPaise / 100, f: (n: number) => rupees(n * 100) },
                 { label: 'Bonus earned', value: t.bonusPaise / 100, f: (n: number) => rupees(n * 100) },
                 { label: 'Sales target', value: percent(t.completedQuantity, t.targetQuantity), f: (n: number) => `${Math.round(n)}%` },
-              ].map((s, i) => <motion.div key={s.label} className="cb-well grid gap-1 rounded-[16px] px-4 py-3"
+              ].map((s, i) => <m.div key={s.label} className="cb-well grid gap-1 rounded-[16px] px-4 py-3"
                 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EXPO, delay: 0.4 + i * 0.06 }}>
                 <dt className="cb-muted text-[12px] font-semibold">{s.label}</dt>
                 <dd className="m-0 text-[22px] font-semibold tracking-[-0.03em] max-sm:text-[17px]">{s.f(s.value)}</dd>
-              </motion.div>)}
+              </m.div>)}
               {t.withoutPay > 0 && <p className="cb-faint col-span-3 text-[12.5px] @[900px]:col-span-1">{t.withoutPay === 1 ? '1 employee has' : `${t.withoutPay} employees have`} no salary set this month. <Link className="font-semibold text-[var(--cb-text)] underline" href="/dashboard/employees/">Add it</Link></p>}
             </dl>
             <div className="min-w-0">
@@ -319,7 +320,7 @@ export default function Overview() {
                     <span className="text-right text-[13px] tabular-nums">{quantity.format(e.completedQuantity)} <span className="cb-faint">/ {quantity.format(e.targetQuantity)}</span></span>
                     <span className="col-span-2 flex items-center gap-2.5 sm:col-span-1" role="progressbar" aria-label={`${e.name}: ${e.completedQuantity} of ${e.targetQuantity}`} aria-valuemin={0} aria-valuemax={e.targetQuantity} aria-valuenow={Math.min(e.completedQuantity, e.targetQuantity)}>
                       <span className="cb-well h-2 flex-1 overflow-hidden rounded-full">
-                        <motion.span className="block h-full origin-left rounded-full" style={{ background: share >= 1 ? 'var(--cb-up)' : 'var(--cb-primary)' }}
+                        <m.span className="block h-full origin-left rounded-full" style={{ background: share >= 1 ? 'var(--cb-up)' : 'var(--cb-primary)' }}
                           initial={{ scaleX: 0 }} animate={{ scaleX: share }} transition={{ duration: 0.9, ease: EXPO, delay: 0.5 + i * 0.06 }} />
                       </span>
                       <span className="cb-muted w-9 text-right text-xs tabular-nums">{percent(e.completedQuantity, e.targetQuantity)}%</span>

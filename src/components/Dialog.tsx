@@ -1,6 +1,7 @@
 'use client';
 
-import { animate, m, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
+import { animate, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
+import * as m from 'motion/react-m';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { FADE, VelocityTracker, clamp, noBounce, project, rubberBand, springFromResponse } from '../motion/physics';
 

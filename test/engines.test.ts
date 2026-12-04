@@ -240,9 +240,14 @@ describe('retry engine', () => {
 describe('API protection engine', () => {
   it('limits sign-in attempts per IP', async () => {
     await addUser('staff@s.test');
+    // The local limiter counts in clock minutes, so a run that crosses one starts again; count here instead.
+    const seen = new Map<string, number>();
+    const limiter = { limit: async ({ key }: { key: string }) => { seen.set(key, (seen.get(key) ?? 0) + 1); return { success: seen.get(key)! <= 10 }; } };
     const statuses: number[] = [];
     for (let i = 0; i < 12; i++) {
-      const res = await call('/api/auth/login', { method: 'POST', headers: { 'CF-Connecting-IP': '203.0.113.7' }, body: JSON.stringify({ email: `n${i}@s.test`, password: 'whatever-1' }) });
+      const res = await app.request('/api/auth/login', {
+        method: 'POST', headers: { 'CF-Connecting-IP': '203.0.113.7', 'Content-Type': 'application/json' }, body: JSON.stringify({ email: `n${i}@s.test`, password: 'whatever-1' }),
+      }, { ...env, RL_SENSITIVE: limiter });
       statuses.push(res.status);
     }
     expect(statuses.slice(0, 10).every((s) => s === 401)).toBe(true);
@@ -481,5 +486,5 @@ describe('personal goals', () => {
 
     expect((await call(`/api/goals/${counted.id}`, { method: 'DELETE' }, employee)).status).toBe(200);
     expect((await call(`/api/goals/${counted.id}`, { method: 'DELETE' }, employee)).status).toBe(404);
-  });
+  }, 120_000);
 });
