@@ -135,6 +135,11 @@ export default {
   fetch(request, env, ctx) {
     const url = new URL(request.url);
     // The home page depends on the address: the public landing page on salon99.studio, the staff app elsewhere.
+    // dashboard.salon99.studio is the owners' address: its home and sign-in open the dashboard, not the staff app.
+    if ((url.pathname === '/' || url.pathname === '/login/') && env.DASHBOARD_HOSTS.split(',').includes(url.hostname)) {
+      return Response.redirect(new URL(url.pathname === '/' ? '/dashboard/' : '/dashboard/login/', url).toString(), 302);
+    }
+    if (url.pathname === '/login/') return env.ASSETS.fetch(request);
     if (url.pathname === '/') return env.ASSETS.fetch(env.LANDING_HOSTS.split(',').includes(url.hostname) ? new Request(new URL('/welcome/', url), request) : request);
     return fetchApi(request, env, ctx);
   },
