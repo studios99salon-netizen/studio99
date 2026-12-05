@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, API_BASE } from '../api';
 import { hasUpdater as supported, START_UPDATE_EVENT, updater } from '../device';
 import Wordmark from './Wordmark';
-import Icon from './Icon';
 
 type Release = { build: number; version?: string; notes?: string[]; minBuild?: number; apk?: { file: string; sha256: string; size: number } };
 type Phase = { step: 'idle' } | { step: 'downloading'; percent: number } | { step: 'installing' } | { step: 'error'; message: string };
@@ -84,10 +83,21 @@ export default function AppUpdate() {
     </div></div>;
   }
 
-  return <div className="app-banner" role="status">
-    <span>{phase.step === 'error' ? phase.message : `Studio99 ${release.version} is ready${release.notes?.[0] ? `: ${release.notes[0]}` : ''}`}</span>
-    <button className="app-banner-action" disabled={busy} onClick={() => void update()}>{busy ? label : 'Update'}</button>
-    {/* "Later" lasts until the app is next opened. */}
-    {!busy && <button className="icon-button" aria-label="Later" onClick={() => setSkipped(release.build)}><Icon name="close" /></button>}
-  </div>;
+  // A quiet card above the dock: what is new in one line, one pill to update, "Later" until the app next opens.
+  const note = release.notes?.[0];
+  return <aside className="update-card" role="status" aria-label="App update">
+    <div className="update-card-text">
+      <strong>Update ready</strong> <span className="muted">· Version {release.version}</span>
+      {phase.step === 'error' ? <p className="update-card-error">{phase.message}</p> : note && <p className="muted">{note}</p>}
+    </div>
+    {busy
+      ? <div className="update-card-progress" aria-live="polite">
+          <span className="update-card-track"><span style={{ transform: `scaleX(${phase.step === 'downloading' && phase.percent >= 0 ? phase.percent / 100 : 1})` }} /></span>
+          <span className="muted small">{label}</span>
+        </div>
+      : <div className="update-card-actions">
+          <button className="text-button" onClick={() => setSkipped(release.build)}>Later</button>
+          <button className="btn primary compact" onClick={() => void update()}>{phase.step === 'error' ? 'Try again' : 'Update'}</button>
+        </div>}
+  </aside>;
 }
