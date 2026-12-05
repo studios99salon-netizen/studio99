@@ -36,7 +36,7 @@ export default function AdminRequests() {
   return <div>
     <div className="segmented" role="group" aria-label="Filter requests">{FILTERS.map((f) => <button key={f.label} className={status === f.key ? 'selected' : ''} aria-pressed={status === f.key} onClick={() => { setFailure(null); setStatus(f.key); }}>{f.label}{data && f.key && <b className="chip-count">{data.counts[f.key]}</b>}</button>)}</div>
     {failure && <p className="error" role="alert">{failure}</p>}
-    {error && !data ? <div className="error" role="alert">{error.message}<button className="link" onClick={() => void mutate()}>Try again</button></div>
+    <div className="request-results">{error && !data ? <div className="error" role="alert">{error.message}<button className="link" onClick={() => void mutate()}>Try again</button></div>
       : !data ? <ListSkeleton rows={3} label="Loading requests" />
       : data.requests.length === 0 ? <div className="empty-card"><p>{status === 'pending' ? 'No requests waiting for review.' : 'Nothing here yet.'}</p></div>
       : <ul className="request-list admin-list">{data.requests.map((r) => <li key={r.id} className="request-item">
@@ -47,6 +47,6 @@ export default function AdminRequests() {
             ? <><label className="sr-only" htmlFor={`note-${r.id}`}>Note to {r.user?.name}</label><input id={`note-${r.id}`} placeholder="Optional note" maxLength={300} disabled={!!busy} value={notes[r.id] ?? ''} onChange={(e) => setNotes((n) => ({ ...n, [r.id]: e.target.value }))} />
               <div className="item-actions"><button className="btn secondary" disabled={!!busy} onClick={() => void review(r, 'declined')}>{busy?.id === r.id && busy.action === 'declined' ? 'Declining…' : 'Decline'}</button><button className="btn primary" disabled={!!busy} onClick={() => void review(r, 'approved')}>{busy?.id === r.id && busy.action === 'approved' ? 'Approving…' : 'Approve'}</button></div></>
             : r.reviewNote && <p className="small muted">Note: {r.reviewNote}</p>}
-        </li>)}</ul>}
+        </li>)}</ul>}</div>
   </div>;
 }

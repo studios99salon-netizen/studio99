@@ -3,13 +3,13 @@
 
     <!-- Base application theme. -->
     <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
-        <item name="colorPrimary">#2F5BEA</item>
+        <item name="colorPrimary">#111110</item>
         <item name="colorPrimaryDark">#2349C8</item>
         <item name="colorAccent">#8AA3FF</item>
     </style>
 
     <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="colorPrimary">#2F5BEA</item>
+        <item name="colorPrimary">#111110</item>
         <item name="colorPrimaryDark">#2349C8</item>
         <item name="colorAccent">#8AA3FF</item>
         <item name="windowActionBar">false</item>
