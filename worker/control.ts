@@ -16,9 +16,11 @@ const ALWAYS = [/^\/api\/app\//, /^\/api\/health$/, /^\/api\/auth\/(login|logout
 
 export const appGate = createMiddleware<AppEnv>(async (c, next) => {
   if (c.req.method === 'OPTIONS' || ALWAYS.some((re) => re.test(c.req.path))) return next();
+  // Checked before the switch is read, so requests without a sign-in (bots probing paths included) never open a
+  // database connection here; the route itself answers "please sign in" or "not found".
+  if (!c.req.header('Authorization')) return next();
   const control = await getControl(c.env);
   if (control.mode === 'open') return next();
-  if (!c.req.header('Authorization')) return next(); // the route answers "please sign in"
   const user = await authenticate(c);
   if (user.role === 'admin') return next();
   throw new HTTPException(503, { message: closedMessage(control) });

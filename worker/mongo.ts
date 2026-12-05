@@ -13,7 +13,7 @@
 // Documents keep the old column names. Collections with numeric ids store them as `_id` (handed out by the
 // `counters` collection) and every document read back carries the same number as `id` too.
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { MongoClient, type ClientSession, type Db, type Document, type MongoClientOptions } from 'mongodb';
+import { BSON, MongoClient, type ClientSession, type Db, type Document, type MongoClientOptions } from 'mongodb';
 import {
   changedFields, freezeCovers, Frozen, frozenMessage, JOURNALED, journalId, ownerOf, redact, type Freeze, type WriteContext,
 } from './journal';
@@ -343,6 +343,19 @@ class Engine {
     return true;
   }
 
+  /**
+   * The whole database as Extended JSON, in the same shape as scripts/backup-db.mjs writes, so
+   * `npm run db:restore-check` can load it. Returns the document count of each collection too.
+   */
+  async dump(): Promise<Dump> {
+    const db = await this.#db();
+    const names = (await db.listCollections({}, { nameOnly: true }).toArray()).map((c) => c.name).sort();
+    const collections: Record<string, Document[]> = {};
+    for (const name of names) collections[name] = await db.collection(name).find({}).toArray();
+    const json = BSON.EJSON.stringify({ database: db.databaseName, exportedAt: new Date().toISOString(), collections }, { relaxed: false });
+    return { json, counts: Object.fromEntries(names.map((n) => [n, collections[n].length])) };
+  }
+
   /** Empties every collection except the id counters. Only allowed on a database whose name ends in "_test". */
   async reset(): Promise<void> {
     if (!this.env.MONGODB_DB.endsWith('_test')) throw new Error('reset() is only for test databases');
@@ -359,7 +372,10 @@ class Engine {
   }
 }
 
-type Executor = Pick<Engine, 'exec' | 'nextId' | 'ping' | 'reset'>;
+/** A database export: Extended JSON text and how many documents each collection held. */
+export interface Dump { json: string; counts: Record<string, number> }
+
+type Executor = Pick<Engine, 'exec' | 'nextId' | 'ping' | 'reset' | 'dump'>;
 
 /** Outside a request scope (scripts, tests): a fresh connection for each call, closed straight after. */
 class OneShot implements Executor {
@@ -372,6 +388,7 @@ class OneShot implements Executor {
   nextId(name: string) { return this.#with((e) => e.nextId(name)); }
   ping() { return this.#with((e) => e.ping()); }
   reset() { return this.#with((e) => e.reset()); }
+  dump() { return this.#with((e) => e.dump()); }
 }
 
 const scope = new AsyncLocalStorage<{ engine?: Engine; env: Env; ctx?: WriteContext }>();
@@ -449,6 +466,7 @@ export class Mongo {
   nextId(name: string): Promise<number> { return this.stub.nextId(name); }
   ping(): Promise<boolean> { return this.stub.ping(); }
   reset(): Promise<void> { return this.stub.reset(); }
+  dump(): Promise<Dump> { return this.stub.dump(); }
 }
 
 /** The app's database: the current request's connection, or a one-off one outside a request. */

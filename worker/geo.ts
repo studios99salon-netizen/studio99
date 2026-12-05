@@ -8,9 +8,17 @@ export function distanceMeters(lat1: number, lng1: number, lat2: number, lng2: n
   return 2 * R * Math.asin(Math.sqrt(a));
 }
 
+// One formatter per timezone, kept for the life of the isolate: building one costs far more than using it.
+const calendars = new Map<string, Intl.DateTimeFormat>();
+
 /** Calendar date (YYYY-MM-DD) of `at` in the given IANA timezone. */
 export function dateInTimezone(at: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+  let f = calendars.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+    calendars.set(timeZone, f);
+  }
+  return f.format(at);
 }
 
 export function isValidTimezone(tz: string): boolean {
