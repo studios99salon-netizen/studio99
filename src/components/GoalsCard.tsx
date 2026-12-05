@@ -196,7 +196,7 @@ export default function GoalsCard({ preview }: { preview: boolean }) {
   return <section className="card goals-card" aria-labelledby="goals-heading">
     <div className="compensation-header">
       <div><h2 id="goals-heading">My goals</h2><p className="muted small">{goals ? `${open.length} open · ${done.length} done` : 'Goals you set for yourself'}</p></div>
-      {interactive && <button className="btn secondary compact" disabled={!data} onClick={() => { setStatus(''); setEditing('new'); }}>Add goal</button>}
+      {interactive && <button className="text-button" disabled={!data} onClick={() => { setStatus(''); setEditing('new'); }}><Icon name="plus" size={16} />Add goal</button>}
     </div>
     <p className="sr-only" role="status">{status}</p>
     {stepError && <p className="error" role="alert">{stepError}</p>}

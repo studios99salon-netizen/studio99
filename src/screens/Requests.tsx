@@ -71,7 +71,7 @@ export default function Requests({ preview = false }: { preview?: boolean }) {
     try { await api(`/api/requests/${id}`, { method: 'DELETE' }); await refresh(); } catch (e) { setCancelError((e as ApiError).message); } finally { setCancelling(null); }
   };
 
-  return <><PageHeader title="My requests" action={!preview && <button type="button" className="text-button" onClick={() => setComposing(true)} aria-haspopup="dialog"><Icon name="plus" size={16} />New request</button>} />
+  return <><PageHeader title="My requests" action={!preview && <button type="button" className="btn primary compact" onClick={() => setComposing(true)} aria-haspopup="dialog"><Icon name="plus" size={16} />New request</button>} />
     {preview && <p className="page-intro">Sample overview · preview only.</p>}
     <div className="segmented" role="group" aria-label="Filter requests by status">{TILES.map((t) => <button key={t.key} aria-pressed={selected === t.key} className={selected === t.key ? 'selected' : ''} onClick={() => router.replace(`${pathname}?status=${t.key}`, { scroll: false })}>{t.label}{counts && <b className="chip-count">{counts[t.key]}</b>}</button>)}</div>
     {cancelError && <p className="error" role="alert">{cancelError}</p>}

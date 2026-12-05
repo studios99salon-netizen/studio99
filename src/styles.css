@@ -94,7 +94,8 @@
 }
 /* Base */
 * { box-sizing: border-box; }
-html { min-height: 100%; scroll-padding-block: 24px 120px; background: var(--bg); overscroll-behavior-y: contain; }
+/* `none`, not `contain`: pull to refresh listens passively, so the browser's own overscroll must not move the page at the top. */
+html { min-height: 100%; scroll-padding-block: 24px 120px; background: var(--bg); overscroll-behavior-y: none; }
 body { margin: 0; min-height: 100dvh; background: var(--bg); color: var(--text); line-height: 1.45; -webkit-tap-highlight-color: transparent; }
 /* In the base layer so Tailwind utilities (the dashboard) can override them; app class rules still win. */
 @layer base {
@@ -133,13 +134,13 @@ time,.num { font-variant-numeric: tabular-nums; }
 /* Swipe back owns horizontal drags on screens with a back control; vertical stays native scrolling. */
 .content:has(.page-header > .back) { touch-action: pan-y pinch-zoom; }
 /* Pull to refresh: the ring above the column, drawn from the pull distance by PullToRefresh.tsx. */
-.pull-loader { position: fixed; top: calc(8px + var(--safe-top)); left: 50%; z-index: 15; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface-raised); box-shadow: var(--shadow-float); opacity: 0; transform: translate3d(-50%, -44px, 0); pointer-events: none; }
+.pull-loader { position: fixed; top: calc(8px + var(--safe-top)); left: 50%; z-index: 15; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface-raised); box-shadow: var(--shadow-float); opacity: 0; transform: translate3d(-50%, -44px, 0); pointer-events: none; will-change: transform, opacity; }
 .pull-loader circle { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; }
 .pull-loader[data-loading] svg { animation: pull-spin 800ms linear infinite; }
 @keyframes pull-spin { to { transform: rotate(360deg); } }
 /* The dock: a floating capsule. Other tabs are icons; the current tab opens into a blue capsule with its label.
    --tab-open is the open tab's width, in icon-tab widths (Layout.tsx reads it to place the capsule). */
-.tabbar { --tab-pad: 6px; --tab-open: 2.35fr; position: fixed; inset-inline: calc(14px + var(--safe-left)) calc(14px + var(--safe-right)); bottom: calc(12px + var(--safe-bottom)); z-index: 20; display: grid; grid-template-columns: repeat(5, 1fr); max-width: 400px; margin-inline: auto; padding: var(--tab-pad); background: var(--white); border-radius: 999px; box-shadow: var(--shadow-float); isolation: isolate; touch-action: none; user-select: none; -webkit-user-select: none; transition: grid-template-columns 300ms var(--ease), transform 280ms var(--ease-spring), opacity 200ms var(--ease); }
+.tabbar { --tab-pad: 6px; --tab-open: 2.35fr; position: fixed; inset-inline: calc(14px + var(--safe-left)) calc(14px + var(--safe-right)); bottom: calc(12px + var(--safe-bottom)); z-index: 20; display: grid; grid-template-columns: repeat(5, 1fr); max-width: 400px; margin-inline: auto; padding: var(--tab-pad); background: var(--white); border-radius: 999px; box-shadow: var(--shadow-float); isolation: isolate; touch-action: none; user-select: none; -webkit-user-select: none; will-change: transform; transition: grid-template-columns 300ms var(--ease), transform 280ms var(--ease-spring), opacity 200ms var(--ease); }
 .tabbar[data-active="0"] { grid-template-columns: var(--tab-open) 1fr 1fr 1fr 1fr; }
 .tabbar[data-active="1"] { grid-template-columns: 1fr var(--tab-open) 1fr 1fr 1fr; }
 .tabbar[data-active="2"] { grid-template-columns: 1fr 1fr var(--tab-open) 1fr 1fr; }
@@ -537,7 +538,8 @@ textarea { display: block; min-height: 96px; resize: vertical; line-height: 1.45
 @media (max-width: 599px) {
   /* Bottom sheet, moved by Dialog.tsx with springs. It overhangs the screen edge so pulling it up never shows a gap. */
   .dialog:not(.camera-dialog) { --sheet-overhang: 64px; width: 100%; max-width: none; margin: auto 0 calc(-1 * var(--sheet-overhang)); padding: 0 22px calc(24px + var(--safe-bottom) + var(--sheet-overhang)); border-radius: var(--r-lg) var(--r-lg) 0 0; max-height: calc(100dvh - 40px - var(--safe-top) + var(--sheet-overhang)); }
-  .dialog[data-sheet][open] { animation: none; }
+  /* Dialog.tsx springs the sheet with `transform` on every frame; its own GPU layer keeps that from repainting it. */
+  .dialog[data-sheet][open] { animation: none; will-change: transform; }
   .dialog[data-sheet]::backdrop { animation: none; opacity: var(--sheet-dim, 1); }
   /* Grab areas: the full-width handle and the sheet's first heading. Dialog.tsx starts drags only where touch-action is none. */
   .sheet-grip { display: flex; justify-content: center; margin: 0 -22px; padding: 12px 0 14px; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
@@ -1221,8 +1223,6 @@ body { background: var(--bg); }
 input:focus, select:focus, textarea:focus { border-color: #111110; background: var(--pane); box-shadow: 0 0 0 4px var(--soft); }
 .home-bell { background: var(--pane); box-shadow: inset 0 0 0 1px var(--line); }
 .content :is(.section,.card) .swipe-row-face { background: var(--pane); }
-.message-cards li { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
-.message-cards .text-button { background: var(--pane); }
 
 /* Dialogs and sheets: a plain scrim, no backdrop blur. */
 .dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -1286,25 +1286,74 @@ select:not([multiple]) { -webkit-appearance: none; appearance: none; padding-rig
 .month-select select { padding-right: 30px; background-image: none; }
 .cb header .wordmark { font-size: 1.1875rem; }
 /* Messages: a bell with a count on Home, a dot on the Home tab, and the newest unread notes as cards. */
-.home-bell { position: relative; background: rgb(255 255 255 / .8); box-shadow: inset 0 0 0 1px var(--line); }
-.badge-count { position: absolute; top: -2px; right: -2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--brand-blue); color: #fff; font-size: .6875rem; font-weight: 500; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--bg); }
+.home-bell { position: relative; background: var(--pane); box-shadow: inset 0 0 0 1px var(--line); }
+.badge-count { position: absolute; top: -2px; right: -2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--primary); color: var(--on-primary); font-size: .6875rem; font-weight: 500; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--bg); }
 .tab-icon { position: relative; }
-.tab-dot { position: absolute; top: 0; right: -2px; width: 8px; height: 8px; border-radius: 50%; background: var(--brand-blue); box-shadow: 0 0 0 2px #fff; }
-.tab.active .tab-dot { background: #fff; box-shadow: 0 0 0 2px var(--brand-blue); }
+.tab-dot { position: absolute; top: 0; right: -2px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 2px var(--pane); }
+.tab.active .tab-dot { background: var(--on-primary); box-shadow: 0 0 0 2px var(--primary); }
 .message-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.message-cards li { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border-radius: var(--r-md, 18px); background: var(--brand-blue-mist); animation: row-in 320ms var(--ease) backwards; }
+.message-cards li { display: flex; flex-direction: column; gap: 8px; padding: 14px 0; animation: row-in 260ms var(--ease) backwards; }
+.message-cards li + li { box-shadow: inset 0 1px 0 var(--line); }
+.message-cards li:first-child { padding-top: 0; }
 .message-cards li > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.message-cards .text-button { flex: none; background: #fff; }
+.message-cards .text-button { flex: none; }
 .message-body { white-space: pre-wrap; overflow-wrap: anywhere; }
 .message-people { max-height: 260px; overflow-y: auto; }
 /* Swipe rows need a solid face to hide their actions; inside a white pane it takes the pane's colour, not the grey canvas. */
-.content :is(.section,.card) .swipe-row-face { background: #fbfcfd; }
-/* My tasks: the three counts are filters. The chosen one is the blue tile; the others are white. */
-.content .stat-strip > button { cursor: pointer; background: #ffffff; color: var(--text); box-shadow: inset 0 0 0 1px var(--line); transition: background-color 180ms var(--ease), color 180ms var(--ease), transform 260ms var(--ease-spring); }
-.content .stat-strip > button span { color: var(--muted); }
-.content .stat-strip > button span::before { background: var(--faint); }
-.content .stat-strip > button.is-picked { background: var(--brand-blue); color: #ffffff; box-shadow: none; }
-.content .stat-strip > button.is-picked span { color: rgb(255 255 255 / .8); }
-.content .stat-strip > button.is-picked span::before { background: #ffffff; }
+/* My tasks: the three counts are filters; the chosen one is ink at 7% (the quiet layer below). */
+
+/*
+ * ── The quiet layer: the employee and Android app held to the quiet-design skill (.claude/skills/quiet-design) ──
+ * Last in the file on purpose, so it beats the older rules above. One pane per section and nothing nested; space, not
+ * rules or dots, between parts; regular and medium weights only; one ink pill per view; every other action a text link,
+ * with an arrow when it goes somewhere.
+ */
+:root { --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3Cpath d='m12 5 7 7-7 7'/%3E%3C/svg%3E"); }
+
+/* Type: titles regular and tightly tracked, section titles 17px medium, small labels plain muted text. */
+b, strong { font-weight: 500; }
+.content h1 { font-weight: 420; letter-spacing: -.035em; line-height: 1.06; }
+.content .section > .section-heading h2, .content .attendance-log > .section-heading h2, .content .attendance-today > .eyebrow { font-size: 1.0625rem; font-weight: 500; letter-spacing: -.02em; color: var(--text); }
+.eyebrow { gap: 0; font-size: .8125rem; font-weight: 420; letter-spacing: 0; }
+.eyebrow::before, .stat-strip span::before, .list-title::before, .admin-workspace h3::before { display: none; }
+.pill:not(.green, .red, .ok, .bad)::before, .tag:not(.green, .bad)::before { display: none; }
+.page-intro { font-size: .875rem; line-height: 1.5; }
+
+/* Groups are separated by space, never by a rule. */
+.content .group-label { margin: 28px 4px 8px; padding-top: 0; border-top: 0; font-size: .8125rem; font-weight: 420; }
+
+/* Panes: the parts that floated on the canvas join the others. One pane per section, 16px corners, a hairline rim. */
+.content .attendance-today, .content .attendance-log { margin-top: 12px; padding: 16px; border-top: 0; border-radius: var(--r); background: var(--pane); box-shadow: inset 0 0 0 1px var(--pane-rim); }
+.content .attendance-today .today-times { margin: 10px 0 0; }
+.content .attendance-log > .section-heading { margin-bottom: 8px; }
+.log-table-wrap { border-top: 0; }
+.content .empty-card:not(:is(.section, .card, .attendance-log, .attendance-today, .dialog) .empty-card),
+.content .request-list:not(:is(.section, .card) .request-list) { margin-top: 12px; padding: 16px; border-radius: var(--r); background: var(--pane); box-shadow: inset 0 0 0 1px var(--pane-rim); }
+.content .request-list:not(:is(.section, .card) .request-list) { padding-block: 4px; }
+
+/* Counts inside a pane are plain figures, not boxes in a box. A chosen filter is ink at 7%; zero counts fade back. */
+.content .stat-strip { gap: 4px; }
+.content .stat-strip > a, .content .stat-strip > button, .content .stat-strip > :first-child { gap: 8px; padding: 10px 12px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); box-shadow: none; cursor: pointer; transition: background-color 160ms var(--ease); }
+.content .stat-strip span { font-size: .8125rem; font-weight: 420; color: var(--muted); }
+.content .stat-strip > button.is-picked { background: var(--soft); }
 .content .stat-strip > button.is-picked strong { opacity: 1; }
-.content .stat-strip > button:active { transform: scale(.97); }
+.content .stat-strip > :is(a, button):active { background: var(--soft); }
+@media (hover: hover) { .content .stat-strip > :is(a, button):hover { background: var(--soft); } }
+
+/* Actions: secondary ones are text links; links that go somewhere carry an arrow. The one ink pill stays the .btn. */
+.text-button, .section-heading > a { position: relative; min-height: var(--hit); padding: 0 4px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font-size: .875rem; font-weight: 500; transition: opacity 160ms var(--ease); }
+.text-button:hover, .text-button:active, .section-heading > a:hover, .section-heading > a:active { background: transparent; opacity: .6; }
+a.text-button::after, .section-heading > a::after, a.link-arrow::after { content: ''; position: static; inset: auto; width: 14px; height: 14px; flex: none; background: currentColor; -webkit-mask: var(--arrow) center / contain no-repeat; mask: var(--arrow) center / contain no-repeat; }
+.link-arrow { display: inline-flex; align-items: center; gap: 4px; min-height: var(--hit); color: var(--text); font-size: .9375rem; font-weight: 500; }
+.message-cards .text-button { color: var(--muted); }
+
+/* The clock panel: dark only when clocking in is the action. Off (clocking in turned off) and at work are plain panes. */
+.clock-panel { border-radius: var(--r); }
+.clock-panel[data-state="off"] { --panel-ink: #111110; --panel-muted: #5e5e5e; --panel-line: var(--line); background: var(--pane); box-shadow: inset 0 0 0 1px var(--pane-rim); }
+.clock-panel .link-arrow { color: var(--panel-ink, var(--text)); }
+
+/* Profile: the edit link sits quietly beside the name. */
+.profile-edit.text-button { margin-left: auto; color: var(--muted); }
+
+/* The install hint floats above the dock like the update card, not over the page title. */
+.install-hint { top: auto; bottom: calc(92px + var(--safe-bottom)); max-width: 400px; padding: 10px 6px 10px 16px; border-radius: var(--r); font-size: .8125rem; line-height: 1.4; }
