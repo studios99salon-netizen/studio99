@@ -94,8 +94,7 @@
 }
 /* Base */
 * { box-sizing: border-box; }
-/* `none`, not `contain`: pull to refresh listens passively, so the browser's own overscroll must not move the page at the top. */
-html { min-height: 100%; scroll-padding-block: 24px 120px; background: var(--bg); overscroll-behavior-y: none; }
+html { min-height: 100%; scroll-padding-block: 24px 120px; background: var(--bg); overscroll-behavior-y: contain; }
 body { margin: 0; min-height: 100dvh; background: var(--bg); color: var(--text); line-height: 1.45; -webkit-tap-highlight-color: transparent; }
 /* In the base layer so Tailwind utilities (the dashboard) can override them; app class rules still win. */
 @layer base {
@@ -118,7 +117,7 @@ time,.num { font-variant-numeric: tabular-nums; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Small dot-and-label tag: "▪ Today". */
-.eyebrow { display: inline-flex; align-items: center; gap: 7px; font-size: .6875rem; line-height: 1.2; font-weight: 500; letter-spacing: .01em; color: var(--muted); }
+.eyebrow { display: inline-flex; align-items: center; gap: 7px; font-size: .75rem; line-height: 1.2; font-weight: 500; letter-spacing: .01em; color: var(--muted); }
 .eyebrow::before { content: ''; width: 6px; height: 6px; border-radius: 1.5px; background: currentColor; flex-shrink: 0; }
 
 /* Motion engine (src/motion). The head script sets .motion-boot so animated elements never paint before their start state. */
@@ -140,7 +139,7 @@ time,.num { font-variant-numeric: tabular-nums; }
 @keyframes pull-spin { to { transform: rotate(360deg); } }
 /* The dock: a floating capsule. Other tabs are icons; the current tab opens into a blue capsule with its label.
    --tab-open is the open tab's width, in icon-tab widths (Layout.tsx reads it to place the capsule). */
-.tabbar { --tab-pad: 6px; --tab-open: 2.35fr; position: fixed; inset-inline: calc(14px + var(--safe-left)) calc(14px + var(--safe-right)); bottom: calc(12px + var(--safe-bottom)); z-index: 20; display: grid; grid-template-columns: repeat(5, 1fr); max-width: 400px; margin-inline: auto; padding: var(--tab-pad); background: var(--white); border-radius: 999px; box-shadow: var(--shadow-float); isolation: isolate; touch-action: none; user-select: none; -webkit-user-select: none; will-change: transform; transition: grid-template-columns 300ms var(--ease), transform 280ms var(--ease-spring), opacity 200ms var(--ease); }
+.tabbar { --tab-pad: 6px; --tab-open: 2.35fr; position: fixed; inset-inline: calc(14px + var(--safe-left)) calc(14px + var(--safe-right)); bottom: calc(12px + var(--safe-bottom)); z-index: 20; display: grid; grid-template-columns: repeat(5, 1fr); max-width: 400px; margin-inline: auto; padding: var(--tab-pad); background: var(--white); border-radius: 999px; box-shadow: var(--shadow-float); isolation: isolate; touch-action: none; user-select: none; -webkit-user-select: none; transition: grid-template-columns 300ms var(--ease), transform 280ms var(--ease-spring), opacity 200ms var(--ease); }
 .tabbar[data-active="0"] { grid-template-columns: var(--tab-open) 1fr 1fr 1fr 1fr; }
 .tabbar[data-active="1"] { grid-template-columns: 1fr var(--tab-open) 1fr 1fr 1fr; }
 .tabbar[data-active="2"] { grid-template-columns: 1fr 1fr var(--tab-open) 1fr 1fr; }
@@ -229,7 +228,7 @@ time,.num { font-variant-numeric: tabular-nums; }
 }
 
 /* Dot-and-label status tags. Colour lives in the dot; the label stays ink. */
-.pill,.tag { display: inline-flex; align-items: center; gap: 6px; border-radius: var(--pill); padding: 4px 10px 4px 9px; font-size: .6875rem; line-height: 1.3; font-weight: 500; letter-spacing: .01em; background: var(--bg); color: var(--text); white-space: nowrap; box-shadow: inset 0 0 0 1px var(--line); }
+.pill,.tag { display: inline-flex; align-items: center; gap: 6px; border-radius: var(--pill); padding: 4px 10px 4px 9px; font-size: .75rem; line-height: 1.3; font-weight: 500; letter-spacing: .01em; background: var(--bg); color: var(--text); white-space: nowrap; box-shadow: inset 0 0 0 1px var(--line); }
 .pill::before,.tag::before { content: ''; width: 6px; height: 6px; border-radius: 1.5px; background: var(--faint); flex-shrink: 0; }
 .pill.green::before,.tag.green::before { background: var(--ok); }
 .pill.red::before,.tag.bad::before { background: var(--bad); }
@@ -270,7 +269,7 @@ time,.num { font-variant-numeric: tabular-nums; }
 .today-times { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); margin: 22px 0; padding: 14px 0; border-block: 1px solid var(--panel-line, var(--line)); }
 .today-times > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding-inline: 12px; border-left: 1px solid var(--panel-line, var(--line)); }
 .today-times > div:first-child { padding-left: 0; border-left: 0; }
-.today-times dt { font-size: .6875rem; color: var(--panel-muted, var(--muted)); font-weight: 500; letter-spacing: .01em; }
+.today-times dt { font-size: .75rem; color: var(--panel-muted, var(--muted)); font-weight: 500; letter-spacing: .01em; }
 .today-times dd { font-size: 1.375rem; font-weight: 400; font-variant-numeric: tabular-nums; letter-spacing: -.03em; overflow-wrap: anywhere; }
 .today-times dd.empty { opacity: .38; }
 .clock-panel .today-times:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
@@ -286,7 +285,7 @@ time,.num { font-variant-numeric: tabular-nums; }
 .stat-strip > a,.stat-strip > button { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; padding: 4px 16px 8px; border: 0; border-left: 1px solid var(--line); background: transparent; color: var(--text); text-align: left; }
 .stat-strip > :first-child { border-left: 0; padding-left: 0; }
 .stat-strip strong { font-size: 2.5rem; font-weight: 400; line-height: .9; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
-.stat-strip span { display: inline-flex; align-items: center; gap: 6px; font-size: .6875rem; font-weight: 500; color: var(--muted); }
+.stat-strip span { display: inline-flex; align-items: center; gap: 6px; font-size: .75rem; font-weight: 500; color: var(--muted); }
 .stat-strip span::before { content: ''; width: 6px; height: 6px; border-radius: 1.5px; background: var(--faint); }
 .stat-strip > :not(.accent,.ok,.bad) strong { opacity: .28; }
 .stat-strip .accent span::before { background: var(--accent-text); }
@@ -370,7 +369,7 @@ time,.num { font-variant-numeric: tabular-nums; }
 /* The log is pure editorial: hairlines only, no card. */
 .log-table-wrap { min-width: 0; overflow-x: auto; border-top: 1px solid var(--accent); }
 .log-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.log-table th { text-align: left; color: var(--muted); font-size: .6875rem; font-weight: 500; letter-spacing: .01em; padding: 10px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.log-table th { text-align: left; color: var(--muted); font-size: .75rem; font-weight: 500; letter-spacing: .01em; padding: 10px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .log-table td { padding: 14px 10px; font-size: .875rem; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: top; }
 .log-table th:first-child,.log-table td:first-child { padding-left: 0; }
 .log-table th:last-child,.log-table td:last-child { padding-right: 0; text-align: right; }
@@ -387,7 +386,7 @@ time,.num { font-variant-numeric: tabular-nums; }
 .segmented button { display: inline-flex; flex-wrap: wrap; align-content: center; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 40px; padding: 6px 10px; border: 0; border-radius: var(--pill); background: transparent; color: var(--muted); font-size: .8125rem; font-weight: 500; overflow-wrap: anywhere; transition: background-color 180ms var(--ease), color 180ms var(--ease); }
 .segmented button:hover { color: var(--text); }
 .segmented button.selected { background: var(--primary); color: var(--on-primary); }
-.chip-count { min-width: 20px; padding: 0 6px; border-radius: var(--pill); background: var(--subtle); color: inherit; font-size: .6875rem; font-weight: 500; line-height: 20px; font-variant-numeric: tabular-nums; }
+.chip-count { min-width: 20px; padding: 0 6px; border-radius: var(--pill); background: var(--subtle); color: inherit; font-size: .75rem; font-weight: 500; line-height: 20px; font-variant-numeric: tabular-nums; }
 .selected .chip-count { background: var(--white); color: var(--brand-blue-deep); }
 .list-title { margin: 28px 0 12px; }
 .request-list { display: flex; flex-direction: column; list-style: none; padding: 0; margin: 0; }
@@ -472,7 +471,7 @@ button.goal-check::after { content: ''; position: absolute; inset: -8px; }
 .settings-list span { flex: 1; }
 .settings-list svg { color: var(--muted); }
 .settings-list .danger,.settings-list .danger svg { color: var(--bad); }
-.profile-footnote { display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--faint); font-size: .6875rem; margin-top: 40px; text-align: center; }
+.profile-footnote { display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--faint); font-size: .75rem; margin-top: 40px; text-align: center; }
 /* Profile rows that show a value (Email, Branch, App version) and the Devices, Help and Privacy pages. */
 .settings-list > .setting-row { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 12px 0; font-size: .9375rem; letter-spacing: -.01em; }
 .settings-list .setting-value { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
@@ -630,7 +629,7 @@ textarea { display: block; min-height: 96px; resize: vertical; line-height: 1.45
 .stat:first-child,.stats:not(.four) > .stat:nth-child(odd) { border-left: 0; padding-left: 0; }
 .stats:not(.four) > .stat:nth-child(n+3) { border-top: 1px solid var(--line); }
 .stat b { font-size: 2.25rem; font-weight: 400; line-height: .9; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
-.stat span { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .6875rem; font-weight: 500; }
+.stat span { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: .75rem; font-weight: 500; }
 .stat span::before { content: ''; width: 6px; height: 6px; border-radius: 1.5px; background: var(--faint); }
 .stat.ok span::before { background: var(--ok); }
 .stat.accent span::before { background: var(--accent-text); }
@@ -680,7 +679,7 @@ textarea { display: block; min-height: 96px; resize: vertical; line-height: 1.45
 .load-more { width: 100%; }
 .system-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin: 0; }
 .system-grid div { display: flex; flex-direction: column; gap: 2px; }
-.system-grid dt { font-size: .6875rem; color: var(--muted); }
+.system-grid dt { font-size: .75rem; color: var(--muted); }
 .system-grid dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
 .system-card .pill { align-self: flex-start; }
 
@@ -693,7 +692,7 @@ textarea { display: block; min-height: 96px; resize: vertical; line-height: 1.45
 .employee-table-wrap { margin: 0 0 20px; overflow-x: auto; }
 .employee-table { width: 100%; margin: 0; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
 .employee-table th,.employee-table td { padding: 14px 10px; text-align: left; vertical-align: middle; font-weight: 400; font-size: .875rem; }
-.employee-table thead th { padding-block: 12px; color: var(--muted); font-size: .6875rem; font-weight: 500; letter-spacing: .01em; white-space: nowrap; }
+.employee-table thead th { padding-block: 12px; color: var(--muted); font-size: .75rem; font-weight: 500; letter-spacing: .01em; white-space: nowrap; }
 .employee-table tbody tr > * { box-shadow: inset 0 1px 0 var(--line); }
 .employee-table :is(th,td):first-child { padding-left: 0; }
 .employee-table :is(th,td):last-child { padding-right: 0; }
@@ -723,7 +722,7 @@ textarea { display: block; min-height: 96px; resize: vertical; line-height: 1.45
   .employee-table td[data-label] > .link { align-self: flex-start; padding-inline: 0; }
   .employee-table tbody th,.employee-table td[data-label="Progress"],.employee-actions { grid-column: 1 / -1; }
   .employee-table td[data-label] { display: flex; flex-direction: column; gap: 2px; text-align: left; }
-  .employee-table td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: .6875rem; font-weight: 500; }
+  .employee-table td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: .75rem; font-weight: 500; }
   .employee-table td.num { font-size: 1rem; }
   .employee-actions { display: flex; gap: 4px; margin: 0 -6px -6px; text-align: left; }
 }
@@ -1287,7 +1286,7 @@ select:not([multiple]) { -webkit-appearance: none; appearance: none; padding-rig
 .cb header .wordmark { font-size: 1.1875rem; }
 /* Messages: a bell with a count on Home, a dot on the Home tab, and the newest unread notes as cards. */
 .home-bell { position: relative; background: var(--pane); box-shadow: inset 0 0 0 1px var(--line); }
-.badge-count { position: absolute; top: -2px; right: -2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--primary); color: var(--on-primary); font-size: .6875rem; font-weight: 500; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--bg); }
+.badge-count { position: absolute; top: -2px; right: -2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--primary); color: var(--on-primary); font-size: .75rem; font-weight: 500; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--bg); }
 .tab-icon { position: relative; }
 .tab-dot { position: absolute; top: 0; right: -2px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 2px var(--pane); }
 .tab.active .tab-dot { background: var(--on-primary); box-shadow: 0 0 0 2px var(--primary); }
@@ -1327,7 +1326,7 @@ b, strong { font-weight: 500; }
 .content .attendance-today .today-times { margin: 10px 0 0; }
 .content .attendance-log > .section-heading { margin-bottom: 8px; }
 .log-table-wrap { border-top: 0; }
-.content .empty-card:not(:is(.section, .card, .attendance-log, .attendance-today, .dialog) .empty-card),
+.content .empty-card:not(:is(.section, .card, .attendance-log, .attendance-today, .dialog, .admin-columns > section, .work-locations, .request-list, .cb-pane) .empty-card),
 .content .request-list:not(:is(.section, .card) .request-list) { margin-top: 12px; padding: 16px; border-radius: var(--r); background: var(--pane); box-shadow: inset 0 0 0 1px var(--pane-rim); }
 .content .request-list:not(:is(.section, .card) .request-list) { padding-block: 4px; }
 
@@ -1357,3 +1356,50 @@ a.text-button::after, .section-heading > a::after, a.link-arrow::after { content
 
 /* The install hint floats above the dock like the update card, not over the page title. */
 .install-hint { top: auto; bottom: calc(92px + var(--safe-bottom)); max-width: 400px; padding: 10px 6px 10px 16px; border-radius: var(--r); font-size: .8125rem; line-height: 1.4; }
+
+/* ── The quiet layer, part two: team management (/admin) and the dashboard's shared sections ── */
+
+/* Labels under figures and table headings are plain 13px grey text; no coloured dots (the label carries the meaning). */
+.stat span, .content .stat-strip span, .today-times dt, .log-table th, .employee-table thead th, .db-stats dt { font-size: .8125rem; font-weight: 420; letter-spacing: 0; }
+.stat span::before, .db-stats dt::before { display: none; }
+
+/* Sub-navigation: quiet grey text, the current section in ink at 7%. No outlined pills. */
+.subnav a { border: 0; padding: 0 14px; color: var(--muted); font-weight: 500; }
+.subnav a:hover { background: transparent; color: var(--text); }
+.subnav a.active, .subnav a[aria-current="page"] { background: var(--soft); border-color: transparent; color: var(--text); }
+
+/* Figures sit in one pane, hairlines between them inside it. */
+.content .stats { margin: 12px 0; padding: 0 16px; border: 0; border-radius: var(--r); background: var(--pane); box-shadow: inset 0 0 0 1px var(--pane-rim); }
+
+/* Lists and tables that sat on the canvas become panes; the short heading above each reads as a group label. */
+.content .admin-workspace ul.list, .content .employee-table-wrap, .content .admin-columns > section, .content .work-locations { margin: 0 0 12px; padding: 0 16px; border-radius: var(--r); background: var(--pane); box-shadow: inset 0 0 0 1px var(--pane-rim); }
+.content :is(.admin-columns > section, .work-locations) { padding: 16px; }
+.content :is(.admin-columns > section, .work-locations) ul.list { margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+.content .employee-table-wrap { padding: 0 8px; }
+.content .admin-workspace h3:not(.card h3), .content .admin-workspace .list-title { display: block; margin: 24px 4px 8px; font-size: .8125rem; font-weight: 420; letter-spacing: 0; color: var(--muted); }
+.content .admin-columns > section > .section-heading h2, .content .work-locations > h2, .content .work-locations > .section-heading h2 { font-size: 1.0625rem; font-weight: 500; letter-spacing: -.02em; color: var(--text); }
+.content .admin-columns > section > .section-heading h2::before { display: none; }
+
+/* Dashboard sections (People, History): a pane with its title inside, not a rule across the canvas. */
+.db-section { padding: 20px; border-top: 0; border-radius: var(--cb-radius, 12px); background: var(--cb-glass, var(--pane)); box-shadow: inset 0 0 0 1px var(--cb-rim, var(--line)); }
+.db-section-label h2.eyebrow { font-size: 1.0625rem; font-weight: 500; letter-spacing: -.02em; color: var(--text); }
+
+/* Privacy and help: each list of points is one pane under its group label. */
+.content .info-list:not(:is(.section, .card, .dialog) .info-list) { margin: 0 0 12px; padding: 0 16px; border-radius: var(--r); background: var(--pane); box-shadow: inset 0 0 0 1px var(--pane-rim); }
+.content .info-list > li + li { box-shadow: inset 0 1px 0 var(--line); }
+.info-list a { color: var(--text); }
+/* Inside a pane: the first phone row needs no rule above it, and a plain note at the start of a row of links lines up
+   with the links' text instead of being clipped by their negative margin. */
+.content .employee-table tbody tr:first-child { border-top: 0; }
+.content .list { overflow: visible; }
+.person .actions > :not(.link, button):first-child { margin-left: 6px; }
+/* Every pane title is the same 17px medium; a form's hairline tool button sizes to its label instead of filling the pane. */
+.content :is(.card, .section) > :is(h2, h3):first-child, .content .card > .section-heading h2, .content .admin-workspace .card h3 { font-size: 1.0625rem; font-weight: 500; letter-spacing: -.02em; line-height: 1.3; }
+.content .card .btn.secondary:not(.compact) { width: auto; align-self: flex-start; min-height: 40px; padding: 8px 18px; font-size: .875rem; }
+/* The privacy contact is a pane like the lists around it. Sign-in and onboarding sit on the plain warm canvas: no dot grid
+   (doubled class so it beats the dashboard stylesheet whichever loads last). */
+.content .privacy-contact { margin: 0 0 12px; padding: 16px; border-radius: var(--r); background: var(--pane); box-shadow: inset 0 0 0 1px var(--pane-rim); }
+.privacy-contact a { color: var(--text); }
+.cb.cb .db-login-screen, .cb.cb .onboard-screen[data-surface="dashboard"] { background-image: none; }
+/* Permission tables: the words carry it (Yes in ink, No in grey); no dots. */
+.db-yes::before, .db-no::before { display: none; }
