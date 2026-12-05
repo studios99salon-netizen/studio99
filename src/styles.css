@@ -8,10 +8,10 @@
  * Principles
  *  1. Show the work: the clock, the times and the day's state are the visuals.
  *  2. One typeface (SF Pro Display / system). Hierarchy from extreme size contrast and ink opacity, not weight.
- *  3. A blue brand on light grey: white panes, #2F5BEA blue for filled controls, #121212 for text, status colours only for meaning.
+ *  3. Warm and quiet: off-white panes on a warm grey canvas, #111110 ink for text and the one primary control, green and red only for meaning (the warm layer at the end).
  *  4. Flat pages: content sits on the canvas, separated by hairlines, space and small ▪ labels — never boxed in cards.
  *  5. Display headings ignite word by word: graphite, ash, then settle into ink (src/motion).
- *  6. Pill controls everywhere; one blue family (blue #2F5BEA, deep #2349C8, light #8AA3FF, mist #E8EDFF) and ink #121212 for text.
+ *  6. Pill controls everywhere; selected states in ink at 7%. Only the wordmark keeps the brand blue.
  *
  * Radii: 14 fields · 24 photos and the camera · 32 the clock panel and sheets · pill buttons and navigation.
  * Rounded surfaces are only for things that float or frame live content; everything else is flat.
@@ -638,8 +638,8 @@ textarea { display: block; min-height: 96px; resize: vertical; line-height: 1.45
 .thumb img { width: 100%; height: 100%; object-fit: cover; }
 .attendance-photos { display: flex; flex-wrap: wrap; gap: 4px; max-width: 84px; }
 .admin-columns { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px 24px; align-items: start; }
-.admin-columns > section { min-width: 0; }
-.admin-columns > section > h2 { margin-bottom: 12px; }
+.admin-columns > :is(section, .branch-settings) { min-width: 0; }
+.admin-columns > section > h2,.work-locations > h2 { margin-bottom: 12px; }
 .coordinate-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
 .when-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
 .when-fields > label:first-child { grid-column: 1 / -1; }
@@ -1085,85 +1085,164 @@ textarea { display: block; min-height: 96px; resize: vertical; line-height: 1.45
 
 
 /*
- * ── The Corbel layer: the employee app in the dashboard's visual language (light only) ──
- * A cool light-grey canvas, each section in a white rounded pane, a white dock with a blue pill, tile-style counts and white pill
- * secondary controls. Overrides the flat rules above; the screens themselves are unchanged.
+ * ── The warm layer: the employee app (and so the Android app) in the dashboard's quiet language (light only) ──
+ * Warm neutrals and near-black, the same tokens as the dashboard's `.cb` (corbel.css): off-white panes on a warm grey
+ * canvas, #111110 ink, one near-black primary per view, selected states in ink at 7%, green and red only for meaning.
+ * Kept fast for budget phones: solid panes on a flat canvas (no blur, no fixed or animated background), hairlines
+ * instead of shadows, one expo-out curve and short timings. Overrides the rules above; the screens are unchanged.
  */
 :root {
-  --bg: #f1f3f7;
-  --surface: #f7f8fb;
-  --surface-raised: #ffffff;
-  --pane: rgb(255 255 255 / .74);
-  --pane-rim: rgb(255 255 255 / .92);
-  --pane-shadow: 0 1px 0 rgb(255 255 255 / .8) inset, 0 22px 44px -30px rgb(27 49 146 / .22);
-  --dock-text: #5b6273;
-  --hairline: rgb(20 30 60 / .13);
+  --bg: #f4f3ef;
+  --surface: #f2f1ed;
+  --surface-raised: #fcfcfb;
+  --white: #fcfcfb;
+  --ink-rgb: 17 17 16;
+  --text: #111110;
+  --brand-ink: #111110;
+  --muted: #5e5e5e;
+  --faint: #6b6b68;
+  --line: rgb(17 17 16 / .09);
+  --line-strong: rgb(17 17 16 / .18);
+  --hairline: rgb(17 17 16 / .18);
+  --soft: rgb(17 17 16 / .07);
+  /* The brand blues are re-pointed to ink, so every shared piece that names them follows. Only the wordmark keeps blue. */
+  --brand-blue: #111110;
+  --brand-blue-deep: #111110;
+  --brand-blue-night: #111110;
+  --brand-blue-light: #8a8984;
+  --brand-blue-mist: var(--soft);
+  --brand-mist: #e8e7e2;
+  --brand-night: #111110;
+  --accent: #111110;
+  --accent-text: #111110;
+  --accent-soft: var(--soft);
+  --primary: #111110;
+  --primary-hover: #2b2b29;
+  --on-primary: #fcfcfb;
+  --strong: #111110;
+  --on-strong: #fcfcfb;
+  --ok: #22735c;
+  --ok-bg: #dcefe6;
+  --bad: #b1412a;
+  --bad-bg: #f6e2dc;
+  --pane: #fcfcfb;
+  --pane-rim: rgb(17 17 16 / .09);
+  --pane-shadow: none;
+  --dock-text: #5e5e5e;
+  --scrim: rgb(17 17 16 / .42);
+  --shadow-float: 0 10px 32px rgb(17 17 16 / .08), 0 1px 5px rgb(17 17 16 / .03), 0 0 0 1px rgb(17 17 16 / .06);
+  --shadow-sheet: 0 24px 64px rgb(17 17 16 / .16), 0 1px 5px rgb(17 17 16 / .04);
+  --r-sm: 12px;
+  --r: 16px;
+  --r-lg: 20px;
+  --ease: cubic-bezier(.16, 1, .3, 1);
 }
-body { background: radial-gradient(90vmax 60vmax at 0% -10%, #fbfcff, transparent 60%), radial-gradient(80vmax 60vmax at 110% 110%, #dde5fb, transparent 60%), var(--bg); background-attachment: fixed; }
+body { background: var(--bg); }
+::selection { background: #e8e7e2; color: #111110; }
+:focus-visible { outline-color: #111110; }
+.wordmark b { color: #2f5bea; }
 
-/* Panes: one white rounded surface per section, never nested. */
-.content .section, .content .card { margin: 14px 0 0; padding: 16px; border-top: 0; border-radius: 22px; background: var(--pane); box-shadow: inset 0 0 0 1px var(--pane-rim), var(--pane-shadow); }
+/* Panes: one off-white rounded surface per section, a hairline rim, never nested, no shadow. */
+.content .section, .content .card { margin: 12px 0 0; padding: 16px; border-top: 0; border-radius: var(--r); background: var(--pane); box-shadow: inset 0 0 0 1px var(--pane-rim); }
 .content .section .card, .content .card .card, .content .section .section { margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; }
 .content .section > .section-heading, .content .attendance-log > .section-heading { min-height: 32px; padding-top: 0; border-top: 0; margin-bottom: 12px; }
 .content .settings-list.card { gap: 0; padding: 2px 16px; }
 .content .profile-card.card { padding: 18px; }
 
-/* Plain section titles instead of dot labels: easier to scan. */
-.content .section > .section-heading h2, .content .attendance-log > .section-heading h2 { font-size: .9375rem; font-weight: 600; letter-spacing: -.01em; color: var(--text); }
+/* Plain section titles at medium weight; hierarchy from size and grey, not weight. */
+.content .section > .section-heading h2, .content .attendance-log > .section-heading h2 { font-size: .9375rem; font-weight: 500; letter-spacing: -.01em; color: var(--text); }
 .content .section > .section-heading h2::before, .content .attendance-log > .section-heading h2::before { display: none; }
 .content .group-label { margin: 26px 6px 8px; }
 .content .group-label::before { display: none; }
-
-/* Titles: Corbel's tighter, semibold scale. */
-.content h1 { font-size: clamp(2rem, 8.6vw, 2.625rem); font-weight: 600; letter-spacing: -.035em; }
+.content h1 { font-size: clamp(2rem, 8.6vw, 2.625rem); font-weight: 500; letter-spacing: -.04em; }
 .page-header { min-height: 56px; margin-bottom: 12px; }
 
-/* Counts as tiles: blue, white, mist. */
+/* The clock panel: clock in is the one dark surface (the action that matters), at work is a plain pane, the day done a
+   quiet warm grey. The button inverts against its panel. */
+.clock-panel { border-radius: var(--r-lg); }
+.clock-panel[data-state="out"] { --panel-ink: #fcfcfb; --panel-muted: rgb(252 252 251 / .7); --panel-line: rgb(252 252 251 / .16); background: #111110; }
+.clock-panel[data-state="in"] { --panel-ink: #111110; --panel-muted: #5e5e5e; --panel-line: var(--line); background: var(--pane); box-shadow: inset 0 0 0 1px var(--pane-rim); }
+.clock-panel[data-state="done"] { --panel-ink: #111110; --panel-muted: #5e5e5e; --panel-line: rgb(17 17 16 / .1); background: #e8e7e2; }
+.clock-panel[data-state] .btn { background: #111110; color: #fcfcfb; }
+.clock-panel[data-state] .btn:enabled:hover { background: #2b2b29; }
+.clock-panel[data-state="out"] .btn { background: #fcfcfb; color: #111110; }
+.clock-panel[data-state="out"] .btn:enabled:hover { background: #e8e7e2; }
+.clock-panel[data-state] .btn.secondary, .clock-panel[data-state] .btn.secondary:enabled:hover { background: transparent; color: var(--panel-ink); border-color: var(--panel-line); }
+.clock-panel[data-state] .pill { background: var(--pane); color: #111110; box-shadow: inset 0 0 0 1px var(--line); }
+.clock-panel[data-state="out"] .pill { box-shadow: none; }
+.clock-panel[data-state] .skeleton { background: var(--subtle); }
+.clock-panel[data-state="out"] .skeleton { background: rgb(252 252 251 / .14); }
+
+/* Counts as tiles: off-white with a hairline, figures in ink, zero counts fade back. A picked filter is ink at 7%. */
 .content .stat-strip { gap: 8px; }
-.content .stat-strip > a, .content .stat-strip > button, .content .stat-strip > :first-child { gap: 10px; padding: 14px; border: 0; border-radius: 18px; background: var(--brand-blue-mist); }
-.content .stat-strip > :nth-child(1) { background: var(--brand-blue); color: #ffffff; }
-.content .stat-strip > :nth-child(1) span { color: rgb(255 255 255 / .8); }
-.content .stat-strip > :nth-child(1) span::before { background: #ffffff; }
-.content .stat-strip > :nth-child(2) { background: #ffffff; box-shadow: inset 0 0 0 1px var(--line); }
-.content .stat-strip strong { font-size: 2rem; font-weight: 600; letter-spacing: -.04em; }
-.content .stat-strip > :not(.accent,.ok,.bad) strong { opacity: .4; }
+.content .stat-strip > a, .content .stat-strip > button, .content .stat-strip > :first-child { gap: 10px; padding: 14px; border: 0; border-radius: var(--r-sm); background: var(--pane); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+.content .stat-strip span { color: var(--muted); }
+.content .stat-strip strong { font-size: 2rem; font-weight: 420; letter-spacing: -.045em; }
+.content .stat-strip > :not(.accent,.ok,.bad) strong { opacity: .32; }
+.content .stat-strip > button { cursor: pointer; transition: background-color 160ms var(--ease), transform 260ms var(--ease); }
+.content .stat-strip > button span::before { background: var(--faint); }
+.content .stat-strip > button.is-picked { background: var(--soft); box-shadow: none; }
+.content .stat-strip > button.is-picked strong { opacity: 1; }
+.content .stat-strip > button:active { transform: scale(.97); }
 
-/* The dock: a white pill with a blue indicator. */
-.tabbar { background: rgb(255 255 255 / .82); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .9), 0 0 0 1px rgb(20 30 60 / .06), 0 8px 18px -8px rgb(27 49 146 / .18), 0 24px 44px -20px rgb(27 49 146 / .38); }
-:root[data-perf="lite"] .tabbar { background: rgb(255 255 255 / .97); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.tab-indicator { background: linear-gradient(180deg, #3d68f0, var(--brand-blue) 55%, var(--brand-blue-deep)); }
-.tab.active { color: #ffffff; }
-.tabbar[data-scrub="0"] > .tab:nth-of-type(1),.tabbar[data-scrub="1"] > .tab:nth-of-type(2),.tabbar[data-scrub="2"] > .tab:nth-of-type(3),.tabbar[data-scrub="3"] > .tab:nth-of-type(4),.tabbar[data-scrub="4"] > .tab:nth-of-type(5) { color: #ffffff; }
-.tab:focus-visible { outline-color: var(--brand-blue); }
-.tab.active:focus-visible { outline-color: #ffffff; }
+/* The dock: a solid off-white capsule (no backdrop blur) with the current tab in an ink pill. */
+.tabbar { background: #fcfcfb; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--shadow-float); }
+.tab-indicator { background: #111110; }
+.tab.active, .tabbar[data-scrub="0"] > .tab:nth-of-type(1),.tabbar[data-scrub="1"] > .tab:nth-of-type(2),.tabbar[data-scrub="2"] > .tab:nth-of-type(3),.tabbar[data-scrub="3"] > .tab:nth-of-type(4),.tabbar[data-scrub="4"] > .tab:nth-of-type(5) { color: #fcfcfb; }
+.tab:focus-visible { outline-color: #111110; }
+.tab.active:focus-visible { outline-color: #fcfcfb; }
+@media (hover: hover) { .tab:not(.active):hover { color: #111110; } }
+.tab-dot { box-shadow: 0 0 0 2px #fcfcfb; }
+.tab.active .tab-dot { background: #fcfcfb; box-shadow: 0 0 0 2px #111110; }
 
-/* Secondary controls: white glass pills; selected segments are a white pill on a well. */
-.btn.secondary, .text-button, .chip, .section-heading > a { background: rgb(255 255 255 / .8); border-color: var(--hairline); }
-.btn.secondary:enabled:hover, a.btn.secondary:hover, .text-button:hover, .chip:hover, .section-heading > a:hover { background: #ffffff; }
-.segmented { padding: 3px; background: rgb(20 30 60 / .06); }
-.segmented button.selected { background: #ffffff; color: var(--brand-blue-deep); box-shadow: 0 2px 8px rgb(27 49 146 / .12); }
-.avatar { background: var(--brand-blue-mist); color: var(--brand-blue-deep); box-shadow: inset 0 0 0 1px rgb(47 91 234 / .14); }
-.content input, .content select, .content textarea { background: #ffffff; }
+/* Secondary controls: transparent pills with a hairline. Selected chips, tabs and segments are ink at 7%. */
+.btn.secondary, .text-button, .chip, .section-heading > a, .subnav a { background: transparent; border-color: var(--hairline); }
+.btn.secondary:enabled:hover, a.btn.secondary:hover, .text-button:hover, .chip:hover, .section-heading > a:hover, .subnav a:hover { background: var(--soft); }
+.chip.selected, .subnav a.active { background: var(--soft); border-color: transparent; color: var(--text); }
+.selected .chip-count { background: var(--pane); color: var(--text); }
+.segmented { padding: 3px; background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+.segmented button.selected { background: var(--soft); color: var(--text); box-shadow: none; }
+.avatar { background: var(--soft); color: var(--text); box-shadow: none; }
+.history-icon { background: var(--soft); color: var(--text); }
+.content input, .content select, .content textarea { background: var(--pane); }
+input:focus, select:focus, textarea:focus { border-color: #111110; background: var(--pane); box-shadow: 0 0 0 4px var(--soft); }
+.home-bell { background: var(--pane); box-shadow: inset 0 0 0 1px var(--line); }
+.content :is(.section,.card) .swipe-row-face { background: var(--pane); }
+.message-cards li { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.message-cards .text-button { background: var(--pane); }
 
-/* Guided tour: a soft scrim with a spotlight cut around one part of the screen, and a white card beside it. */
+/* Dialogs and sheets: a plain scrim, no backdrop blur. */
+.dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* Camera: white controls on the warm canvas; a good face position shows in green, with the text label beside it. */
+.camera-topbar .round-button { background: #fcfcfb; color: #111110; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.camera-topbar .round-button[aria-pressed=true] { background: #111110; color: #fcfcfb; }
+.face-guide { box-shadow: 0 0 0 1px rgb(17 17 16 / .5); }
+.camera-frame.good .face-guide { border-color: #7fd6b0; box-shadow: 0 0 0 1px rgb(17 17 16 / .5), 0 0 0 6px rgb(127 214 176 / .35); }
+.camera-status .chip.ok { background: var(--ok-bg); color: var(--ok); }
+
+/* Arrivals: shorter and closer than before, on the one curve. */
+@keyframes row-in { from { opacity: 0; transform: translate3d(0, 6px, 0); } }
+:is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.today-times,.system-grid) > *, .message-cards li, .empty-card, .error, .notice { animation-duration: 260ms; }
+
+/* Guided tour: a soft scrim with a spotlight cut around one part of the screen, and an off-white card beside it. */
 .tour { position: fixed; inset: 0; z-index: 1000; }
 .tour-scrim { position: absolute; inset: 0; width: 100%; border: 0; padding: 0; margin: 0; background: transparent; cursor: default; }
-.tour-spot { position: absolute; left: 0; top: 0; pointer-events: none; box-shadow: 0 0 0 2px rgba(255,255,255,.9), 0 0 0 9999px rgba(15,25,60,.45); }
-.tour-card { position: absolute; box-sizing: border-box; padding: 18px 18px 14px; border-radius: 22px; background: #fff; color: #121212; box-shadow: 0 1px 0 rgba(0,0,0,.04), 0 24px 48px -16px rgba(0,0,0,.35); text-align: left; }
-.tour-card h2 { margin: 2px 0 6px; font-size: 18px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.25; }
-.tour-card p { margin: 0; font-size: 14.5px; line-height: 1.5; color: #4f4f4c; }
-.tour-card .tour-count { font-size: 12px; font-weight: 550; letter-spacing: .02em; color: #8a8a85; }
+.tour-spot { position: absolute; left: 0; top: 0; pointer-events: none; box-shadow: 0 0 0 2px rgb(252 252 251 / .9), 0 0 0 9999px rgb(17 17 16 / .42); }
+.tour-card { position: absolute; box-sizing: border-box; padding: 18px 18px 14px; border-radius: var(--r); background: #fcfcfb; color: #111110; box-shadow: var(--shadow-float); text-align: left; }
+.tour-card h2 { margin: 2px 0 6px; font-size: 18px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.25; }
+.tour-card p { margin: 0; font-size: 14.5px; line-height: 1.5; color: #5e5e5e; }
+.tour-card .tour-count { font-size: 12px; font-weight: 420; letter-spacing: .02em; color: #6b6b68; }
 .tour-actions { display: flex; align-items: center; gap: 6px; margin-top: 16px; }
 .tour-dots { display: flex; gap: 5px; margin-right: auto; }
-.tour-dots i { width: 6px; height: 6px; border-radius: 99px; background: #d3daf0; transition: width .3s cubic-bezier(.22,1,.36,1), background .3s; }
-.tour-dots i.on { width: 18px; background: var(--brand-blue); }
-.tour-actions button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 550; cursor: pointer; }
-.tour-skip { background: transparent; color: #6b6b67; }
-.tour-back { background: #eef1f7; color: #121212; }
-.tour-next { background: var(--brand-blue); color: #fff; padding: 0 18px !important; }
-.tour-actions button:focus-visible { outline: 2px solid var(--brand-blue); outline-offset: 2px; }
-.tour-next:focus-visible { outline-color: var(--brand-blue); box-shadow: 0 0 0 2px #fff inset; }
-@media (hover: hover) { .tour-skip:hover { color: #121212; } .tour-back:hover { background: #e3e8f3; } .tour-next:hover { background: var(--brand-blue-deep); } }
+.tour-dots i { width: 6px; height: 6px; border-radius: 99px; background: #cfcec8; transition: width .26s var(--ease), background-color .26s var(--ease); }
+.tour-dots i.on { width: 18px; background: #111110; }
+.tour-actions button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+.tour-skip { background: transparent; color: #5e5e5e; }
+.tour-back { background: var(--soft); color: #111110; }
+.tour-next { background: #111110; color: #fcfcfb; padding: 0 18px !important; }
+.tour-actions button:focus-visible, .tour-next:focus-visible { outline: 2px solid #111110; outline-offset: 3px; box-shadow: none; }
+@media (hover: hover) { .tour-skip:hover { color: #111110; } .tour-back:hover { background: rgb(17 17 16 / .11); } .tour-next:hover { background: #2b2b29; } }
 /* Dashboard: several logins at once, and one employee's full profile */
 .db-bulk-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; max-height: 46vh; overflow-y: auto; }
 .db-address { display: flex; align-items: center; gap: 8px; font-size: .875rem; }
@@ -1190,7 +1269,7 @@ body { background: radial-gradient(90vmax 60vmax at 0% -10%, #fbfcff, transparen
 .db-header > div:first-child { min-width: min(100%, 15rem); }
 .db-profile-facts + p { margin-top: 16px; }
 /* Dropdowns: the browser's own arrow ignores padding and sits against the rounded edge, so draw ours inside the field. */
-select:not([multiple]) { -webkit-appearance: none; appearance: none; padding-right: 44px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235b6273' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 18px center; background-size: 16px 16px; text-overflow: ellipsis; }
+select:not([multiple]) { -webkit-appearance: none; appearance: none; padding-right: 44px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235e5e5e' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 18px center; background-size: 16px 16px; text-overflow: ellipsis; }
 .month-select select { padding-right: 30px; background-image: none; }
 .cb header .wordmark { font-size: 1.1875rem; }
 /* Messages: a bell with a count on Home, a dot on the Home tab, and the newest unread notes as cards. */

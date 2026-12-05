@@ -72,7 +72,7 @@ function EditContact({ contact, onClose, onSaved }: { contact: PrivacyContact | 
   </Dialog>;
 }
 
-export default function Privacy({ preview = false }: { preview?: boolean }) {
+export default function Privacy({ preview = false, hideHeader = false }: { preview?: boolean; hideHeader?: boolean }) {
   const { user, applyUser } = useAuth();
   const { data, error: loadError, mutate } = usePrivacyInfo(!preview);
   const access = preview ? 'staff' : accessOf(user);
@@ -107,7 +107,7 @@ export default function Privacy({ preview = false }: { preview?: boolean }) {
 
   const docs: LegalDoc[] = ['privacy', 'terms', 'policies', ...(access !== 'staff' ? ['team' as const] : [])];
   return <>
-    <PageHeader title="Privacy" backHref={preview ? '/preview/settings' : '/settings'} />
+    {!hideHeader && <PageHeader title="Privacy" backHref={preview ? '/preview/settings' : '/settings'} />}
     <p className="page-intro">What Studio99 Attendance keeps about you, why, and what you can do about it. Handled under the Digital Personal Data Protection Act, 2023.</p>
     {notice && <p className="notice" role="status">{notice}</p>}
     {error && <p className="error" role="alert">{error}</p>}

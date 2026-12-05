@@ -27,13 +27,12 @@ const NAV: { href: string; label: string; adminOnly?: boolean }[] = [
   { href: '/dashboard/history/', label: 'History & control', adminOnly: true },
 ];
 
-/** Requests, tasks and branches live in the app's team tools; the dock links out to them. */
 const TEAM_TOOLS: { href: string; label: string; icon: LucideIcon; adminOnly?: boolean }[] = [
-  { href: '/admin/requests/', label: 'Requests', icon: Inbox },
-  { href: '/admin/tasks/', label: 'Tasks', icon: ListChecks },
-  { href: '/admin/messages/', label: 'Send a message', icon: MessageSquare },
-  { href: '/admin/sites/', label: 'Branches', icon: MapPin, adminOnly: true },
-  { href: '/settings/privacy/', label: 'Privacy & consent', icon: ShieldCheck },
+  { href: '/dashboard/requests/', label: 'Requests', icon: Inbox },
+  { href: '/dashboard/tasks/', label: 'Tasks', icon: ListChecks },
+  { href: '/dashboard/messages/', label: 'Send a message', icon: MessageSquare },
+  { href: '/dashboard/branches/', label: 'Branches', icon: MapPin, adminOnly: true },
+  { href: '/dashboard/privacy/', label: 'Privacy & consent', icon: ShieldCheck },
 ];
 
 /** The first-visit guide to the dashboard: what each part answers, one sentence each. */
@@ -87,10 +86,13 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
   const onLogin = same(pathname, OLD_DASHBOARD_LOGIN);
   const access = accessOf(user);
   const onboarding = useOnboardingGate(user);
+  const activeTool = TEAM_TOOLS.find((tool) => same(pathname, tool.href));
+  const blockedTool = access === 'manager' && activeTool?.adminOnly;
 
   useEffect(() => {
     if (!onLogin && !loading && !user) router.replace(LOGIN);
-  }, [onLogin, loading, user, router]);
+    if (!loading && blockedTool) router.replace(DASHBOARD);
+  }, [onLogin, loading, user, blockedTool, router]);
 
   if (onLogin) return <Canvas>{children}</Canvas>;
   if (loading || !user) return <Canvas><ShellSkeleton /></Canvas>;
@@ -108,15 +110,16 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
         {/* The dock: a white pill at the left edge on wide screens, a bar at the bottom on phones. */}
         <div className="fixed inset-x-0 bottom-[max(12px,env(safe-area-inset-bottom))] z-40 flex justify-center lg:absolute lg:inset-x-auto lg:bottom-0 lg:left-5 lg:top-0 lg:items-center">
           <m.nav aria-label="Team tools" data-tour="dash-dock"
-            className="relative flex gap-1 rounded-full bg-[var(--cb-dock)] p-1.5 text-[var(--cb-on-dock)] shadow-[var(--cb-shadow-pop)] lg:flex-col lg:p-2"
+            className="relative flex gap-1 rounded-full bg-[var(--cb-dock)] p-1.5 text-[var(--cb-on-dock)] shadow-[var(--cb-shadow-pop)] max-[375px]:gap-0 max-[375px]:px-1 lg:flex-col lg:p-2"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DUR.base, ease: EXPO }}>
-            {TEAM_TOOLS.filter((t) => isAdmin || !t.adminOnly).map((t) => <Link key={t.href} href={t.href} aria-label={t.label} className="cb-dock-btn">
+            {TEAM_TOOLS.filter((t) => isAdmin || !t.adminOnly).map((t) => <Link key={t.href} href={t.href}
+              aria-current={activeTool === t ? 'page' : undefined} aria-label={t.label} className="cb-dock-btn">
               <t.icon size={18} aria-hidden="true" /><span className="cb-tipr">{t.label}</span>
             </Link>)}
             <button type="button" className="cb-dock-btn" onClick={() => startTour('dashboard')} aria-label="Take the tour">
               <CircleHelp size={18} aria-hidden="true" /><span className="cb-tipr">Take the tour</span>
             </button>
-            <span className="mx-1 my-2.5 w-px bg-[var(--cb-line-2)] lg:mx-2.5 lg:my-1 lg:h-px lg:w-auto" aria-hidden="true" />
+            <span className="mx-1 my-2.5 w-px bg-[var(--cb-line-2)] max-[375px]:mx-0 lg:mx-2.5 lg:my-1 lg:h-px lg:w-auto" aria-hidden="true" />
             <button type="button" className="cb-dock-btn" onClick={() => void logout()} aria-label="Sign out">
               <LogOut size={18} aria-hidden="true" /><span className="cb-tipr">Sign out</span>
             </button>
@@ -150,7 +153,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
             fades out and the new one fades in (corbel.css). A fresh <main> also starts scrolled to the top. */}
         <ViewTransition key={pathname} enter="dash-in" exit="dash-out" default="none">
           <main className="cb-scroll min-w-0 flex-1 px-4 pb-[120px] sm:px-6 lg:overflow-y-auto lg:pb-10 lg:pl-[104px] lg:pr-7">
-            {children}
+            {blockedTool ? null : children}
           </main>
         </ViewTransition>
       </div>
