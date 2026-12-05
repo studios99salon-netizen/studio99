@@ -129,7 +129,7 @@ export function PillTabs({ items, value, label }: { items: PillItem[]; value: st
   const cls = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2.5 text-[13.5px] font-medium';
   const inner = (it: PillItem) => <>
     {it.label}
-    {it.count ? <span className="cb-well min-w-5 rounded-full px-1.5 text-center text-[11px] font-medium leading-4">{it.count}</span> : null}
+    {it.count ? <span className="cb-well min-w-5 rounded-full px-1.5 text-center text-[12px] font-medium leading-4">{it.count}</span> : null}
   </>;
   return <nav aria-label={label} className="cb-noscroll min-w-0 max-w-full overflow-x-auto rounded-full">
     <div ref={track} className="relative flex w-max gap-0.5 p-1">
@@ -249,7 +249,7 @@ export function MiniRing({ share, delay }: { share: number; delay: number }) {
       <circle cx="22" cy="22" r="17" fill="none" strokeWidth={5} stroke="var(--cb-well)" />
       <m.circle cx="22" cy="22" r="17" fill="none" strokeWidth={5} stroke="var(--cb-c3)" strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: Math.max(0.001, share) }} transition={{ duration: DUR.draw, ease: EXPO, delay }} />
     </svg>
-    <b className="absolute inset-0 grid place-items-center text-[11px] font-medium"><Count value={share * 100} format={(n) => `${Math.round(n)}%`} /></b>
+    <b className="absolute inset-0 grid place-items-center text-[12px] font-medium"><Count value={share * 100} format={(n) => `${Math.round(n)}%`} /></b>
   </span>;
 }
 
@@ -379,12 +379,12 @@ export function MonthBars({ title, info, labels, cur, prev, years, nowIndex, for
         <div className="absolute inset-0 flex flex-col justify-between" aria-hidden="true">
           {Array.from({ length: 5 }, (_, i) => <div key={i} className="relative h-0 pl-11 max-sm:pl-[38px]">
             <m.i className="block origin-left border-t border-dashed border-[var(--cb-line-2)]" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: DUR.draw, ease: EXPO, delay: step(i, 0.02) }} />
-            <span className="cb-faint absolute -top-2 left-0 w-9 text-right text-[11px] max-sm:w-8"><Count value={max * (1 - i / 4)} format={axis} /></span>
+            <span className="cb-faint absolute -top-2 left-0 w-9 text-right text-[12px] max-sm:w-8"><Count value={max * (1 - i / 4)} format={axis} /></span>
           </div>)}
         </div>
         {avg > 0 && <m.div className="pointer-events-none absolute left-11 right-0 top-0 z-[2] h-0 border-t-[1.5px] border-dashed border-[var(--cb-c4)] max-sm:left-[38px]"
           initial={{ opacity: 0, y: H }} animate={{ opacity: 1, y: H * (1 - avg / max) }} transition={{ duration: DUR.draw, ease: EXPO, delay: entered ? 0 : 0.2 }} aria-hidden="true">
-          <span className="absolute -top-[21px] right-0 rounded-md bg-[var(--cb-sea-soft)] px-[7px] py-px text-[11px] font-semibold text-[var(--cb-sea)]">avg {format(avg)}</span>
+          <span className="absolute -top-[21px] right-0 rounded-md bg-[var(--cb-sea-soft)] px-[7px] py-px text-[12px] font-semibold text-[var(--cb-sea)]">avg {format(avg)}</span>
         </m.div>}
         <div ref={colsRef} role="group" aria-label={`${title}, ${yr}. Use the arrow keys to read each month.`}
           className="absolute inset-y-0 left-11 right-0 grid max-sm:left-[38px]" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}
@@ -396,7 +396,7 @@ export function MonthBars({ title, info, labels, cur, prev, years, nowIndex, for
             <span className="relative h-full w-[min(30px,66%)] overflow-hidden rounded-full">
               <m.span className="cb-lens absolute inset-0 rounded-full" initial={{ y: '100%' }} animate={{ y: `${fillY(v, max)}%` }}
                 transition={entered ? { duration: DUR.base + 0.1, ease: EXPO } : { duration: DUR.draw, ease: EXPO, delay: 0.3 }}>
-                <m.span key={capKey} className="absolute left-1/2 top-[7px] -ml-[5px] h-2.5 w-2.5 rounded-full bg-white shadow-[0_0_0_4px_rgba(255,255,255,.3)]" initial={{ scale: capKey ? 1.6 : 1 }} animate={{ scale: 1 }} transition={{ duration: DUR.base + 0.1, ease: EXPO }} />
+                <m.span key={capKey} className="absolute left-1/2 top-[7px] -ml-[5px] h-2.5 w-2.5 rounded-full bg-[var(--cb-glass)] shadow-[0_0_0_4px_rgba(252,252,251,.3)]" initial={{ scale: capKey ? 1.6 : 1 }} animate={{ scale: 1 }} transition={{ duration: DUR.base + 0.1, ease: EXPO }} />
               </m.span>
             </span>
           </m.div>
@@ -409,7 +409,7 @@ export function MonthBars({ title, info, labels, cur, prev, years, nowIndex, for
                 animate={{ y: `${future(i) ? 96 : fillY(data[i] ?? 0, max)}%` }}
                 transition={{ duration: DUR.draw, ease: EXPO, delay: step(i, entered ? 0.015 : 0.02, 12) }} />
             </span>
-            <m.span className={`absolute -bottom-[25px] text-[11px] transition-colors ${i === shown ? 'font-semibold' : 'cb-faint'}`}
+            <m.span className={`absolute -bottom-[25px] text-[12px] transition-colors ${i === shown ? 'font-semibold' : 'cb-faint'}`}
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DUR.base, ease: EXPO, delay: step(i, 0.015, 12) }}>{month}</m.span>
           </button>)}
           <m.div className="pointer-events-none absolute left-0 top-0 z-[3]" style={{ width: `calc(100% / ${n})` }}
@@ -418,7 +418,7 @@ export function MonthBars({ title, info, labels, cur, prev, years, nowIndex, for
             <m.div className="cb-tip absolute left-1/2 top-0 min-w-[164px] rounded-[var(--cb-radius-sm)] px-3 py-2.5 text-xs" initial={false} animate={{ x: `-${10 + (shown / Math.max(1, n - 1)) * 80}%` }} transition={glide}>
               <p className="mb-[7px] flex items-center justify-between gap-2 font-medium">
                 <span>{labels[shown]} {yr}</span>
-                {future(shown) && <em className="rounded-[5px] bg-white/20 px-1.5 py-px text-[11px] not-italic">Not yet</em>}
+                {future(shown) && <em className="rounded-[5px] bg-[rgba(252,252,251,.2)] px-1.5 py-px text-[12px] not-italic">Not yet</em>}
               </p>
               <dl className="m-0 grid gap-1">
                 {rows.map((row) => <div key={row.label} className="flex justify-between gap-[18px]">
@@ -455,7 +455,7 @@ export function Heatmap({ title, info, rows, rowsShort, cols, data, cell, empty 
   };
   return <div ref={cardRef} className="relative">
     <PaneHeader title={title} info={info}>
-      <div className="cb-faint ml-auto flex items-center gap-1 text-[11px]" aria-hidden="true">
+      <div className="cb-faint ml-auto flex items-center gap-1 text-[12px]" aria-hidden="true">
         <span className="mx-[3px]">0</span>
         {[0, 1, 2, 3, 4].map((l) => <i key={l} className={`h-3.5 w-3.5 rounded ${l >= 3 ? 'max-sm:hidden' : ''}`} style={{ background: `var(--cb-heat-${l})` }} />)}
         <span className="mx-[3px]">{max}</span>
@@ -464,9 +464,9 @@ export function Heatmap({ title, info, rows, rowsShort, cols, data, cell, empty 
     <div className="grid grid-cols-[112px_repeat(7,minmax(0,1fr))] items-center gap-[7px] max-md:grid-cols-[56px_repeat(7,minmax(0,1fr))] max-md:gap-[5px]" role="img"
       aria-label={busiest && busiest.v > 0 ? `Most common: ${rows[busiest.r]} on ${cols[busiest.c]}, ${busiest.v} times.` : empty ?? title} onPointerLeave={() => setHot(null)}>
       <span />
-      {cols.map((d) => <span key={d} className="cb-faint text-center text-[11px]">{d}</span>)}
+      {cols.map((d) => <span key={d} className="cb-faint text-center text-[12px]">{d}</span>)}
       {data.map((row, r) => <div key={r} className="contents">
-        <span className="cb-faint whitespace-nowrap text-[11px]"><span className="max-md:hidden">{rows[r]}</span><span className="md:hidden">{rowsShort[r]}</span></span>
+        <span className="cb-faint whitespace-nowrap text-[12px]"><span className="max-md:hidden">{rows[r]}</span><span className="md:hidden">{rowsShort[r]}</span></span>
         {row.map((v, c) => <span key={c} className="h-8 max-md:h-[26px]" onPointerEnter={(e) => show(r, c, e.currentTarget)}>
           <m.i className="block h-full rounded-[var(--cb-radius-xs)] max-md:rounded-[4px]"
             style={{ background: `var(--cb-heat-${level(v)})`, boxShadow: hot && hot.r === r && hot.c === c ? '0 0 0 2px var(--cb-surface), 0 0 0 3.5px var(--cb-primary)' : undefined, transition: 'background-color .26s, box-shadow .16s' }}
@@ -538,5 +538,5 @@ export function Donut({ title, info, total, totalFoot, parts }: {
 }
 
 export function Avatar({ name, size = 32, style }: { name: string; size?: number; style?: CSSProperties }) {
-  return <span className="cb-av" style={{ width: size, height: size, fontSize: size <= 28 ? 11 : 12, ...style }} aria-hidden="true">{initialsOf(name)}</span>;
+  return <span className="cb-av" style={{ width: size, height: size, fontSize: 12, ...style }} aria-hidden="true">{initialsOf(name)}</span>;
 }

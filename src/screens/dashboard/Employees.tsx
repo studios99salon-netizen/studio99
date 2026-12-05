@@ -117,7 +117,7 @@ export default function Employees() {
     <DashHeader eyebrow="Employees" title={shownMonth ? monthLabel(shownMonth) : 'Employees'}>
       <label><span className="sr-only">Month</span><input className="db-month" type="month" value={shownMonth} onChange={(e) => e.target.value && setMonth(e.target.value)} /></label>
       <button className="btn primary compact" onClick={() => { setNotice(null); setAdding('one'); }}><Icon name="plus" size={16} />Add employee</button>
-      <button className="btn secondary compact" onClick={() => { setNotice(null); setAdding('several'); }}>Add several</button>
+      <button className="cb-link" onClick={() => { setNotice(null); setAdding('several'); }}>Add several</button>
     </DashHeader>
 
     {notice && <p className="notice" role="status">{notice}</p>}
