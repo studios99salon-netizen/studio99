@@ -1,16 +1,16 @@
 {
-  "version": "1.24",
-  "build": 25,
-  "published": "2026-12-03T15:41:46.672Z",
+  "version": "1.25",
+  "build": 26,
+  "published": "2026-12-05T05:09:28.386Z",
   "notes": [
-    "New blue look, light theme and a quick guided tour"
+    "Studio99 now opens at dashboard.salon99.studio. Sign in again after updating."
   ],
   "minBuild": 0,
   "signer": "7c47d69a1ad711322feef797e4b0cbd630946fd8b0c4b60b745b965a26012969",
   "apk": {
-    "file": "studio99-1.24-25.apk",
-    "sha256": "d9a52c4942646dcfbd23860fa453e008fc0b2da2118da1eb0a90a744e16613e5",
-    "size": 22466454
+    "file": "studio99-1.25-26.apk",
+    "sha256": "27cab13448fc43f333a4ec2dc65bbeac5485049e9746c6030c8e128cfce010c5",
+    "size": 22485614
   },
   "releases": [
     {
@@ -92,6 +92,14 @@
       "published": "2026-12-03T15:41:46.672Z",
       "notes": [
         "New blue look, light theme and a quick guided tour"
+      ]
+    },
+    {
+      "version": "1.25",
+      "build": 26,
+      "published": "2026-12-05T05:09:28.386Z",
+      "notes": [
+        "Studio99 now opens at dashboard.salon99.studio. Sign in again after updating."
       ]
     }
   ]
