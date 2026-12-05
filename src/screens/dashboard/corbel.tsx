@@ -13,24 +13,29 @@ import {
 } from 'react';
 import { AnimatePresence, animate, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform } from 'motion/react';
 import * as m from 'motion/react-m';
-import { ArrowUp, Info } from 'lucide-react';
+import { ArrowRight, ArrowUp, Info } from 'lucide-react';
 
-/* Motion vocabulary: things arrive fast and settle long, with no overshoot. */
+/*
+ * Motion vocabulary, the same as corbel.css: one expo-out curve (starts fast, settles slowly, no overshoot) and short
+ * durations. A page arrives in one go, in well under half a second; charts take a little longer to draw. Staggers are
+ * tiny and capped, so the last item never waits, and nothing animates but opacity and transform (plus SVG strokes).
+ */
 export const EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
-const IN_OUT: [number, number, number, number] = [0.65, 0, 0.35, 1];
-export const CALM: [number, number, number, number] = [0.22, 1, 0.36, 1];
+export const DUR = { fast: 0.16, base: 0.26, draw: 0.6 } as const;
+/** The delay for item `i` of a group: a small step, capped so a long list still lands together. */
+export const step = (i: number, gap = 0.03, cap = 6) => Math.min(i, cap) * gap;
 
 const fillY = (v: number, max: number) => (max > 0 ? (1 - Math.min(1, v / max)) * 100 : 100);
 const initialsOf = (name: string) => name.replace(/&/g, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join('') || '?';
 
 /** A figure that counts up to its value, through a formatter, from wherever it is. */
-function Count({ value, format, duration = 1.2, delay = 0, className }: { value: number; format: (n: number) => string; duration?: number; delay?: number; className?: string }) {
+function Count({ value, format, duration = DUR.draw, delay = 0, className }: { value: number; format: (n: number) => string; duration?: number; delay?: number; className?: string }) {
   const reduce = useReducedMotion();
   const mv = useMotionValue(0);
   const text = useTransform(mv, (v) => format(v));
   useEffect(() => {
     if (reduce) { mv.set(value); return; }
-    const c = animate(mv, value, { duration, delay, ease: [0.33, 1, 0.68, 1] });
+    const c = animate(mv, value, { duration, delay, ease: EXPO });
     return () => c.stop();
   }, [value, duration, delay, reduce, mv]);
   return <m.span className={className}>{text}</m.span>;
@@ -67,15 +72,15 @@ function Segmented<T extends string>({ items, value, onChange, label, small = fa
     onChange(next.id);
     e.currentTarget.querySelectorAll('button')[n]?.focus();
   };
-  return <div role="group" aria-label={label} onKeyDown={onKey} className="cb-well relative inline-grid auto-cols-fr grid-flow-col rounded-full p-[3px]">
+  return <div role="group" aria-label={label} onKeyDown={onKey} className="relative inline-grid auto-cols-fr grid-flow-col rounded-full p-[3px] shadow-[inset_0_0_0_1px_var(--cb-line)]">
     <span className="pointer-events-none absolute inset-y-[3px] left-[3px]" style={{ width: `calc((100% - 6px) / ${items.length})` }} aria-hidden="true">
-      <m.span className="block h-full rounded-full bg-[var(--cb-glass-3)] shadow-[0_2px_8px_rgba(0,0,0,.1)]"
-        initial={false} animate={{ x: `${i * 100}%` }} transition={{ duration: 0.5, ease: EXPO }} />
+      <m.span className="block h-full rounded-full bg-[var(--cb-soft)]"
+        initial={false} animate={{ x: `${i * 100}%` }} transition={{ duration: DUR.base, ease: EXPO }} />
     </span>
     {items.map((it) => {
       const on = it.id === value;
       return <button key={it.id} type="button" aria-pressed={on} onClick={() => onChange(it.id)}
-        className={`relative z-[1] inline-flex items-center justify-center whitespace-nowrap rounded-full font-semibold transition-colors ${small ? 'h-7 px-[11px] text-xs' : 'h-8 px-3.5 text-[12.5px]'} ${on ? '' : 'cb-muted hover:text-[var(--cb-text)]'}`}>
+        className={`relative z-[1] inline-flex items-center justify-center whitespace-nowrap rounded-full font-medium transition-colors ${small ? 'h-7 px-[11px] text-xs' : 'h-8 px-3.5 text-[12.5px]'} ${on ? '' : 'cb-muted hover:text-[var(--cb-text)]'}`}>
         {it.label}
       </button>;
     })}
@@ -83,11 +88,12 @@ function Segmented<T extends string>({ items, value, onChange, label, small = fa
 }
 
 /**
- * Navigation tabs with a pill whose two edges travel on their own: it stretches toward the new tab, never scales,
- * and the label turns light exactly at its edge (a clipped copy of the row sits on top).
+ * Navigation tabs: quiet grey labels, the current one in an ink-at-7% pill whose two edges travel on their own, so it
+ * stretches toward the new tab and never scales. A clipped copy of the row sits on top so the label darkens exactly
+ * at the pill's edge.
  */
 export interface PillItem { href: string; label: string; count?: number }
-export function PillTabs({ items, value, label, variant = 'ink' }: { items: PillItem[]; value: string | null; label: string; variant?: 'ink' | 'glass' }) {
+export function PillTabs({ items, value, label }: { items: PillItem[]; value: string | null; label: string }) {
   const track = useRef<HTMLDivElement>(null);
   const l = useMotionValue(0), r = useMotionValue(0), t = useMotionValue(0), b = useMotionValue(0), op = useMotionValue(0);
   const clip = useTransform([l, r, t, b], ([a, c, d, e]) => `inset(${d}px ${c}px ${e}px ${a}px round 999px)`);
@@ -97,17 +103,19 @@ export function PillTabs({ items, value, label, variant = 'ink' }: { items: Pill
     const box = track.current;
     if (!box) return;
     const el = value ? box.querySelector<HTMLElement>(`[data-tab="${CSS.escape(value)}"]`) : null;
-    if (!el || !el.offsetWidth) { animate(op, 0, { duration: 0.2 }); prev.current = null; return; }
+    if (!el || !el.offsetWidth) { animate(op, 0, { duration: DUR.fast }); prev.current = null; return; }
     const W = box.scrollWidth, H = box.offsetHeight;
     const L0 = el.offsetLeft, R0 = W - (el.offsetLeft + el.offsetWidth);
     t.set(el.offsetTop); b.set(H - (el.offsetTop + el.offsetHeight));
     const p = prev.current;
     prev.current = [L0, R0];
-    if (!animated || reduce || !p) { l.set(L0); r.set(R0); animate(op, 1, { duration: p || !animated ? 0 : 0.25 }); return; }
-    animate(op, 1, { duration: 0.2 });
+    if (!animated || reduce || !p) { l.set(L0); r.set(R0); animate(op, 1, { duration: p || !animated ? 0 : DUR.base }); return; }
+    animate(op, 1, { duration: DUR.fast });
+    // The leading edge goes first and the trailing edge follows a beat later, so the pill stretches toward the tab.
     const right = L0 > p[0];
-    animate(l, L0, { duration: right ? 0.55 : 0.36, ease: right ? IN_OUT : CALM });
-    animate(r, R0, { duration: right ? 0.36 : 0.55, ease: right ? CALM : IN_OUT });
+    const lead = { duration: DUR.base, ease: EXPO }, trail = { duration: DUR.base + 0.1, ease: EXPO };
+    animate(l, L0, right ? trail : lead);
+    animate(r, R0, right ? lead : trail);
     el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
   }, [value, reduce, l, r, t, b, op]);
   useLayoutEffect(() => { place(true); }, [place]);
@@ -118,19 +126,18 @@ export function PillTabs({ items, value, label, variant = 'ink' }: { items: Pill
     ro.observe(box);
     return () => ro.disconnect();
   }, [place]);
-  const ink = variant === 'ink';
-  const cls = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2.5 text-[13.5px] font-semibold';
-  const inner = (it: PillItem, copy: boolean) => <>
+  const cls = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2.5 text-[13.5px] font-medium';
+  const inner = (it: PillItem) => <>
     {it.label}
-    {it.count ? <span className={`min-w-5 rounded-full px-1.5 text-center text-[11px] font-bold leading-4 ${copy && ink ? 'bg-white/20' : 'cb-well'}`}>{it.count}</span> : null}
+    {it.count ? <span className="cb-well min-w-5 rounded-full px-1.5 text-center text-[11px] font-medium leading-4">{it.count}</span> : null}
   </>;
-  return <nav aria-label={label} className={`cb-noscroll min-w-0 max-w-full overflow-x-auto rounded-full bg-[var(--cb-glass)] ${ink ? 'shadow-[inset_0_0_0_1px_var(--cb-rim)]' : 'shadow-[inset_0_0_0_1px_var(--cb-rim),var(--cb-shadow)] backdrop-blur-md'}`}>
+  return <nav aria-label={label} className="cb-noscroll min-w-0 max-w-full overflow-x-auto rounded-full">
     <div ref={track} className="relative flex w-max gap-0.5 p-1">
       {items.map((it) => <Link key={it.href} href={it.href} data-tab={it.href} aria-current={it.href === value ? 'page' : undefined}
-        className={`${cls} relative z-[1] transition-colors ${it.href === value ? '' : ink ? 'hover:bg-[var(--cb-well)]' : 'cb-muted hover:text-[var(--cb-text)]'}`}>{inner(it, false)}</Link>)}
+        className={`${cls} cb-muted relative z-[1] transition-colors hover:text-[var(--cb-text)]`}>{inner(it)}</Link>)}
       <m.span aria-hidden="true" style={{ clipPath: clip, opacity: op }}
-        className={`pointer-events-none absolute inset-0 z-[2] flex gap-0.5 p-1 ${ink ? 'bg-[var(--cb-pill)] text-[var(--cb-on-pill)]' : 'bg-[var(--cb-glass-3)]'}`}>
-        {items.map((it) => <span key={it.href} className={cls}>{inner(it, true)}</span>)}
+        className="pointer-events-none absolute inset-0 z-[2] flex gap-0.5 bg-[var(--cb-soft)] p-1 text-[var(--cb-text)]">
+        {items.map((it) => <span key={it.href} className={cls}>{inner(it)}</span>)}
       </m.span>
     </div>
   </nav>;
@@ -138,8 +145,8 @@ export function PillTabs({ items, value, label, variant = 'ink' }: { items: Pill
 
 /** The page title: a plain fade in. */
 export function RiseTitle({ text }: { text: string }) {
-  return <m.h1 className="text-[28px] font-semibold leading-[1.04] tracking-[-0.03em] lg:text-[clamp(28px,2.4vw,38px)]"
-    initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4, ease: 'easeOut' }}>{text}</m.h1>;
+  return <m.h1 className="text-[clamp(32px,3.4vw,52px)] font-normal leading-[1.06] tracking-[-0.03em]"
+    initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DUR.base, ease: EXPO }}>{text}</m.h1>;
 }
 
 /** An odometer: each digit is a rolling strip. */
@@ -148,7 +155,7 @@ export function Odometer({ value }: { value: number }) {
   return <span className="inline-flex h-[1.3em] overflow-hidden leading-[1.3]" aria-hidden="true">
     {[...s].map((ch, i) => /\d/.test(ch)
       ? <span key={s.length - i} className="inline-block h-[1.3em] w-[.6em] overflow-hidden text-center">
-        <m.span className="flex flex-col" initial={false} animate={{ y: `${-Number(ch) * 1.3}em` }} transition={{ duration: 0.9, ease: EXPO }}>
+        <m.span className="flex flex-col" initial={false} animate={{ y: `${-Number(ch) * 1.3}em` }} transition={{ duration: DUR.draw, ease: EXPO }}>
           {'0123456789'.split('').map((d) => <span key={d} className="h-[1.3em]">{d}</span>)}
         </m.span>
       </span>
@@ -156,17 +163,17 @@ export function Odometer({ value }: { value: number }) {
   </span>;
 }
 
-/** A card landing in reading order: up, a touch of scale, settle. */
+/** A pane fading in, a few pixels up, in reading order with a small capped stagger. */
 export function Land({ i = 0, className = '', children, label, tour }: { i?: number; className?: string; children: ReactNode; label?: string; tour?: string }) {
   return <m.section aria-label={label} className={className} data-tour={tour}
-    initial={{ opacity: 0, y: 26, scale: 0.985 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.9, ease: EXPO, delay: 0.05 + i * 0.07 }}>
+    initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: DUR.base, ease: EXPO, delay: step(i) }}>
     {children}
   </m.section>;
 }
 
 export function PaneHeader({ title, info, children }: { title: string; info?: string; children?: ReactNode }) {
   return <header className="mb-3.5 flex min-h-8 flex-wrap items-center gap-x-2.5 gap-y-1">
-    <h2 className="flex items-center gap-1.5 text-[15px] font-semibold tracking-[-0.01em]">{title} {info && <InfoDot text={info} />}</h2>
+    <h2 className="flex items-center gap-1.5 text-[17px] font-medium tracking-[-0.02em]">{title} {info && <InfoDot text={info} />}</h2>
     {children}
   </header>;
 }
@@ -186,25 +193,22 @@ function useSize<T extends HTMLElement>() {
 
 /* ── Figure tiles ─────────────────────────────────────────────────────── */
 
-export type TileTone = 'sky' | 'mint' | 'lemon' | 'coral';
-
-export function KpiTile({ i, tone, label, tip, value, format, foot, more, children }: {
-  i: number; tone: TileTone; label: string; tip: string; value: number; format: (n: number) => string;
+export function KpiTile({ i, label, tip, value, format, foot, more, children }: {
+  i: number; label: string; tip: string; value: number; format: (n: number) => string;
   foot: ReactNode; more?: { href: string; label: string }; children: ReactNode;
 }) {
-  return <m.article className={`cb-tile cb-${tone} grid min-w-0 gap-3 px-5 pb-4 pt-[18px] max-sm:gap-2 max-sm:p-3.5`}
-    initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.6, ease: CALM, delay: 0.27 + i * 0.08 }}
-    whileHover={{ y: -3, transition: { duration: 0.45, ease: CALM } }}>
-    <h2 className="cb-muted flex items-center gap-1.5 text-[12.5px] font-semibold">{label} <InfoDot text={tip} /></h2>
+  return <m.article className="cb-pane grid min-w-0 gap-3 px-5 pb-4 pt-[18px] max-sm:gap-2 max-sm:p-3.5"
+    initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+    transition={{ duration: DUR.base, ease: EXPO, delay: step(i) }}>
+    <h2 className="cb-muted flex items-center gap-1.5 text-[13px]">{label} <InfoDot text={tip} /></h2>
     <div className="flex items-end justify-between gap-3">
       <div className="grid min-w-0 gap-2">
-        <p className="whitespace-nowrap text-[26px] font-semibold leading-[1.1] tracking-[-0.03em] max-sm:text-[22px]"><Count value={value} format={format} duration={1.3} delay={0.45} /></p>
+        <p className="whitespace-nowrap text-[clamp(28px,2.4vw,38px)] font-normal leading-[1.05] tracking-[-0.035em]"><Count value={value} format={format} /></p>
         <div className="cb-faint flex flex-wrap items-center gap-1.5 text-[12.5px]">{foot}</div>
       </div>
       <div className="flex h-11 w-[84px] flex-none items-end justify-end max-sm:hidden" aria-hidden="true">{children}</div>
     </div>
-    {more && <Link href={more.href} className="cb-muted inline-flex w-full items-center gap-1.5 border-t border-dashed border-[var(--cb-line-2)] pt-2.5 text-left text-[12.5px] font-semibold underline decoration-[var(--cb-line-2)] underline-offset-[3px] hover:decoration-current max-sm:text-xs">{more.label}</Link>}
+    {more && <Link href={more.href} className="cb-link min-h-0 w-full border-t border-[var(--cb-line)] pt-2.5 text-[12.5px] max-sm:text-xs">{more.label}<ArrowRight size={13} aria-hidden="true" /></Link>}
   </m.article>;
 }
 
@@ -213,7 +217,7 @@ export function MiniBars({ values, delay }: { values: number[]; delay: number })
   return <span className="flex h-[42px] items-stretch gap-[4px]">
     {values.map((v, i) => <span key={i} className="cb-well relative w-[9px] overflow-hidden rounded-[4px]">
       <m.span className="absolute inset-0 rounded-[4px]" style={{ background: i === values.length - 1 ? 'var(--cb-primary)' : 'var(--cb-c2)' }}
-        initial={{ y: '100%' }} animate={{ y: `${fillY(v * 0.92, max)}%` }} transition={{ duration: 1, ease: EXPO, delay: delay + i * 0.06 }} />
+        initial={{ y: '100%' }} animate={{ y: `${fillY(v * 0.92, max)}%` }} transition={{ duration: DUR.draw, ease: EXPO, delay: delay + step(i, 0.02, 10) }} />
     </span>)}
   </span>;
 }
@@ -233,9 +237,9 @@ export function Spark({ values, delay }: { values: number[]; delay: number }) {
         <stop offset="1" style={{ stopColor: 'var(--cb-c1)', stopOpacity: 0 }} />
       </linearGradient>
     </defs>
-    <m.path d={`${line} L80 40 L4 40 Z`} fill={`url(#${id}g)`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8, delay: delay + 0.6 }} />
-    <m.path d={line} fill="none" stroke="var(--cb-c1)" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.3, ease: IN_OUT, delay }} />
-    <m.circle cx={end[0]} cy={end[1]} r={3.2} fill="var(--cb-surface)" stroke="var(--cb-c1)" strokeWidth={2.2} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ duration: 0.5, ease: CALM, delay: delay + 1.15 }} />
+    <m.path d={`${line} L80 40 L4 40 Z`} fill={`url(#${id}g)`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DUR.base, ease: EXPO, delay: delay + 0.2 }} />
+    <m.path d={line} fill="none" stroke="var(--cb-c1)" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: DUR.draw, ease: EXPO, delay }} />
+    <m.circle cx={end[0]} cy={end[1]} r={3.2} fill="var(--cb-surface)" stroke="var(--cb-c1)" strokeWidth={2.2} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ duration: DUR.base, ease: EXPO, delay: delay + 0.3 }} />
   </svg>;
 }
 
@@ -243,9 +247,9 @@ export function MiniRing({ share, delay }: { share: number; delay: number }) {
   return <span className="relative h-[46px] w-[46px]">
     <svg viewBox="0 0 44 44" className="h-full w-full -rotate-90">
       <circle cx="22" cy="22" r="17" fill="none" strokeWidth={5} stroke="var(--cb-well)" />
-      <m.circle cx="22" cy="22" r="17" fill="none" strokeWidth={5} stroke="var(--cb-c3)" strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: Math.max(0.001, share) }} transition={{ duration: 1.4, ease: IN_OUT, delay }} />
+      <m.circle cx="22" cy="22" r="17" fill="none" strokeWidth={5} stroke="var(--cb-c3)" strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: Math.max(0.001, share) }} transition={{ duration: DUR.draw, ease: EXPO, delay }} />
     </svg>
-    <b className="absolute inset-0 grid place-items-center text-[11px] font-semibold"><Count value={share * 100} format={(n) => `${Math.round(n)}%`} duration={1.4} delay={delay} /></b>
+    <b className="absolute inset-0 grid place-items-center text-[11px] font-medium"><Count value={share * 100} format={(n) => `${Math.round(n)}%`} /></b>
   </span>;
 }
 
@@ -253,7 +257,7 @@ export function Equaliser({ values, delay }: { values: number[]; delay: number }
   return <span className="flex h-[42px] items-stretch gap-[3px]">
     {values.map((v, i) => <span key={i} className="cb-well relative w-[5px] overflow-hidden rounded-[3px]">
       <m.span className="absolute inset-0 rounded-[3px]" style={{ background: i === values.length - 1 ? 'var(--cb-primary)' : 'var(--cb-c2)' }}
-        initial={{ y: '100%' }} animate={{ y: `${fillY(v, 1)}%` }} transition={{ duration: 0.9, ease: EXPO, delay: delay + i * 0.04 }} />
+        initial={{ y: '100%' }} animate={{ y: `${fillY(v, 1)}%` }} transition={{ duration: DUR.draw, ease: EXPO, delay: delay + step(i, 0.015, 12) }} />
     </span>)}
   </span>;
 }
@@ -269,17 +273,18 @@ const TICK_LINES = Array.from({ length: TICKS }, (_, i) => {
 });
 
 export function Gauge({ score, delta, label }: { score: number; delta: number | null; label: string }) {
-  const id = useId().replace(/:/g, '');
   const reduce = useReducedMotion();
   const v = useMotionValue(0);
   const first = useRef(true);
   useEffect(() => {
     if (reduce) { v.set(score); return; }
-    const c = animate(v, score, { duration: 1.7, delay: first.current ? 0.45 : 0, ease: IN_OUT });
+    const c = animate(v, score, { duration: DUR.draw + 0.2, delay: first.current ? 0.1 : 0, ease: EXPO });
     first.current = false;
     return () => c.stop();
   }, [score, reduce, v]);
   const len = useTransform(v, (x) => Math.max(0.001, x / 100));
+  // A near-zero dash still paints a round cap at the arc's far end, so the arc is hidden until there is a score.
+  const arcOn = useTransform(v, (x) => (x > 0.5 ? 1 : 0));
   const kx = useTransform(v, (x) => 120 + 90 * Math.cos(Math.PI - (x / 100) * Math.PI));
   const ky = useTransform(v, (x) => 125 - 90 * Math.sin(Math.PI - (x / 100) * Math.PI));
   const txt = useTransform(v, (x) => String(Math.round(x)));
@@ -290,22 +295,15 @@ export function Gauge({ score, delta, label }: { score: number; delta: number | 
   });
   return <div className="relative mx-auto mt-0.5 w-full max-w-[290px]">
     <svg viewBox="0 0 240 136" className="block h-auto w-full overflow-visible" role="img" aria-label={`${label}: ${score} of 100`}>
-      <defs>
-        <linearGradient id={`${id}g`} x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0" style={{ stopColor: 'var(--cb-c2)' }} />
-          <stop offset=".55" style={{ stopColor: 'var(--cb-c1)' }} />
-          <stop offset="1" style={{ stopColor: 'var(--cb-c4)' }} />
-        </linearGradient>
-      </defs>
-      <g>{TICK_LINES.map((t, i) => <line key={i} x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke="var(--cb-primary)" strokeWidth={2} strokeLinecap="round" style={{ opacity: i <= lit ? 0.85 : 0.14, transition: 'opacity .25s' }} />)}</g>
+      <g>{TICK_LINES.map((t, i) => <line key={i} x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke="var(--cb-primary)" strokeWidth={2} strokeLinecap="round" style={{ opacity: i <= lit ? 0.85 : 0.14, transition: 'opacity .16s' }} />)}</g>
       <path d={GAUGE_ARC} fill="none" stroke="var(--cb-well)" strokeWidth={16} strokeLinecap="round" />
-      <m.path d={GAUGE_ARC} fill="none" stroke={`url(#${id}g)`} strokeWidth={16} strokeLinecap="round" style={{ pathLength: len }} />
+      <m.path d={GAUGE_ARC} fill="none" stroke="var(--cb-c1)" strokeWidth={16} strokeLinecap="round" style={{ pathLength: len, opacity: arcOn }} />
       <m.circle r={10} cx={kx} cy={ky} fill="var(--cb-surface)" stroke="var(--cb-primary)" strokeWidth={3} />
       <m.circle r={4} cx={kx} cy={ky} fill="var(--cb-primary)" />
     </svg>
     <div className="absolute inset-x-0 bottom-0 grid justify-items-center gap-0.5">
       <p className="flex items-center gap-1.5">
-        <m.b className="text-[34px] font-semibold leading-none tracking-[-0.035em]">{txt}</m.b>
+        <m.b className="text-[44px] font-normal leading-none tracking-[-0.04em]">{txt}</m.b>
         {delta !== null && <Delta v={delta} text={`${delta >= 0 ? '+' : '−'}${Math.abs(delta)}`} />}
       </p>
       <small className="cb-faint text-xs">of 100 points</small>
@@ -368,7 +366,7 @@ export function MonthBars({ title, info, labels, cur, prev, years, nowIndex, for
     setPinned(k); setShown(k);
     btns.current[k]?.focus();
   };
-  const glide = entered ? { duration: 0.55, ease: EXPO } : { duration: 0.7, ease: EXPO, delay: 1.5 };
+  const glide = entered ? { duration: DUR.base + 0.1, ease: EXPO } : { duration: DUR.draw, ease: EXPO, delay: 0.3 };
   return <>
     <PaneHeader title={title} info={info}>
       <span className="cb-faint text-[12.5px] max-sm:order-3 max-sm:w-full">{summary(which)}</span>
@@ -380,12 +378,12 @@ export function MonthBars({ title, info, labels, cur, prev, years, nowIndex, for
       <div ref={plotRef} className="relative h-[238px] max-sm:h-[210px]">
         <div className="absolute inset-0 flex flex-col justify-between" aria-hidden="true">
           {Array.from({ length: 5 }, (_, i) => <div key={i} className="relative h-0 pl-11 max-sm:pl-[38px]">
-            <m.i className="block origin-left border-t border-dashed border-[var(--cb-line-2)]" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 1.1, ease: EXPO, delay: 0.55 + i * 0.06 }} />
-            <span className="cb-faint absolute -top-2 left-0 w-9 text-right text-[11px] max-sm:w-8"><Count value={max * (1 - i / 4)} format={axis} duration={0.9} /></span>
+            <m.i className="block origin-left border-t border-dashed border-[var(--cb-line-2)]" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: DUR.draw, ease: EXPO, delay: step(i, 0.02) }} />
+            <span className="cb-faint absolute -top-2 left-0 w-9 text-right text-[11px] max-sm:w-8"><Count value={max * (1 - i / 4)} format={axis} /></span>
           </div>)}
         </div>
         {avg > 0 && <m.div className="pointer-events-none absolute left-11 right-0 top-0 z-[2] h-0 border-t-[1.5px] border-dashed border-[var(--cb-c4)] max-sm:left-[38px]"
-          initial={{ opacity: 0, y: H }} animate={{ opacity: 1, y: H * (1 - avg / max) }} transition={{ duration: 1, ease: EXPO, delay: entered ? 0.15 : 1.3 }} aria-hidden="true">
+          initial={{ opacity: 0, y: H }} animate={{ opacity: 1, y: H * (1 - avg / max) }} transition={{ duration: DUR.draw, ease: EXPO, delay: entered ? 0 : 0.2 }} aria-hidden="true">
           <span className="absolute -top-[21px] right-0 rounded-md bg-[var(--cb-sea-soft)] px-[7px] py-px text-[11px] font-semibold text-[var(--cb-sea)]">avg {format(avg)}</span>
         </m.div>}
         <div ref={colsRef} role="group" aria-label={`${title}, ${yr}. Use the arrow keys to read each month.`}
@@ -394,31 +392,31 @@ export function MonthBars({ title, info, labels, cur, prev, years, nowIndex, for
           onPointerLeave={(e) => { if (e.pointerType === 'mouse') setShown(pinned); }}
           onClick={(e) => { const i = nearest(e.clientX); setPinned(i); setShown(i); setCapKey((k) => k + 1); }}>
           <m.div className="pointer-events-none absolute inset-y-0 left-0 z-[1] flex justify-center" style={{ width: `calc(100% / ${n})` }}
-            initial={{ x: '0%', opacity: 0 }} animate={{ x: `${shown * 100}%`, opacity: 1 }} transition={{ x: glide, opacity: { duration: 0.3, delay: entered ? 0 : 1.4 } }} aria-hidden="true">
+            initial={{ x: '0%', opacity: 0 }} animate={{ x: `${shown * 100}%`, opacity: 1 }} transition={{ x: glide, opacity: { duration: DUR.base, delay: entered ? 0 : 0.3 } }} aria-hidden="true">
             <span className="relative h-full w-[min(30px,66%)] overflow-hidden rounded-full">
               <m.span className="cb-lens absolute inset-0 rounded-full" initial={{ y: '100%' }} animate={{ y: `${fillY(v, max)}%` }}
-                transition={entered ? { duration: 0.6, ease: EXPO } : { duration: 0.8, ease: EXPO, delay: 1.5 }}>
-                <m.span key={capKey} className="absolute left-1/2 top-[7px] -ml-[5px] h-2.5 w-2.5 rounded-full bg-white shadow-[0_0_0_4px_rgba(255,255,255,.3)]" initial={{ scale: capKey ? 1.8 : 1 }} animate={{ scale: 1 }} transition={{ duration: 0.6, ease: CALM }} />
+                transition={entered ? { duration: DUR.base + 0.1, ease: EXPO } : { duration: DUR.draw, ease: EXPO, delay: 0.3 }}>
+                <m.span key={capKey} className="absolute left-1/2 top-[7px] -ml-[5px] h-2.5 w-2.5 rounded-full bg-white shadow-[0_0_0_4px_rgba(255,255,255,.3)]" initial={{ scale: capKey ? 1.6 : 1 }} animate={{ scale: 1 }} transition={{ duration: DUR.base + 0.1, ease: EXPO }} />
               </m.span>
             </span>
           </m.div>
           {labels.map((month, i) => <button key={month} ref={(el) => { btns.current[i] = el; }} type="button" tabIndex={i === pinned ? 0 : -1}
             aria-label={`${month} ${yr}: ${format(data[i] ?? 0)}${future(i) ? ', not yet' : ''}`}
             onFocus={() => setShown(i)} onBlur={() => setShown(pinned)} onKeyDown={onKey(i)}
-            className="relative flex h-full justify-center rounded-[10px] focus-visible:outline-offset-[-2px]">
+            className="relative flex h-full justify-center rounded-[var(--cb-radius-sm)] focus-visible:outline-offset-[-2px]">
             <span className="relative h-full w-[min(30px,66%)] overflow-hidden rounded-full">
               <m.span className={`absolute inset-0 rounded-full ${future(i) ? 'cb-hatch-now' : 'cb-hatch'}`} initial={{ y: '100%' }}
                 animate={{ y: `${future(i) ? 96 : fillY(data[i] ?? 0, max)}%` }}
-                transition={{ duration: entered ? 0.77 : 1.1, ease: EXPO, delay: (entered ? 0.05 : 0.55) + i * (entered ? 0.03 : 0.045) }} />
+                transition={{ duration: DUR.draw, ease: EXPO, delay: step(i, entered ? 0.015 : 0.02, 12) }} />
             </span>
             <m.span className={`absolute -bottom-[25px] text-[11px] transition-colors ${i === shown ? 'font-semibold' : 'cb-faint'}`}
-              initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.5 + i * 0.03 }}>{month}</m.span>
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DUR.base, ease: EXPO, delay: step(i, 0.015, 12) }}>{month}</m.span>
           </button>)}
           <m.div className="pointer-events-none absolute left-0 top-0 z-[3]" style={{ width: `calc(100% / ${n})` }}
             initial={{ x: '0%', y: tipY, opacity: 0, scale: 0.9 }} animate={{ x: `${shown * 100}%`, y: tipY, opacity: 1, scale: 1 }}
-            transition={{ x: glide, y: glide, opacity: { duration: 0.4, delay: entered ? 0 : 1.95 }, scale: { duration: 0.5, ease: CALM, delay: entered ? 0 : 1.95 } }} aria-hidden="true">
-            <m.div className="cb-tip absolute left-1/2 top-0 min-w-[164px] rounded-xl px-3 py-2.5 text-xs" initial={false} animate={{ x: `-${10 + (shown / Math.max(1, n - 1)) * 80}%` }} transition={glide}>
-              <p className="mb-[7px] flex items-center justify-between gap-2 font-semibold">
+            transition={{ x: glide, y: glide, opacity: { duration: DUR.base, delay: entered ? 0 : 0.45 }, scale: { duration: DUR.base, ease: EXPO, delay: entered ? 0 : 0.45 } }} aria-hidden="true">
+            <m.div className="cb-tip absolute left-1/2 top-0 min-w-[164px] rounded-[var(--cb-radius-sm)] px-3 py-2.5 text-xs" initial={false} animate={{ x: `-${10 + (shown / Math.max(1, n - 1)) * 80}%` }} transition={glide}>
+              <p className="mb-[7px] flex items-center justify-between gap-2 font-medium">
                 <span>{labels[shown]} {yr}</span>
                 {future(shown) && <em className="rounded-[5px] bg-white/20 px-1.5 py-px text-[11px] not-italic">Not yet</em>}
               </p>
@@ -470,17 +468,17 @@ export function Heatmap({ title, info, rows, rowsShort, cols, data, cell, empty 
       {data.map((row, r) => <div key={r} className="contents">
         <span className="cb-faint whitespace-nowrap text-[11px]"><span className="max-md:hidden">{rows[r]}</span><span className="md:hidden">{rowsShort[r]}</span></span>
         {row.map((v, c) => <span key={c} className="h-8 max-md:h-[26px]" onPointerEnter={(e) => show(r, c, e.currentTarget)}>
-          <m.i className="block h-full rounded-[10px] max-md:rounded-[7px]"
-            style={{ background: `var(--cb-heat-${level(v)})`, boxShadow: hot && hot.r === r && hot.c === c ? '0 0 0 2px var(--cb-surface), 0 0 0 3.5px var(--cb-primary)' : undefined, transition: 'background-color .35s, box-shadow .2s' }}
-            initial={{ scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.7, ease: CALM, delay: 0.6 + (r * 7 + c) * 0.027 }} />
+          <m.i className="block h-full rounded-[var(--cb-radius-xs)] max-md:rounded-[4px]"
+            style={{ background: `var(--cb-heat-${level(v)})`, boxShadow: hot && hot.r === r && hot.c === c ? '0 0 0 2px var(--cb-surface), 0 0 0 3.5px var(--cb-primary)' : undefined, transition: 'background-color .26s, box-shadow .16s' }}
+            initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: DUR.base, ease: EXPO, delay: 0.05 + (r + c) * 0.015 }} />
         </span>)}
       </div>)}
     </div>
     {empty && max === 0 && <p className="cb-faint mt-3 text-[12.5px]">{empty}</p>}
     <AnimatePresence>
-      {hot && <m.div className="cb-tip pointer-events-none absolute left-0 top-0 z-[3] grid gap-px whitespace-nowrap rounded-[10px] px-[11px] py-[7px] text-xs"
+      {hot && <m.div className="cb-tip pointer-events-none absolute left-0 top-0 z-[3] grid gap-px whitespace-nowrap rounded-[var(--cb-radius-sm)] px-[11px] py-[7px] text-xs"
         initial={{ opacity: 0, scale: 0.94, x: hot.x, y: hot.y - 52 }} animate={{ opacity: 1, scale: 1, x: hot.x, y: hot.y - 52 }} exit={{ opacity: 0, scale: 0.94 }}
-        transition={{ x: { duration: 0.35, ease: CALM }, y: { duration: 0.35, ease: CALM }, default: { duration: 0.25, ease: CALM } }}
+        transition={{ x: { duration: DUR.base, ease: EXPO }, y: { duration: DUR.base, ease: EXPO }, default: { duration: DUR.fast, ease: EXPO } }}
         style={{ translateX: '-50%' }} aria-hidden="true">
         {(() => { const [a, b] = cell(data[hot.r]?.[hot.c] ?? 0, hot.r, hot.c); return <><b className="font-semibold">{a}</b><span className="opacity-70">{b}</span></>; })()}
       </m.div>}
@@ -506,16 +504,16 @@ export function Donut({ title, info, total, totalFoot, parts }: {
     <PaneHeader title={title} info={info} />
     <div className="grid grid-cols-[minmax(0,1fr)_168px] items-center gap-[18px] max-sm:grid-cols-1">
       <div className="min-w-0">
-        <p className="text-[26px] font-semibold leading-[1.1] tracking-[-0.03em]"><Count value={total} format={(n) => Math.round(n).toLocaleString('en-IN')} duration={1.3} delay={0.8} /></p>
+        <p className="text-[34px] font-normal leading-[1.05] tracking-[-0.035em]"><Count value={total} format={(n) => Math.round(n).toLocaleString('en-IN')} /></p>
         {totalFoot && <p className="cb-faint mt-1.5 flex items-center gap-1.5 text-[12.5px]">{totalFoot}</p>}
         <ul className="m-0 mt-3.5 grid list-none gap-0.5 p-0">
           {parts.map((part, i) => <li key={part.label}>
             <button type="button" aria-pressed={focus === i} aria-label={`${part.label}: ${part.value} (${share(part.value)}%)`}
               onPointerEnter={() => setFocus(i)} onPointerLeave={() => setFocus(-1)} onFocus={() => setFocus(i)} onBlur={() => setFocus(-1)} onClick={() => setFocus((f) => (f === i ? -1 : i))}
-              className={`-ml-2 flex w-full items-center gap-[9px] rounded-[9px] px-2 py-1.5 transition-[background-color,opacity] duration-200 hover:bg-[var(--cb-well)] ${focus >= 0 && focus !== i ? 'opacity-40' : ''}`}>
+              className={`-ml-2 flex w-full items-center gap-[9px] rounded-[var(--cb-radius-sm)] px-2 py-1.5 transition-[background-color,opacity] hover:bg-[var(--cb-well)] ${focus >= 0 && focus !== i ? 'opacity-40' : ''}`}>
               <i className="h-2.5 w-2.5 flex-none rounded-[3px]" style={{ background: `var(--cb-c${i + 1})`, boxShadow: 'inset 0 0 0 1px var(--cb-line)' }} />
               <span className="cb-muted flex-1 text-left text-[12.5px]">{part.label}</span>
-              <b className="text-[12.5px] font-semibold"><Count value={part.value} format={(n) => String(Math.round(n))} duration={1.1} delay={0.8} /></b>
+              <b className="text-[12.5px] font-semibold"><Count value={part.value} format={(n) => String(Math.round(n))} /></b>
             </button>
           </li>)}
         </ul>
@@ -527,11 +525,11 @@ export function Donut({ title, info, total, totalFoot, parts }: {
             onPointerEnter={() => setFocus(i)} onPointerLeave={() => setFocus(-1)}
             initial={{ pathLength: 0, rotate: -90 }}
             animate={{ pathLength: Math.max(0.001, s.len - (segs.filter((x) => x.len > 0).length > 1 ? GAP : 0)) / 100, rotate: -90 + (s.start + GAP / 2) * 3.6, opacity: focus < 0 || focus === i ? 1 : 0.32, scale: focus === i ? 1.06 : 1 }}
-            transition={{ pathLength: { duration: 1.1, ease: IN_OUT, delay: 0.7 + i * 0.18 }, rotate: { duration: 1.1, ease: IN_OUT, delay: 0.7 + i * 0.18 }, default: { duration: 0.45, ease: CALM } }}
+            transition={{ pathLength: { duration: DUR.draw, ease: EXPO, delay: 0.1 + step(i, 0.05) }, rotate: { duration: DUR.draw, ease: EXPO, delay: 0.1 + step(i, 0.05) }, default: { duration: DUR.base, ease: EXPO } }}
             style={{ originX: '50%', originY: '50%' }} />)}
         </svg>
         <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
-          <b className="text-[26px] font-semibold leading-[1.1] tracking-[-0.03em]"><Count value={p ? share(p.value) : 0} format={(n) => `${Math.round(n)}%`} duration={0.6} /></b>
+          <b className="text-[30px] font-normal leading-[1.05] tracking-[-0.035em]"><Count value={p ? share(p.value) : 0} format={(n) => `${Math.round(n)}%`} /></b>
           <small className="cb-faint text-xs">{p?.label}</small>
         </div>
       </div>

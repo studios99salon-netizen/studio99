@@ -851,12 +851,9 @@ textarea { display: block; min-height: 96px; resize: vertical; line-height: 1.45
  * A quiet sidebar, content on the canvas, sections with a left label column, tables separated by hairlines.
  * Rounded surfaces stay for things that float (dialogs, photos) and fields; controls stay pill-shaped.
  */
-.db-shell { display: grid; grid-template-columns: 248px minmax(0,1fr); min-height: 100dvh; background: var(--bg); }
-.db-side { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 28px; padding: 28px 16px 20px; border-right: 1px solid var(--line); overflow-y: auto; }
 .db-row-button:focus-visible,.db-filters button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .db-avatar { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); font-size: .8125rem; font-weight: 500; flex: none; }
 
-.db-main { min-width: 0; padding: 36px clamp(24px, 4vw, 56px) 64px; }
 .db-page { max-width: 1240px; }
 .db-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .db-header-actions input { min-height: 40px; padding-block: 8px; font-size: .875rem; border-radius: var(--pill); }
@@ -975,9 +972,6 @@ textarea { display: block; min-height: 96px; resize: vertical; line-height: 1.45
   .db-section { grid-template-columns: minmax(0,1fr); }
 }
 @media (max-width: 860px) {
-  .db-shell { grid-template-columns: minmax(0,1fr); }
-  .db-side { position: sticky; top: 0; z-index: 20; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: calc(12px + var(--safe-top)) var(--page-end) 12px var(--page-start); border-right: 0; border-bottom: 1px solid var(--line); background: var(--bg); }
-  .db-main { padding: 24px var(--page-end) 48px var(--page-start); }
   .db-stats { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 20px 0; }
   .db-stats > div:nth-child(odd) { border-left: 0; padding-left: 0; }
   .db-login { grid-template-columns: minmax(0,1fr); }

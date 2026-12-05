@@ -27,3 +27,6 @@ public/models/human
 android/signing/
 # Built Android releases (the published copies live in R2)
 app-releases/*.apk
+
+# Private notes such as logins: never committed
+*.private.md
