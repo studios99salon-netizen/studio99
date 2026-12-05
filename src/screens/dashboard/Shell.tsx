@@ -15,7 +15,9 @@ import Tour, { startTour, type TourStep } from '../../components/Tour';
 import { Avatar, DUR, EXPO, PillTabs } from './corbel';
 
 export const DASHBOARD = '/dashboard/';
-const DASHBOARD_LOGIN = '/dashboard/login/';
+/** The old dashboard sign-in address, which now forwards to the one sign-in page. */
+const OLD_DASHBOARD_LOGIN = '/dashboard/login/';
+const LOGIN = '/login/';
 
 const NAV: { href: string; label: string; adminOnly?: boolean }[] = [
   { href: '/dashboard/', label: 'Overview' },
@@ -25,7 +27,7 @@ const NAV: { href: string; label: string; adminOnly?: boolean }[] = [
   { href: '/dashboard/history/', label: 'History & control', adminOnly: true },
 ];
 
-/** Requests, tasks and branches still live in the app's team tools; the dock links out to them. */
+/** Requests, tasks and branches live in the app's team tools; the dock links out to them. */
 const TEAM_TOOLS: { href: string; label: string; icon: LucideIcon; adminOnly?: boolean }[] = [
   { href: '/admin/requests/', label: 'Requests', icon: Inbox },
   { href: '/admin/tasks/', label: 'Tasks', icon: ListChecks },
@@ -82,12 +84,12 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, loading, logout } = useAuth();
-  const onLogin = same(pathname, DASHBOARD_LOGIN);
+  const onLogin = same(pathname, OLD_DASHBOARD_LOGIN);
   const access = accessOf(user);
   const onboarding = useOnboardingGate(user);
 
   useEffect(() => {
-    if (!onLogin && !loading && !user) router.replace(DASHBOARD_LOGIN);
+    if (!onLogin && !loading && !user) router.replace(LOGIN);
   }, [onLogin, loading, user, router]);
 
   if (onLogin) return <Canvas>{children}</Canvas>;

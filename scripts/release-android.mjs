@@ -20,7 +20,7 @@ const GRADLE = join(ROOT, 'android/app/build.gradle');
 const OUT = join(ROOT, 'app-releases');
 const MANIFEST = join(OUT, 'android.json');
 const BUCKET = 'studio99-selfies/app-releases';
-const SITE = 'https://app.salon99.studio';
+const SITE = 'https://dashboard.salon99.studio';
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);

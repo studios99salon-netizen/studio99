@@ -116,6 +116,22 @@ For local development, put `FACE_VERIFIER_URL=http://127.0.0.1:8099` and the sam
 
 The RGB checks reduce photo and replay risk. Virtual cameras and generated feeds can still supply matching pixels to a compromised client. Validate the thresholds on the intended studio phones and lighting before rollout. [NIST FATE presentation-attack evaluation](https://pages.nist.gov/frvt/html/frvt_pad.html).
 
+## Address and sign-in
+
+Studio99 has **one address, `dashboard.salon99.studio`, and one sign-in page, `/login/`**, for everyone. The same email and password work for staff, branch managers and the owner. After signing in, each person lands where they work ([landing.ts](src/landing.ts)):
+
+| Who | Where they sign in | Where they land |
+| --- | --- | --- |
+| Owner and branch managers, in a web browser | `dashboard.salon99.studio` | The dashboard (`/dashboard/`). Opening the home page in a browser takes them there too. |
+| Staff, in a browser or the Android app | `dashboard.salon99.studio` or the app | The staff app: clock in and out, hours, tasks, requests |
+| Owner and managers, in the Android app | The app | The staff app, with its management screens (requests, tasks, messages, branches) |
+
+- The old dashboard sign-in address, `/dashboard/login/`, forwards to `/login/`.
+- A staff account that opens the dashboard is shown a link to the staff app.
+- The Android app loads `https://dashboard.salon99.studio` (`server.url` in [capacitor.config.json](capacitor.config.json)).
+- **`app.salon99.studio` is being retired.** It serves the same site so that phones still on an older app version keep working, and so they can download the update that moves them to the new address. Once every phone has updated (Team management → App control shows each device's version), remove the `app.salon99.studio` custom domain from the Worker in Cloudflare. Phones on 1.14 or older have no updater and need one manual install.
+- `salon99.studio` shows the public landing page.
+
 ## Cloudflare deployment
 
 ```bash
