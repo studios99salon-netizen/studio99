@@ -1,16 +1,16 @@
 {
-  "version": "1.25",
-  "build": 26,
-  "published": "2026-12-05T05:09:28.386Z",
+  "version": "1.26",
+  "build": 27,
+  "published": "2026-12-05T07:06:24.633Z",
   "notes": [
-    "Studio99 now opens at dashboard.salon99.studio. Sign in again after updating."
+    "Studio99 has a new warm look, and team tools open inside the dashboard."
   ],
   "minBuild": 0,
   "signer": "7c47d69a1ad711322feef797e4b0cbd630946fd8b0c4b60b745b965a26012969",
   "apk": {
-    "file": "studio99-1.25-26.apk",
-    "sha256": "27cab13448fc43f333a4ec2dc65bbeac5485049e9746c6030c8e128cfce010c5",
-    "size": 22485614
+    "file": "studio99-1.26-27.apk",
+    "sha256": "05df74ced69ea96f79ab2d503109328f9295474fd12f29762e7b79a7b2907eb0",
+    "size": 22554418
   },
   "releases": [
     {
@@ -100,6 +100,14 @@
       "published": "2026-12-05T05:09:28.386Z",
       "notes": [
         "Studio99 now opens at dashboard.salon99.studio. Sign in again after updating."
+      ]
+    },
+    {
+      "version": "1.26",
+      "build": 27,
+      "published": "2026-12-05T07:06:24.633Z",
+      "notes": [
+        "Studio99 has a new warm look, and team tools open inside the dashboard."
       ]
     }
   ]
