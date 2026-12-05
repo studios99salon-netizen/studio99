@@ -25,7 +25,10 @@ Workers Logs is enabled (`observability` in `wrangler.jsonc`). Every write, ever
 
 ## Nightly maintenance (02:00 IST)
 
-A cron trigger deletes expired sessions, old failed sign-ins and expired retry keys, and logs `event: "maintenance"` with the number of **missed check-outs** (shifts left open past the limit in the attendance rules). A `warn` level means someone needs a correction: Manage team → Today → **Correct**, with a reason.
+A cron trigger deletes expired sessions, old failed sign-ins and expired retry keys, then backs up the whole database to R2 (see Backups below). It logs `event: "maintenance"` with the number of **missed check-outs** (shifts left open past the limit in the attendance rules) and the backup's `backupKey` and `backupBytes`.
+
+- `warn` means someone needs a correction: Manage team → Today → **Correct**, with a reason.
+- `error`, or an `event: "maintenance.backup_failed"` line, means last night's backup or cleanup did not finish. Take a manual backup (`npm run db:backup`) and look at the message.
 
 ## Protection limits
 
@@ -38,15 +41,34 @@ A cron trigger deletes expired sessions, old failed sign-ins and expired retry k
 
 People who hit a limit see “Too many requests… wait a minute”. Raise a limit by editing `wrangler.jsonc` and deploying.
 
+### CPU time and the Workers plan
+
+Each API request opens its own connection to Atlas, which costs roughly 70–170 ms of CPU. The Workers **free** plan allows 10 ms per request and only tolerates more in bursts: on 2026-12-03 it stopped 24 requests with `Worker exceeded CPU time limit` (`outcome: "exceededCpu"` in Workers Logs). The account should be on **Workers Paid**, where a request may use up to 30 s. Once it is, `limits.cpu_ms` in `wrangler.jsonc` caps a runaway request (free accounts reject that setting).
+
+To see CPU per route, filter Workers Logs (Observability) for the Worker and sort by CPU time, or look for `outcome` other than `ok`.
+
 ## Backups and restore
 
-The database is MongoDB Atlas (cluster `studio99`, database `studio99`). The Worker reaches it through one Durable Object that keeps the connection open (`worker/mongo.ts`). Local development uses `studio99_dev`, tests use `studio99_test`, and the sandbox uses `studio99_sandbox`. All of them live on the same cluster. The connection string is the `MONGODB_URI` secret, set in production with `npx wrangler secret put MONGODB_URI` and kept locally in the gitignored `.dev.vars`.
+The database is MongoDB Atlas (cluster `studio99`, database `studio99`). The Worker runs next to it in AWS Mumbai (`placement` in `wrangler.jsonc`) and opens one connection per request, closed when the request ends (`worker/mongo.ts`). Only the client demo runs in a Durable Object. Local development uses `studio99_dev`, tests use `studio99_test`, and the sandbox uses `studio99_sandbox`. All of them live on the same cluster. The connection string is the `MONGODB_URI` secret, set in production with `npx wrangler secret put MONGODB_URI` and kept locally in the gitignored `.dev.vars`.
 
 ### 1. Atlas snapshots
 
 Paid Atlas clusters (M10 and up) keep automatic snapshots with point-in-time restore. The free M0 tier does not, so on M0 the file backups below are the only copy you control.
 
-### 2. File backups
+### 2. Nightly backups in R2
+
+Every night at 02:00 IST the Worker writes the whole database to the private R2 bucket `studio99-selfies` as `db-backups/studio99-<YYYY-MM-DD>.json`, in the same format as `npm run db:backup`. It keeps 30 days and deletes older copies (`worker/backup.ts`). No route serves this prefix.
+
+To check one, or restore from it:
+
+```sh
+npx wrangler r2 object get studio99-selfies/db-backups/studio99-2026-12-06.json --remote --file backups/studio99-r2-2026-12-06.json
+npm run db:restore-check -- backups/studio99-r2-2026-12-06.json
+```
+
+The files are also listed in the Cloudflare dashboard → R2 → `studio99-selfies` → `db-backups/`.
+
+### 3. File backups on this Mac
 
 ```sh
 npm run db:backup                                   # live → backups/studio99-<time>.json
@@ -64,7 +86,7 @@ npm run db:restore-check -- backups/<file>.json --into studio99_restored
 
 Selfies live in the R2 bucket `studio99-selfies` and are not part of these backups. Records keep working if a photo is missing; the photo just shows as unavailable.
 
-### 3. Mistaken single change
+### 4. Mistaken single change
 
 Most changes can be undone in the app from the **Activity log**, which shows the before and after values and who made the change. Attendance times are fixed with **Correct** (a reason is required and kept).
 

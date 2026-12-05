@@ -1,6 +1,7 @@
 // Monitoring and recovery engine: request ids, structured logs (read by Workers Logs), deep health
 // checks and the nightly maintenance job.
 import { createMiddleware } from 'hono/factory';
+import { nightlyBackup } from './backup';
 import { database } from './db';
 import { getPolicy } from './settings';
 import { IDEMPOTENCY_TTL_S } from './idempotency';
@@ -45,8 +46,8 @@ export async function healthReport(env: Env) {
   return { ok: db.ok && storage.ok, database: db, storage };
 }
 
-/** Nightly: drop expired sessions and retry keys, and report shifts that were never clocked out. */
-export async function runMaintenance(env: Env) {
+/** Drops expired sessions and retry keys, and counts shifts that were never clocked out. */
+async function cleanUp(env: Env) {
   const now = Math.floor(Date.now() / 1000);
   const { rules } = await getPolicy(env);
   const db = database(env);
@@ -58,10 +59,25 @@ export async function runMaintenance(env: Env) {
     db.attendance_liveness.deleteMany({ expires_at: { $lte: Date.now() } }),
     db.attendance.count({ checked_out_at: null, checked_in_at: { $lt: now - rules.maxOpenHours * 3600 } }),
   ]);
+  return { expiredSessions: sessions.changes, oldLoginFailures: failures.changes, oldRetryKeys: keys.changes, missedCheckouts: missed };
+}
+
+/**
+ * Nightly: the cleanup above and a backup of the whole database to R2 (worker/backup.ts). Each runs even if the other
+ * fails; a failed backup is logged as an error, and a failed cleanup is logged and then thrown.
+ */
+export async function runMaintenance(env: Env) {
+  const [cleanup] = await Promise.allSettled([cleanUp(env)]);
+  // After the cleanup, so the copy holds no expired sessions or retry keys.
+  const [backup] = await Promise.allSettled([nightlyBackup(env)]);
+  if (backup.status === 'rejected') log('error', 'maintenance.backup_failed', { message: String(backup.reason).slice(0, 300) });
+  const saved = backup.status === 'fulfilled' ? backup.value : null;
   const summary = {
-    expiredSessions: sessions.changes, oldLoginFailures: failures.changes, oldRetryKeys: keys.changes,
-    missedCheckouts: missed,
+    ...(cleanup.status === 'fulfilled' ? cleanup.value : { cleanupError: String(cleanup.reason).slice(0, 300) }),
+    backupKey: saved?.key ?? null, backupBytes: saved?.bytes ?? null, oldBackupsRemoved: saved?.pruned ?? 0,
   };
-  log(summary.missedCheckouts ? 'warn' : 'info', 'maintenance', summary);
+  const healthy = cleanup.status === 'fulfilled' && backup.status === 'fulfilled';
+  log(!healthy ? 'error' : cleanup.value.missedCheckouts ? 'warn' : 'info', 'maintenance', summary);
+  if (cleanup.status === 'rejected') throw cleanup.reason;
   return summary;
 }

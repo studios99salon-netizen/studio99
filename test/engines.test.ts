@@ -1,5 +1,7 @@
 import { env } from 'cloudflare:test';
+import { BSON } from 'mongodb';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { nightlyBackup } from '../worker/backup';
 import { hashPassword } from '../worker/crypto';
 import { app } from '../worker/index';
 import { runMaintenance } from '../worker/observe';
@@ -297,6 +299,27 @@ describe('overnight shifts and missed check-outs', () => {
 });
 
 describe('monitoring engine', () => {
+  it('backs the database up to R2 every night, in the db:restore-check format, keeping 30 days', async () => {
+    const id = await addUser('staff@s.test');
+    const summary = await runMaintenance(env);
+    expect(summary.backupKey).toMatch(/^db-backups\/studio99_test-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(summary.backupBytes).toBeGreaterThan(0);
+    const stored = await env.PHOTOS.get(summary.backupKey!);
+    expect(stored).not.toBeNull();
+    const backup = BSON.EJSON.parse(await stored!.text(), { relaxed: true }) as {
+      database: string; exportedAt: string; collections: Record<string, { _id: unknown; email?: string }[]>;
+    };
+    expect(backup.database).toBe('studio99_test');
+    expect(backup.collections.users.map((u) => [u._id, u.email])).toEqual([[id, 'staff@s.test']]);
+
+    // Forty days on, today's file is past the 30 days kept and goes; the new one stays.
+    const later = await nightlyBackup(env, new Date(Date.now() + 40 * 86_400_000));
+    expect(later!.pruned).toBeGreaterThanOrEqual(1);
+    expect(await env.PHOTOS.head(summary.backupKey!)).toBeNull();
+    expect(await env.PHOTOS.head(later!.key)).not.toBeNull();
+    await env.PHOTOS.delete(later!.key);
+  });
+
   it('reports dependency health', async () => {
     const res = await call('/api/health?deep');
     expect(res.status).toBe(200);

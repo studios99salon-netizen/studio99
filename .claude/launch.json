@@ -64,6 +64,27 @@
         ".wrangler/verify-sandbox"
       ],
       "port": 5399
+    },
+    {
+      "name": "attendance-api-cron",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "wrangler",
+        "dev",
+        "--config",
+        "wrangler.jsonc",
+        "--ip",
+        "127.0.0.1",
+        "--port",
+        "8788",
+        "--inspector-port",
+        "0",
+        "--test-scheduled",
+        "--persist-to",
+        ".wrangler/cron-check"
+      ],
+      "port": 8788,
+      "url": "http://127.0.0.1:8788"
     }
   ]
 }
