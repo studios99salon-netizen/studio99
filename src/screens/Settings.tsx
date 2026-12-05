@@ -131,7 +131,7 @@ export default function Settings({ preview = false }: { preview?: boolean }) {
       <div className="profile-details">
         <h2>{user?.name}</h2>{details?.phone && <p>{details.phone}</p>}
       </div>
-      {!preview && <button className="btn secondary profile-edit" disabled={!details} onClick={() => { setNotice(''); setEditing(true); }}>Edit profile</button>}
+      {!preview && <button className="text-button profile-edit" disabled={!details} onClick={() => { setNotice(''); setEditing(true); }}>Edit profile</button>}
     </section>
     {error && <p className="error" role="alert">{error.message}<button className="link" onClick={() => void mutate()}>Try again</button></p>}
     <CompensationCard preview={preview} />

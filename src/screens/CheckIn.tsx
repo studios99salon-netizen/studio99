@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ApiError, api, photoUrl, type AttendanceRecord } from '../api';
 import { useSWRConfig } from 'swr';
@@ -19,74 +19,12 @@ import AttendanceLog from '../components/AttendanceLog';
 import DayStatusTags from '../components/DayStatusTags';
 import Dialog from '../components/Dialog';
 import AttendanceAnimation from '../components/AttendanceAnimation';
-import { Skeleton } from '../components/Skeleton';
 
 const openingCamera = () => <div className="camera" role="status"><div className="preview-camera"><p>Opening your camera…</p></div></div>;
 const CameraCapture = dynamic(() => import('../components/CameraCapture'), { ssr: false, loading: openingCamera });
 const LiveFaceCapture = dynamic(() => import('../components/LiveFaceCapture'), { ssr: false, loading: openingCamera });
 
 type Capture = { action: 'enroll' } | { action: 'in' } | { action: 'out'; record: AttendanceRecord };
-
-const OPENING_DURATION_MS = 3500;
-const PLAYER_START_TIMEOUT_MS = 3000;
-const playedIntros = new Set<string>();
-
-function claimAttendanceIntro(preview: boolean) {
-  const key = preview ? 'studio99.preview-attendance-intro' : 'studio99.attendance-intro';
-  if (playedIntros.has(key)) return false;
-  playedIntros.add(key);
-  try {
-    if (sessionStorage.getItem(key)) return false;
-    sessionStorage.setItem(key, 'seen');
-  } catch { /* The in-memory marker still covers tab switches. */ }
-  return true;
-}
-
-function AttendanceOpeningLoader({ onFinish }: { onFinish: () => void }) {
-  const [staticOnly, setStaticOnly] = useState(false);
-  const firstFrame = useRef<(() => void) | null>(null);
-  const handleFirstFrame = useCallback(() => firstFrame.current?.(), []);
-
-  useEffect(() => {
-    const openedAt = performance.now();
-    let startupTimer: number | undefined;
-    let finishTimer: number | undefined;
-
-    const finishAfter = (duration: number) => {
-      window.clearTimeout(startupTimer);
-      firstFrame.current = null;
-      finishTimer = window.setTimeout(onFinish, Math.max(0, duration));
-    };
-    const keepPlaceholder = () => {
-      setStaticOnly(true);
-      finishAfter(OPENING_DURATION_MS - (performance.now() - openedAt));
-    };
-
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      keepPlaceholder();
-    } else {
-      firstFrame.current = () => finishAfter(OPENING_DURATION_MS);
-      startupTimer = window.setTimeout(keepPlaceholder, PLAYER_START_TIMEOUT_MS);
-    }
-
-    return () => {
-      window.clearTimeout(startupTimer);
-      window.clearTimeout(finishTimer);
-      firstFrame.current = null;
-    };
-  }, [onFinish]);
-
-  return <div className="attendance-opening" role="status" aria-label="Opening attendance">
-    <div className="attendance-intro"><AttendanceAnimation kind="loader" staticOnly={staticOnly} onFirstFrame={handleFirstFrame} /></div>
-    <div className="attendance-intro-skeletons" aria-hidden="true">
-      {[72, 58, 66].map((width) => <div className="attendance-intro-skeleton" key={width}>
-        <Skeleton className="sk-line" style={{ width: '32%', height: 16 }} />
-        <Skeleton className="sk-line" style={{ width: `${width}%` }} />
-      </div>)}
-    </div>
-    <span className="sr-only">Opening attendance…</span>
-  </div>;
-}
 
 function SelfieReceipt({ path, title, detail }: { path?: string; title: string; detail: string }) {
   const [photo, setPhoto] = useState<string | null>(null);
@@ -118,14 +56,6 @@ function geoErrorMessage(err: GeolocationPositionError): string {
 
 export default function CheckIn({ preview = false }: { preview?: boolean }) {
   const { data: liveToday, error: loadError, mutate: updateToday } = useTodayAttendance(!preview);
-  const [intro, setIntro] = useState<'checking' | 'playing' | 'done'>('checking');
-  const introChecked = useRef(false);
-  const finishOpening = useCallback(() => setIntro('done'), []);
-  useEffect(() => {
-    if (introChecked.current) return;
-    introChecked.current = true;
-    setIntro(claimAttendanceIntro(preview) ? 'playing' : 'done');
-  }, [preview]);
   const [previewRecord, setPreviewRecord] = useState<AttendanceRecord | null>(null);
   const today = preview ? { date: '2026-01-26', record: previewRecord } : liveToday;
   const { mutate: refreshCache } = useSWRConfig();
@@ -191,15 +121,15 @@ export default function CheckIn({ preview = false }: { preview?: boolean }) {
   const dayOpen = !!liveToday && !liveToday.record?.checkedOutAt;
   // Basic mode: load the face models while this screen sits idle, so they never compete with the live camera prompts.
   useEffect(() => {
-    if (!basic || !dayOpen || intro !== 'done') return;
+    if (!basic || !dayOpen) return;
     const idle = window.requestIdleCallback ?? ((fn: () => void) => window.setTimeout(fn, 1500));
     const cancel = window.cancelIdleCallback ?? window.clearTimeout;
     const handle = idle(() => { void import('../face-engine').then((m) => m.loadFaceEngine()).catch(() => {}); }, { timeout: 4000 });
     return () => cancel(handle);
-  }, [basic, dayOpen, intro]);
+  }, [basic, dayOpen]);
 
   const startScan = () => {
-    if (intro !== 'done' || capturing.current || submitting.current) return;
+    if (capturing.current || submitting.current) return;
     setError(null);
     setNotice(null);
     window.history.pushState(null, '', '#check-in');
@@ -209,7 +139,7 @@ export default function CheckIn({ preview = false }: { preview?: boolean }) {
   };
 
   const start = () => {
-    if (intro !== 'done' || !today || today.record?.checkedOutAt || capturing.current || submitting.current) return;
+    if (!today || today.record?.checkedOutAt || capturing.current || submitting.current) return;
     if (needsScan) return startScan();
     if (!preview && !('geolocation' in navigator)) return setError('This device cannot share its location.');
     setError(null);
@@ -343,8 +273,7 @@ export default function CheckIn({ preview = false }: { preview?: boolean }) {
   return (
     <div className="attendance-page">
       <PageHeader title="Attendance" action={<Link className="text-button" href={preview ? '/preview/history' : '/history'}>History</Link>} />
-      {intro === 'playing' && <AttendanceOpeningLoader onFinish={finishOpening} />}
-      {intro === 'done' && <section className="clock-panel" data-state={today ? (finished ? 'done' : record ? 'in' : 'out') : undefined} aria-busy={!today && !loadError}>
+      <section className="clock-panel" data-state={today ? (finished ? 'done' : record ? 'in' : optedOut ? 'off' : 'out') : undefined} aria-busy={!today && !loadError}>
         <div className="clock-heading"><div><span className="eyebrow">Now</span><LiveClock className="clock-now" /></div><p className="clock-date">{dateLabel}</p></div>
         <p className="clock-caption">
           {!today ? (loadError ? 'Attendance unavailable' : 'Checking attendance…')
@@ -357,20 +286,20 @@ export default function CheckIn({ preview = false }: { preview?: boolean }) {
         {record && <DayStatusTags record={record} />}
         {!today ? null
           : finished ? <button className="btn secondary block" disabled><Icon name="check" size={20} />Day complete</button>
-          : optedOut ? <Link className="btn secondary block" href="/settings/privacy">Change in Privacy</Link>
+          : optedOut ? <Link className="link-arrow" href="/settings/privacy">Change in Privacy</Link>
           : needsScan ? <button className="btn primary block" onClick={startScan}><Icon name="camera" size={20} />Scan my face</button>
           : <button className="btn primary block" onClick={start}><Icon name="camera" size={20} />{record ? 'Clock out with face check' : 'Clock in with face check'}</button>}
-      </section>}
+      </section>
       {notice && !error && <p className="notice" role="status">{notice}</p>}
       {(error || loadError) && <div className="error" role="alert">{error || loadError?.message}{loadError && <button className="link" onClick={load}>Try again</button>}</div>}
-      {intro === 'done' && <>
+      <>
         {record && (record.manual
           ? <SelfieReceipt title="Check-in added by your manager" detail={record.siteName ?? 'Work location'} />
           : <SelfieReceipt path={preview ? undefined : `/api/attendance/photo/${record.id}`} title="Check-in saved" detail={preview ? 'Sample attendance' : `${record.siteName ?? 'Work location'} · ${record.distanceM} m away`} />)}
         {record?.hasCheckoutPhoto && <SelfieReceipt path={preview ? undefined : `/api/attendance/photo/${record.id}?kind=checkout`} title="Check-out saved" detail={preview ? 'Sample attendance' : formatTime(record.checkedOutAt!, timeZone)} />}
         <div className="attendance-today"><span className="eyebrow">Today</span><TodayTimes record={record} timeZone={timeZone} /></div>
         <AttendanceLog preview={preview} />
-      </>}
+      </>
       {capture && <Dialog label={capture.action === 'enroll' ? 'Face scan' : capture.action === 'out' ? 'Face check to clock out' : 'Face check to clock in'} className="camera-dialog" onClose={cancel} dismissible={!busy}>
         {basic || capture.action === 'enroll'
           ? <LiveFaceCapture purpose={capture.action} location={location} busy={busy} saved={saved} onLoaderReady={() => loaderReady.current?.()} onCapture={submitLive} onCancel={cancel} />
