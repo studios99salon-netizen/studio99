@@ -14,7 +14,7 @@ import { Skeleton } from '../../components/Skeleton';
 import { formatClock, formatDuration, formatTime } from '../../format';
 import type { DayData } from '../admin/Dashboard';
 import {
-  Avatar, CALM, Delta, Donut, EXPO, Equaliser, Gauge, Heatmap, KpiTile, Land, MiniBars, MiniRing, MonthBars, Odometer, PaneHeader, Spark, type TipRow,
+  Avatar, DUR, Delta, Donut, EXPO, Equaliser, Gauge, Heatmap, KpiTile, Land, MiniBars, MiniRing, MonthBars, Odometer, PaneHeader, Spark, step, type TipRow,
 } from './corbel';
 import { DashHeader, longDate, monthLabel, percent, quantity, rupees } from './parts';
 
@@ -56,7 +56,7 @@ function scoreNote(score: number | null, m: { days: number; late: number } | und
 function PaneSkeleton({ className = '', h = 220 }: { className?: string; h?: number }) {
   return <div className={`cb-pane p-5 ${className}`} aria-hidden="true">
     <Skeleton className="sk-line" style={{ width: 140, height: 14 }} />
-    <Skeleton className="sk-line" style={{ width: '100%', height: h, marginTop: 18, borderRadius: 16 }} />
+    <Skeleton className="sk-line" style={{ width: '100%', height: h, marginTop: 18, borderRadius: 8 }} />
   </div>;
 }
 
@@ -124,7 +124,7 @@ export default function Overview() {
 
   return <div className="flex flex-col gap-4">
     <DashHeader eyebrow={d ? longDate(d.date) : 'Today'} title={`${greeting(new Date().getHours())}, ${firstName}`}>
-      <div className="inline-flex h-[34px] items-center gap-[7px] rounded-full bg-[var(--cb-mint)] pl-3 pr-[13px] text-[13.5px] font-semibold text-[#121212] shadow-[inset_0_0_0_1px_var(--cb-line)]" title="People clocked in and not yet clocked out">
+      <div className="inline-flex h-[34px] items-center gap-[7px] rounded-full bg-[var(--cb-glass)] pl-3 pr-[13px] text-[13.5px] font-semibold text-[#121212] shadow-[inset_0_0_0_1px_var(--cb-line)]" title="People clocked in and not yet clocked out">
         <span className="cb-ping relative h-[7px] w-[7px] rounded-full bg-[var(--cb-up)]" aria-hidden="true" />
         <Odometer value={stillIn.length} />
         <span className="sr-only">{stillIn.length} people at work now</span>
@@ -132,14 +132,14 @@ export default function Overview() {
       </div>
     </DashHeader>
 
-    <m.div className="flex flex-wrap items-center justify-between gap-2.5" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.15 }}>
+    <m.div className="flex flex-wrap items-center justify-between gap-2.5" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DUR.base, ease: EXPO }}>
       <p className="cb-faint flex items-center gap-1.5 text-[12.5px]"><Clock size={15} aria-hidden="true" />
         {d?.rules ? `Shift ${formatClock(d.rules.shiftStart)}–${formatClock(d.rules.shiftEnd)} · ${d.rules.graceMinutes} min grace` : 'Today'}
       </p>
-      <div className="flex gap-2 max-sm:w-full">
-        <Link className="cb-btn max-sm:flex-1" href="/dashboard/attendance/">Open attendance</Link>
+      <div className="flex items-center gap-5 max-sm:w-full max-sm:gap-2">
+        <Link className="cb-link max-sm:flex-1 max-sm:justify-center" href="/dashboard/attendance/">Open attendance <ArrowRight size={14} aria-hidden="true" /></Link>
         <button type="button" className="cb-btn cb-btn-ink max-sm:flex-1" onClick={() => void doExport()} disabled={!d || exporting === 'busy'}>
-          <m.span key={exporting} initial={{ scale: 0.72 }} animate={{ scale: 1 }} transition={{ duration: 0.55, ease: CALM }} className="inline-flex">
+          <m.span key={exporting} initial={{ scale: 0.8 }} animate={{ scale: 1 }} transition={{ duration: DUR.base, ease: EXPO }} className="inline-flex">
             {exporting === 'done' ? <Check size={16} aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
           </m.span>
           {exporting === 'busy' ? 'Exporting…' : 'Export month'}
@@ -152,33 +152,33 @@ export default function Overview() {
     <div className="@container">
       <div className="grid grid-cols-12 gap-4 max-sm:gap-3">
         <section aria-label="Today in figures" data-tour="dash-kpis" className="col-span-12 grid grid-cols-2 gap-4 max-sm:gap-2.5 @[760px]:grid-cols-4">
-          <KpiTile i={0} tone="sky" label="In today" tip="People who have clocked in today, including anyone already clocked out." value={present} format={whole}
+          <KpiTile i={0} label="In today" tip="People who have clocked in today, including anyone already clocked out." value={present} format={whole}
             foot={tr && avgPresent > 0
               ? <><Delta v={(present - avgPresent) / avgPresent} text={pctText((present - avgPresent) / avgPresent)} /><span className="max-sm:hidden">vs 7-day average</span></>
               : <span>{team ? `${percent(present, team)}% of the team` : 'No one yet'}</span>}
             more={{ href: '/dashboard/attendance/', label: 'See attendance' }}>
-            <MiniBars values={daily.length ? daily.slice(-7).map((x, i, a) => (i === a.length - 1 ? present : x.present)) : [0, 0, 0, 0, 0, 0, present]} delay={0.45} />
+            <MiniBars values={daily.length ? daily.slice(-7).map((x, i, a) => (i === a.length - 1 ? present : x.present)) : [0, 0, 0, 0, 0, 0, present]} delay={0.1} />
           </KpiTile>
-          <KpiTile i={1} tone="mint" label="Late today" tip={d?.rules ? `Clocked in more than ${d.rules.graceMinutes} minutes after ${formatClock(d.rules.shiftStart)}.` : 'Clocked in after the shift start and grace period.'}
+          <KpiTile i={1} label="Late today" tip={d?.rules ? `Clocked in more than ${d.rules.graceMinutes} minutes after ${formatClock(d.rules.shiftStart)}.` : 'Clocked in after the shift start and grace period.'}
             value={late} format={whole}
             foot={<><Delta v={late - yesterdayLate} good="down" text={String(Math.abs(late - yesterdayLate))} /><span className="max-sm:hidden">vs yesterday</span></>}
             more={{ href: '/dashboard/attendance/', label: 'See who was late' }}>
-            <Spark values={daily.length ? daily.slice(-8).map((x, i, a) => (i === a.length - 1 ? late : x.late)) : [0, late]} delay={0.45} />
+            <Spark values={daily.length ? daily.slice(-8).map((x, i, a) => (i === a.length - 1 ? late : x.late)) : [0, late]} delay={0.1} />
           </KpiTile>
           {isAdmin
-            ? <KpiTile i={2} tone="lemon" label="Sales target" tip="This month’s sales targets across everyone, against what has been completed." value={t ? percent(t.completedQuantity, t.targetQuantity) : 0} format={(n) => `${Math.round(n)}%`}
+            ? <KpiTile i={2} label="Sales target" tip="This month’s sales targets across everyone, against what has been completed." value={t ? percent(t.completedQuantity, t.targetQuantity) : 0} format={(n) => `${Math.round(n)}%`}
               foot={<span>{t ? `${quantity.format(t.completedQuantity)} of ${quantity.format(t.targetQuantity)} done` : 'Loading…'}</span>}
               more={{ href: '/dashboard/employees/', label: 'Salaries & targets' }}>
-              <MiniRing share={t && t.targetQuantity ? Math.min(1, t.completedQuantity / t.targetQuantity) : 0} delay={0.45} />
+              <MiniRing share={t && t.targetQuantity ? Math.min(1, t.completedQuantity / t.targetQuantity) : 0} delay={0.1} />
             </KpiTile>
-            : <KpiTile i={2} tone="lemon" label="On leave" tip="Approved leave or working from home today." value={onLeave} format={whole}
+            : <KpiTile i={2} label="On leave" tip="Approved leave or working from home today." value={onLeave} format={whole}
               foot={<span>{team ? `${percent(onLeave, team)}% of the team` : 'No one'}</span>}>
-              <MiniRing share={team ? onLeave / team : 0} delay={0.45} />
+              <MiniRing share={team ? onLeave / team : 0} delay={0.1} />
             </KpiTile>}
-          <KpiTile i={3} tone="coral" label="Not in yet" tip="Working today but not clocked in. Approved leave is not counted." value={absent} format={whole}
+          <KpiTile i={3} label="Not in yet" tip="Working today but not clocked in. Approved leave is not counted." value={absent} format={whole}
             foot={<span>{onLeave ? `${onLeave} on leave` : d?.summary?.missedCheckout ? `${d.summary.missedCheckout} missed check-out` : 'Everyone else is in'}</span>}
             more={{ href: '/dashboard/attendance/', label: 'See attendance' }}>
-            <Equaliser values={(daily.length ? daily.slice(-10) : Array.from({ length: 10 }, () => ({ present: 0 }))).map((x) => (tr?.teamSize ? Math.min(1, x.present / tr.teamSize) : 0))} delay={0.45} />
+            <Equaliser values={(daily.length ? daily.slice(-10) : Array.from({ length: 10 }, () => ({ present: 0 }))).map((x) => (tr?.teamSize ? Math.min(1, x.present / tr.teamSize) : 0))} delay={0.1} />
           </KpiTile>
         </section>
 
@@ -188,17 +188,17 @@ export default function Overview() {
           <PaneSkeleton className="col-span-12 @[1100px]:col-span-8" h={240} />
         </>}
         {tr && <>
-          <Land i={1} className="cb-ocean col-span-12 flex flex-col p-5 max-sm:p-4 @[700px]:grid @[700px]:grid-cols-2 @[700px]:items-center @[700px]:gap-x-6 @[1100px]:col-span-4 @[1100px]:flex" label="Punctuality" tour="dash-punctuality">
+          <Land i={1} className="cb-pane col-span-12 flex flex-col p-5 max-sm:p-4 @[700px]:grid @[700px]:grid-cols-2 @[700px]:items-center @[700px]:gap-x-6 @[1100px]:col-span-4 @[1100px]:flex" label="Punctuality" tour="dash-punctuality">
             <PaneHeader title="Punctuality" info="Share of this month’s arrivals that were on time, out of 100. The chip compares it with last month." />
             <Gauge score={score ?? 0} delta={score !== null && lastScore !== null ? score - lastScore : null} label="Punctuality" />
             <div className="flex flex-col @[1100px]:contents">
               <AnimatePresence mode="wait" initial={false}>
-                <m.div key={note[0]} className="mt-4 grid gap-1" aria-live="polite" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6, transition: { duration: 0.2 } }} transition={{ duration: 0.5, ease: CALM }}>
-                  <h3 className="text-sm font-semibold">{note[0]}</h3>
+                <m.div key={note[0]} className="mt-4 grid gap-1" aria-live="polite" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: DUR.fast } }} transition={{ duration: DUR.base, ease: EXPO }}>
+                  <h3 className="text-[15px] font-medium tracking-[-0.01em]">{note[0]}</h3>
                   <p className="cb-muted text-[12.5px]">{note[1]}</p>
                 </m.div>
               </AnimatePresence>
-              <Link href="/dashboard/attendance/" className="mt-auto inline-flex items-center gap-1.5 self-start pt-3.5 text-[12.5px] font-semibold underline decoration-[var(--cb-line-2)] underline-offset-[3px] hover:decoration-current">
+              <Link href="/dashboard/attendance/" className="cb-link mt-auto self-start pt-2 text-[13px]">
                 See today’s arrivals <ArrowRight size={14} aria-hidden="true" />
               </Link>
             </div>
@@ -256,13 +256,13 @@ export default function Overview() {
         <Land i={5} className="cb-pane col-span-12 overflow-hidden @[1100px]:col-span-7" label="In today" tour="dash-today">
           <div className="flex items-center gap-2.5 px-5 pt-5 max-sm:px-4">
             <PaneHeader title={`In today · ${d?.present.length ?? 0}`} />
-            <Link href="/dashboard/attendance/" className="cb-muted mb-3.5 ml-auto text-[12.5px] font-semibold underline decoration-[var(--cb-line-2)] underline-offset-[3px] hover:decoration-current">All attendance</Link>
+            <Link href="/dashboard/attendance/" className="cb-link mb-3.5 ml-auto min-h-0 text-[13px]">All attendance <ArrowRight size={14} aria-hidden="true" /></Link>
           </div>
           {!d && !day.error && <div className="grid gap-3 px-5 pb-5" aria-hidden="true">{[0, 1, 2].map((i) => <Skeleton key={i} className="sk-line" style={{ width: `${90 - i * 14}%`, height: 14 }} />)}</div>}
           {d && d.present.length === 0 && <p className="cb-muted px-5 pb-5 text-[13.5px] max-sm:px-4">No one has clocked in yet today.</p>}
           {d && d.present.length > 0 && <ul className="m-0 list-none p-0">
             {d.present.map(({ user: p, record }, i) => <m.li key={record.id} className="cb-row flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[var(--cb-line)] px-5 py-3 max-sm:px-4"
-              initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: CALM, delay: Math.min(i, 10) * 0.035 + 0.3 }}>
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DUR.base, ease: EXPO, delay: 0.1 + step(i, 0.02, 10) }}>
               <span className="flex min-w-0 flex-[1_1_180px] items-center gap-2.5 leading-[1.3]">
                 <Avatar name={p.name} size={30} />
                 <span className="min-w-0"><b className="block truncate font-semibold">{p.name}</b><small className="cb-faint block truncate text-xs">{record.siteName ?? (record.manual ? 'Added by manager' : 'Removed location')}</small></span>
@@ -293,7 +293,7 @@ export default function Overview() {
 
         {isAdmin && <Land i={7} className="cb-pane col-span-12 p-5 max-sm:p-4" label="This month’s pay and targets">
           <PaneHeader title={month.data ? monthLabel(month.data.month) : 'This month'} info="Payroll including bonuses, and each person’s progress against their sales target.">
-            <Link href="/dashboard/employees/" className="cb-muted ml-auto text-[12.5px] font-semibold underline decoration-[var(--cb-line-2)] underline-offset-[3px] hover:decoration-current">Salaries &amp; targets</Link>
+            <Link href="/dashboard/employees/" className="cb-link ml-auto min-h-0 text-[13px]">Salaries &amp; targets <ArrowRight size={14} aria-hidden="true" /></Link>
           </PaneHeader>
           {month.error && <ErrorBar error={month.error} retry={() => void month.mutate()} />}
           {!month.data && !month.error && <Skeleton className="sk-line" style={{ width: '100%', height: 80 }} />}
@@ -303,10 +303,10 @@ export default function Overview() {
                 { label: 'Payroll with bonus', value: t.payrollPaise / 100, f: (n: number) => rupees(n * 100) },
                 { label: 'Bonus earned', value: t.bonusPaise / 100, f: (n: number) => rupees(n * 100) },
                 { label: 'Sales target', value: percent(t.completedQuantity, t.targetQuantity), f: (n: number) => `${Math.round(n)}%` },
-              ].map((s, i) => <m.div key={s.label} className="cb-well grid gap-1 rounded-[16px] px-4 py-3"
-                initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EXPO, delay: 0.4 + i * 0.06 }}>
-                <dt className="cb-muted text-[12px] font-semibold">{s.label}</dt>
-                <dd className="m-0 text-[22px] font-semibold tracking-[-0.03em] max-sm:text-[17px]">{s.f(s.value)}</dd>
+              ].map((s, i) => <m.div key={s.label} className="cb-well grid gap-1 rounded-[var(--cb-radius-sm)] px-4 py-3"
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DUR.base, ease: EXPO, delay: step(i) }}>
+                <dt className="cb-muted text-[12.5px]">{s.label}</dt>
+                <dd className="m-0 text-[26px] font-normal leading-[1.1] tracking-[-0.03em] max-sm:text-[19px]">{s.f(s.value)}</dd>
               </m.div>)}
               {t.withoutPay > 0 && <p className="cb-faint col-span-3 text-[12.5px] @[900px]:col-span-1">{t.withoutPay === 1 ? '1 employee has' : `${t.withoutPay} employees have`} no salary set this month. <Link className="font-semibold text-[var(--cb-text)] underline" href="/dashboard/employees/">Add it</Link></p>}
             </dl>
@@ -321,7 +321,7 @@ export default function Overview() {
                     <span className="col-span-2 flex items-center gap-2.5 sm:col-span-1" role="progressbar" aria-label={`${e.name}: ${e.completedQuantity} of ${e.targetQuantity}`} aria-valuemin={0} aria-valuemax={e.targetQuantity} aria-valuenow={Math.min(e.completedQuantity, e.targetQuantity)}>
                       <span className="cb-well h-2 flex-1 overflow-hidden rounded-full">
                         <m.span className="block h-full origin-left rounded-full" style={{ background: share >= 1 ? 'var(--cb-up)' : 'var(--cb-primary)' }}
-                          initial={{ scaleX: 0 }} animate={{ scaleX: share }} transition={{ duration: 0.9, ease: EXPO, delay: 0.5 + i * 0.06 }} />
+                          initial={{ scaleX: 0 }} animate={{ scaleX: share }} transition={{ duration: DUR.draw, ease: EXPO, delay: 0.1 + step(i) }} />
                       </span>
                       <span className="cb-muted w-9 text-right text-xs tabular-nums">{percent(e.completedQuantity, e.targetQuantity)}%</span>
                     </span>

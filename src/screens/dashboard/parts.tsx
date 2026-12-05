@@ -15,7 +15,7 @@ export const longDate = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDat
 /** The page head: a small date or context line over a title whose letters rise out of their mask. */
 export function DashHeader({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) {
   return <header className="db-header mb-5 flex min-h-12 flex-wrap items-end gap-x-6 gap-y-3 max-md:mb-4">
-    <div className="grid min-w-0 flex-1 gap-1.5"><span className="cb-muted text-[12.5px] font-semibold">{eyebrow}</span><RiseTitle key={title} text={title} /></div>
+    <div className="grid min-w-0 flex-1 gap-1.5"><span className="cb-muted text-[13px]">{eyebrow}</span><RiseTitle key={title} text={title} /></div>
     {children && <div className="db-header-actions">{children}</div>}
   </header>;
 }

@@ -26,7 +26,15 @@ Apply these rules to every employee and admin screen, including dialogs, loading
 | `--brand-ink` | `#121212` | Text only |
 | `--bg` | `#F1F3F7` | App canvas, status bars, and Android system bars |
 
-**The dashboard** (`/dashboard`) goes further than rule 4. It uses the Corbel layout in [corbel.css](src/screens/dashboard/corbel.css) and [corbel.tsx](src/screens/dashboard/corbel.tsx): glass panes on a soft blue-grey mesh, solid figure tiles, a white dock and blue pill tabs, built with Tailwind utilities. Build new dashboard views from those pieces.
+**The dashboard** (`/dashboard`) goes further than rules 3 and 4, on every screen: sign-in, loading, onboarding, each page, its dialogs and side panels, and the tour. It uses the Corbel layout in [corbel.css](src/screens/dashboard/corbel.css) and [corbel.tsx](src/screens/dashboard/corbel.tsx), built with Tailwind utilities, and is quieter than the app. Build new dashboard views from those pieces:
+
+- Warm neutrals and near-black, unlike rule 3's blue: off-white panes (`#FCFCFB`), figure tiles included, on a warm grey canvas (`#F4F3EF`), `#111110` ink and `#5E5E5E` secondary text. The one primary action of a view is a near-black pill (one `cb-btn-ink`). Charts are black against grey: the figure that matters is ink, the rest mid-grey on a pale track. Green and red are the only colours, for good and bad news. The Studio 99 wordmark keeps its blue.
+- Selected states, such as the current tab, a pressed segment or an active filter, use ink at 7% (`--cb-soft`). Keyboard focus is a 2px ink outline, 3px out.
+- Weights stay regular (420). Hierarchy comes from size, tight tracking on large titles and figures, and grey value. Use `font-medium` at most. Titles and figures scale with the window through `clamp()`.
+- Controls are full pills. Panes and tiles use 12px corners (`--cb-radius`), small details 8px or 5px. Depth comes from tone and hairlines. Only floating things cast a shadow (`--cb-shadow-pop`: a faint wide blur plus a tight contact shadow).
+- Secondary actions are text links with an arrow (`cb-link`), not outlined buttons.
+
+Keep it quiet so it stays fast: no blur or animated backgrounds, one expo-out curve (`EXPO`, `--cb-ease`) with the `DUR` timings (0.16 s for hover, 0.26 s for arrivals, 0.6 s for charts drawing), small capped staggers (`step`), and native scrolling. The `.cb` wrapper re-points the app's shared tokens (`--primary`, `--accent`, the brand blues, radii, shadows), so shared classes such as `.btn`, `.pill`, inputs and `.dialog` follow without changes. Pages crossfade under a still header and dock through React's `<ViewTransition>` in [Shell.tsx](src/screens/dashboard/Shell.tsx).
 
 **The guided tour** ([Tour.tsx](src/components/Tour.tsx)) runs once for each person after onboarding: in the app on Home, and in the dashboard on Overview. Point a step at an element with `data-tour="…"`, keep each step to one sentence or two, and keep the tours short. People replay it from **Profile → Take the tour** or the dock's question mark. When a feature moves, update its step.
 

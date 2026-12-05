@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, ViewTransition, type ReactNode } from 'react';
 import { MotionConfig } from 'motion/react';
 import * as m from 'motion/react-m';
 import { CircleHelp, Inbox, ListChecks, LogOut, MapPin, MessageSquare, ShieldCheck, type LucideIcon } from 'lucide-react';
@@ -12,7 +12,7 @@ import Wordmark from '../../components/Wordmark';
 import Onboarding, { useOnboardingGate } from '../../components/Onboarding';
 import { Skeleton } from '../../components/Skeleton';
 import Tour, { startTour, type TourStep } from '../../components/Tour';
-import { Avatar, EXPO, PillTabs } from './corbel';
+import { Avatar, DUR, EXPO, PillTabs } from './corbel';
 
 export const DASHBOARD = '/dashboard/';
 const DASHBOARD_LOGIN = '/dashboard/login/';
@@ -45,14 +45,23 @@ const DASH_TOUR: TourStep[] = [
   { target: 'dash-dock', title: 'Team tools', body: 'Requests and tasks waiting for you, plus privacy. The question mark replays this tour.' },
 ];
 
+/** Every screen of the dashboard, sign-in and onboarding included, sits on the same warm canvas and tokens. */
+function Canvas({ children }: { children: ReactNode }) {
+  return <div data-theme="light" className="cb min-h-[100dvh] w-full min-w-0">{children}</div>;
+}
+
+/** The shell's own outline while the session loads: the header row, a title and the four figure tiles. */
 function ShellSkeleton() {
-  return <div className="db-shell" role="status" aria-label="Loading the dashboard">
-    <aside className="db-side" aria-hidden="true"><Skeleton className="sk-line" style={{ width: 120, height: 18 }} /></aside>
-    <main className="db-main" aria-hidden="true">
-      <Skeleton className="sk-line" style={{ width: 160 }} />
-      <Skeleton className="sk-line" style={{ width: 320, height: 40, marginTop: 12 }} />
-      <Skeleton className="sk-line" style={{ width: '100%', height: 96, marginTop: 40 }} />
-    </main>
+  return <div className="mx-auto w-full max-w-[100rem] px-4 pt-[calc(16px+env(safe-area-inset-top))] sm:px-6 lg:pl-[104px] lg:pr-7 lg:pt-[22px]" role="status" aria-label="Loading the dashboard">
+    <div className="grid gap-4" aria-hidden="true">
+      <div className="flex items-center gap-5">
+        <Skeleton className="sk-line" style={{ width: 110, height: 24 }} />
+        <Skeleton className="sk-line max-lg:hidden" style={{ width: 440, height: 40, borderRadius: 999, marginInline: 'auto' }} />
+      </div>
+      <Skeleton className="sk-line" style={{ width: 180, marginTop: 28 }} />
+      <Skeleton className="sk-line" style={{ width: 'min(420px, 80%)', height: 44 }} />
+      <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="sk-line" style={{ height: 132, borderRadius: 12 }} />)}</div>
+    </div>
     <span className="sr-only">Loading the dashboard…</span>
   </div>;
 }
@@ -73,7 +82,6 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, loading, logout } = useAuth();
-  const mainRef = useRef<HTMLElement>(null);
   const onLogin = same(pathname, DASHBOARD_LOGIN);
   const access = accessOf(user);
   const onboarding = useOnboardingGate(user);
@@ -81,12 +89,11 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!onLogin && !loading && !user) router.replace(DASHBOARD_LOGIN);
   }, [onLogin, loading, user, router]);
-  useEffect(() => { mainRef.current?.scrollTo({ top: 0 }); }, [pathname]);
 
-  if (onLogin) return children;
-  if (loading || !user) return <ShellSkeleton />;
-  if (access === 'staff') return <StaffOnly name={user.name} onSignOut={() => void logout()} />;
-  if (onboarding.active) return <Onboarding surface="dashboard" onDone={onboarding.done} />;
+  if (onLogin) return <Canvas>{children}</Canvas>;
+  if (loading || !user) return <Canvas><ShellSkeleton /></Canvas>;
+  if (access === 'staff') return <Canvas><StaffOnly name={user.name} onSignOut={() => void logout()} /></Canvas>;
+  if (onboarding.active) return <Canvas><Onboarding surface="dashboard" onDone={onboarding.done} /></Canvas>;
 
   const isAdmin = access === 'admin';
   const nav = NAV.filter((item) => isAdmin || !item.adminOnly);
@@ -95,14 +102,12 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
 
   return <MotionConfig reducedMotion="user">
     <div data-theme="light" className="cb relative isolate w-full min-w-0 overflow-x-clip lg:h-[100dvh] lg:overflow-hidden">
-      <div className="cb-mesh pointer-events-none fixed inset-0 -z-10 overflow-hidden lg:absolute" aria-hidden="true"><i /><i /><i /></div>
-
       <div className="relative mx-auto flex w-full max-w-[100rem] flex-col lg:h-full">
         {/* The dock: a white pill at the left edge on wide screens, a bar at the bottom on phones. */}
         <div className="fixed inset-x-0 bottom-[max(12px,env(safe-area-inset-bottom))] z-40 flex justify-center lg:absolute lg:inset-x-auto lg:bottom-0 lg:left-5 lg:top-0 lg:items-center">
           <m.nav aria-label="Team tools" data-tour="dash-dock"
-            className="relative flex gap-1 rounded-full bg-[var(--cb-dock)] p-1.5 text-[var(--cb-on-dock)] shadow-[inset_0_0_0_1px_rgba(255,255,255,.9),0_0_0_1px_rgba(20,30,60,.06),0_20px_40px_-18px_rgba(27,49,146,.35)] lg:flex-col lg:p-2"
-            initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.7, ease: EXPO, delay: 0.1 }}>
+            className="relative flex gap-1 rounded-full bg-[var(--cb-dock)] p-1.5 text-[var(--cb-on-dock)] shadow-[var(--cb-shadow-pop)] lg:flex-col lg:p-2"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DUR.base, ease: EXPO }}>
             {TEAM_TOOLS.filter((t) => isAdmin || !t.adminOnly).map((t) => <Link key={t.href} href={t.href} aria-label={t.label} className="cb-dock-btn">
               <t.icon size={18} aria-hidden="true" /><span className="cb-tipr">{t.label}</span>
             </Link>)}
@@ -118,7 +123,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
 
         {/* Top bar: the mark, the pages and who is signed in. */}
         <m.header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-3 px-4 pb-3 pt-[calc(16px+env(safe-area-inset-top))] sm:px-6 lg:grid-cols-[auto_1fr_auto] lg:gap-5 lg:pb-5 lg:pl-[104px] lg:pr-7 lg:pt-[22px]"
-          initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: EXPO }}>
+          initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DUR.base, ease: EXPO }}>
           <Link href={DASHBOARD} className="inline-flex min-w-0 items-center gap-3 rounded-[14px]" aria-label="Studio 99 dashboard">
             <span className="grid min-w-0 leading-[1.2]">
               <Wordmark />
@@ -139,9 +144,13 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
           </div>
         </m.header>
 
-        <main ref={mainRef} className="cb-scroll min-w-0 flex-1 px-4 pb-[120px] sm:px-6 lg:overflow-y-auto lg:pb-10 lg:pl-[104px] lg:pr-7">
-          {children}
-        </main>
+        {/* Keyed by page, so a navigation swaps the whole <main>: the header and dock stay still while the old page
+            fades out and the new one fades in (corbel.css). A fresh <main> also starts scrolled to the top. */}
+        <ViewTransition key={pathname} enter="dash-in" exit="dash-out" default="none">
+          <main className="cb-scroll min-w-0 flex-1 px-4 pb-[120px] sm:px-6 lg:overflow-y-auto lg:pb-10 lg:pl-[104px] lg:pr-7">
+            {children}
+          </main>
+        </ViewTransition>
       </div>
       <Tour id="dashboard" steps={DASH_TOUR} autoStart={current === DASHBOARD} />
     </div>
