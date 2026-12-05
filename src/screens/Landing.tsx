@@ -2,8 +2,8 @@
 
 import Brusha from '../components/ui/brusha-illustration-studio-hero';
 
-const APP = 'https://app.salon99.studio';
-const DASHBOARD = 'https://dashboard.salon99.studio';
+/** The one address for staff, managers and the owner, with one sign-in at /login/. */
+const SITE = 'https://dashboard.salon99.studio';
 
 // The hero in Studio99's own type: the app's typeface, medium weight and tight tracking (README, design principle 2).
 // The phone headline is sized to fit in wider system fonts too (Android's Roboto is wider than SF Pro).
@@ -28,9 +28,9 @@ export default function Welcome() {
       copy={{
         headline: ['Good hair days', 'start here'],
         description: ['Cuts, colour and care from a team that loves the craft.', 'On the team? Sign in to start your day.'],
-        navCta: { label: 'Staff sign in', href: `${APP}/login/` },
-        primaryCta: { label: 'Open the staff app', href: `${APP}/` },
-        secondaryCta: { label: 'Owner dashboard', href: `${DASHBOARD}/` },
+        navCta: { label: 'Sign in', href: `${SITE}/login/` },
+        primaryCta: { label: 'Open the staff app', href: `${SITE}/` },
+        secondaryCta: { label: 'Owner dashboard', href: `${SITE}/dashboard/` },
       }}
     />
   </>;
