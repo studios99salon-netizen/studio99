@@ -7,6 +7,7 @@ import { MotionConfig } from 'motion/react';
 import * as m from 'motion/react-m';
 import { CircleHelp, Inbox, ListChecks, LogOut, MapPin, MessageSquare, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { accessOf } from '../../api';
+import { appHref } from '../../hosts';
 import { useAuth } from '../../auth';
 import Wordmark from '../../components/Wordmark';
 import Onboarding, { useOnboardingGate } from '../../components/Onboarding';
@@ -25,7 +26,10 @@ const NAV: { href: string; label: string; adminOnly?: boolean }[] = [
   { href: '/dashboard/history/', label: 'History & control', adminOnly: true },
 ];
 
-/** Requests, tasks and branches still live in the app's team tools; the dock links out to them. */
+/**
+ * Requests, tasks and branches live in the app's team tools; the dock links out to them. In production they are on the app's own
+ * address, which has its own sign-in.
+ */
 const TEAM_TOOLS: { href: string; label: string; icon: LucideIcon; adminOnly?: boolean }[] = [
   { href: '/admin/requests/', label: 'Requests', icon: Inbox },
   { href: '/admin/tasks/', label: 'Tasks', icon: ListChecks },
@@ -72,7 +76,7 @@ function StaffOnly({ name, onSignOut }: { name: string; onSignOut: () => void })
     <span className="eyebrow">Studio99 Dashboard</span>
     <h1>This dashboard is for owners and managers</h1>
     <p className="muted">{name}, your account is a staff account. Clock in, see your hours and your targets in the attendance app.</p>
-    <div className="db-staff-actions"><Link className="btn primary compact" href="/">Open the attendance app</Link><button className="btn secondary compact" onClick={onSignOut}>Sign out</button></div>
+    <div className="db-staff-actions"><a className="btn primary compact" href={appHref('/')}>Open the attendance app</a><button className="btn secondary compact" onClick={onSignOut}>Sign out</button></div>
   </div></div>;
 }
 
@@ -108,9 +112,9 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
           <m.nav aria-label="Team tools" data-tour="dash-dock"
             className="relative flex gap-1 rounded-full bg-[var(--cb-dock)] p-1.5 text-[var(--cb-on-dock)] shadow-[var(--cb-shadow-pop)] lg:flex-col lg:p-2"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DUR.base, ease: EXPO }}>
-            {TEAM_TOOLS.filter((t) => isAdmin || !t.adminOnly).map((t) => <Link key={t.href} href={t.href} aria-label={t.label} className="cb-dock-btn">
+            {TEAM_TOOLS.filter((t) => isAdmin || !t.adminOnly).map((t) => <a key={t.href} href={appHref(t.href)} aria-label={t.label} className="cb-dock-btn">
               <t.icon size={18} aria-hidden="true" /><span className="cb-tipr">{t.label}</span>
-            </Link>)}
+            </a>)}
             <button type="button" className="cb-dock-btn" onClick={() => startTour('dashboard')} aria-label="Take the tour">
               <CircleHelp size={18} aria-hidden="true" /><span className="cb-tipr">Take the tour</span>
             </button>

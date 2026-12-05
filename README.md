@@ -116,6 +116,20 @@ For local development, put `FACE_VERIFIER_URL=http://127.0.0.1:8099` and the sam
 
 The RGB checks reduce photo and replay risk. Virtual cameras and generated feeds can still supply matching pixels to a compromised client. Validate the thresholds on the intended studio phones and lighting before rollout. [NIST FATE presentation-attack evaluation](https://pages.nist.gov/frvt/html/frvt_pad.html).
 
+## Addresses and sign-in
+
+Studio99 has two addresses. Each has its own sign-in page and its own session, so signing in on one doesn't sign you in on the other.
+
+| Address | Who uses it | Sign in at | What's there |
+| --- | --- | --- | --- |
+| `dashboard.salon99.studio` | Owners and managers | `dashboard.salon99.studio` (opens `/dashboard/login/`) | The dashboard only: overview, attendance, employees, people & access, history |
+| `app.salon99.studio` | Everyone, and the Android app | `app.salon99.studio/login/` | The staff app: clock in and out, hours, tasks, requests, plus the management screens (requests, tasks, messages, branches) |
+
+- Owners and managers use the same email and password on both. They sign in once on each address.
+- Staff accounts can't use the dashboard. Signing in there shows a link to the app.
+- The dashboard's dock (requests, tasks, messages, branches, privacy) opens those screens on the app address ([hosts.ts](src/hosts.ts)).
+- A page asked for on the wrong address is redirected to the right one by the Worker (`DASHBOARD_HOSTS` and `APP_HOSTS` in `wrangler.jsonc`): app pages on the dashboard address go to the app, and `/dashboard/` on the app address goes to the dashboard. `salon99.studio` shows the public landing page. Other addresses, such as `workers.dev`, local development and the sandbox, serve both on one address.
+
 ## Cloudflare deployment
 
 ```bash
