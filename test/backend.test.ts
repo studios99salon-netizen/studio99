@@ -66,7 +66,7 @@ describe('malformed requests', () => {
         expect(res.status, `${method} ${path} ${body}`).toBeLessThan(500);
       }
     }
-  });
+  }, 90_000); // 44 requests in a row against Atlas take about 35 s
 
   it('does not turn `true` or a fraction into a person id', async () => {
     for (const assigneeId of [true, 1.5, '1e3', 'abc', -1]) {
