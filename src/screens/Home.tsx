@@ -1,7 +1,10 @@
 'use client';
 
 import Link from 'next/link';
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '../auth';
+import { landingFor } from '../landing';
 import { todayLocal } from '../format';
 import TaskCards from '../components/TaskCards';
 import { RequestGridSkeleton } from '../components/Skeleton';
@@ -20,7 +23,12 @@ const greeting = (hour: number) => (hour < 12 ? 'Good morning' : hour < 17 ? 'Go
 
 export default function Home({ preview = false }: { preview?: boolean }) {
   const { user: signedInUser } = useAuth();
+  const router = useRouter();
   const user = preview ? previewUser : signedInUser;
+  // One address for everyone: owners and managers opening it in a browser go on to the dashboard (landing.ts).
+  useEffect(() => {
+    if (!preview && signedInUser && landingFor(signedInUser) !== '/') router.replace(landingFor(signedInUser));
+  }, [preview, signedInUser, router]);
   const requests = useMyRequests(null, !preview);
   const tasks = useMyTasks(!preview);
   const setStatus = useTaskStatus();

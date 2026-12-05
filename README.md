@@ -116,19 +116,21 @@ For local development, put `FACE_VERIFIER_URL=http://127.0.0.1:8099` and the sam
 
 The RGB checks reduce photo and replay risk. Virtual cameras and generated feeds can still supply matching pixels to a compromised client. Validate the thresholds on the intended studio phones and lighting before rollout. [NIST FATE presentation-attack evaluation](https://pages.nist.gov/frvt/html/frvt_pad.html).
 
-## Addresses and sign-in
+## Address and sign-in
 
-Studio99 has two addresses. Each has its own sign-in page and its own session, so signing in on one doesn't sign you in on the other.
+Studio99 has **one address, `dashboard.salon99.studio`, and one sign-in page, `/login/`**, for everyone. The same email and password work for staff, branch managers and the owner. After signing in, each person lands where they work ([landing.ts](src/landing.ts)):
 
-| Address | Who uses it | Sign in at | What's there |
-| --- | --- | --- | --- |
-| `dashboard.salon99.studio` | Owners and managers | `dashboard.salon99.studio` (opens `/dashboard/login/`) | The dashboard only: overview, attendance, employees, people & access, history |
-| `app.salon99.studio` | Everyone, and the Android app | `app.salon99.studio/login/` | The staff app: clock in and out, hours, tasks, requests, plus the management screens (requests, tasks, messages, branches) |
+| Who | Where they sign in | Where they land |
+| --- | --- | --- |
+| Owner and branch managers, in a web browser | `dashboard.salon99.studio` | The dashboard (`/dashboard/`). Opening the home page in a browser takes them there too. |
+| Staff, in a browser or the Android app | `dashboard.salon99.studio` or the app | The staff app: clock in and out, hours, tasks, requests |
+| Owner and managers, in the Android app | The app | The staff app, with its management screens (requests, tasks, messages, branches) |
 
-- Owners and managers use the same email and password on both. They sign in once on each address.
-- Staff accounts can't use the dashboard. Signing in there shows a link to the app.
-- The dashboard's dock (requests, tasks, messages, branches, privacy) opens those screens on the app address ([hosts.ts](src/hosts.ts)).
-- A page asked for on the wrong address is redirected to the right one by the Worker (`DASHBOARD_HOSTS` and `APP_HOSTS` in `wrangler.jsonc`): app pages on the dashboard address go to the app, and `/dashboard/` on the app address goes to the dashboard. `salon99.studio` shows the public landing page. Other addresses, such as `workers.dev`, local development and the sandbox, serve both on one address.
+- The old dashboard sign-in address, `/dashboard/login/`, forwards to `/login/`.
+- A staff account that opens the dashboard is shown a link to the staff app.
+- The Android app loads `https://dashboard.salon99.studio` (`server.url` in [capacitor.config.json](capacitor.config.json)).
+- **`app.salon99.studio` is being retired.** It serves the same site so that phones still on an older app version keep working, and so they can download the update that moves them to the new address. Once every phone has updated (Team management → App control shows each device's version), remove the `app.salon99.studio` custom domain from the Worker in Cloudflare. Phones on 1.14 or older have no updater and need one manual install.
+- `salon99.studio` shows the public landing page.
 
 ## Cloudflare deployment
 

@@ -74,7 +74,7 @@ Most changes can be undone in the app from the **Activity log**, which shows the
 npm test                                       # API, engine and performance tests (uses studio99_test on Atlas)
 npm run db:backup
 npm run deploy
-curl "https://app.salon99.studio/api/health?deep"
+curl "https://dashboard.salon99.studio/api/health?deep"
 ```
 
 ### Android app updates

@@ -3,7 +3,7 @@
   "appName": "Studio99 Attendance",
   "webDir": "out",
   "server": {
-    "url": "https://app.salon99.studio",
+    "url": "https://dashboard.salon99.studio",
     "errorPath": "offline.html"
   },
   "android": {
