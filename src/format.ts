@@ -1,5 +1,10 @@
 export const formatTime = (ms: number, timeZone?: string) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false, timeZone });
 
+export const formatJournalTime = (ms: number, timeZone: string) => new Date(ms).toLocaleString([], {
+  day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit',
+  hour12: false, timeZone, timeZoneName: 'shortOffset',
+});
+
 /** Shift and task times are stored as 24-hour "HH:MM", which is how the app shows times. */
 export function formatClock(hhmm: string): string {
   return hhmm;

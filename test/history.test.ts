@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { formatJournalTime } from '../src/format';
 import { hashPassword } from '../worker/crypto';
 import { app } from '../worker/index';
 import { forgetPolicy } from '../worker/settings';
@@ -42,6 +43,31 @@ beforeEach(async () => {
 });
 
 describe('change journal', () => {
+  it('displays attendance snapshots in the configured timezone without changing the stored timestamps', async () => {
+    const before = Date.parse('2025-12-07T12:30:00Z');
+    const after = Date.parse('2025-12-07T13:00:00Z');
+    const id = await insertAttendance({ userId: staffId, date: '2025-12-07', checkedInAt: Date.parse('2025-12-07T04:30:00Z') / 1000 });
+    await db().attendance.updateOne({ _id: id }, { $set: { checked_out_at: before / 1000 } });
+    const response = await call(`/api/admin/attendance/${id}`, {
+      method: 'PATCH', body: JSON.stringify({ checkedOutAt: after, reason: 'Checked the closing register' }),
+    }, admin);
+    expect(response.status).toBe(200);
+
+    const journal = async () => (await call(`/api/admin/history?collection=attendance&docId=${id}`, {}, admin)).json<{ timezone: string; changes: Change[] }>();
+    const india = await journal();
+    expect(india.timezone).toBe('Asia/Kolkata');
+    const latest = india.changes[0];
+    expect(latest).toMatchObject({ before: { checked_out_at: before / 1000 }, after: { checked_out_at: after / 1000 } });
+    expect(formatJournalTime(Number(latest.before?.checked_out_at) * 1000, india.timezone)).toMatch(/18:00:00.+GMT\+5:30/);
+    expect(formatJournalTime(Number(latest.after?.checked_out_at) * 1000, india.timezone)).toMatch(/18:30:00.+GMT\+5:30/);
+
+    expect((await call('/api/admin/settings', { method: 'PUT', body: JSON.stringify({ timezone: 'America/New_York' }) }, admin)).status).toBe(200);
+    const newYork = await journal();
+    expect(newYork.timezone).toBe('America/New_York');
+    expect(newYork.changes[0]).toEqual(latest);
+    expect(formatJournalTime(Number(latest.after?.checked_out_at) * 1000, newYork.timezone)).toMatch(/08:00:00.+GMT-5/);
+  });
+
   it('records who changed a record, with the full before and after, and never the password hash', async () => {
     const res = await call(`/api/admin/users/${staffId}`, { method: 'PATCH', body: JSON.stringify({ password: 'new-pass-123' }) }, admin);
     expect(res.status).toBe(200);
