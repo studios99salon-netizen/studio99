@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { accessOf, api, type User } from '../api';
 import { useAuth } from '../auth';
 import { NO_CONSENT, type Consent, type PrivacyContact } from '../consent';
@@ -9,6 +9,7 @@ import Dialog from '../components/Dialog';
 import Icon from '../components/Icon';
 import LegalSheet, { usePrivacyInfo } from '../components/LegalSheet';
 import PageHeader from '../components/PageHeader';
+import { ToolAction, ToolPane, useDashboardTool } from './dashboard/ToolPage';
 
 const ITEMS = [
   { title: 'Your account', body: 'Your name, email, phone number if you add one, branch and role.' },
@@ -66,13 +67,19 @@ function EditContact({ contact, onClose, onSaved }: { contact: PrivacyContact | 
       <label>Email<input name="email" type="email" required maxLength={254} inputMode="email" autoComplete="email" defaultValue={contact?.email ?? ''} disabled={busy} /></label>
       <label>Phone (optional)<input name="phone" type="tel" maxLength={32} autoComplete="tel" defaultValue={contact?.phone ?? ''} disabled={busy} /></label>
       {error && <p className="error" role="alert">{error}</p>}
-      <button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save contact'}</button>
-      <button className="btn secondary" type="button" disabled={busy} onClick={onClose}>Cancel</button>
+      <ToolAction kind="primary" disabled={busy}>{busy ? 'Saving…' : 'Save contact'}</ToolAction>
+      <ToolAction type="button" disabled={busy} onClick={onClose}>Cancel</ToolAction>
     </form>
   </Dialog>;
 }
 
-export default function Privacy({ preview = false, hideHeader = false }: { preview?: boolean; hideHeader?: boolean }) {
+function PrivacySection({ title, children }: { title: string; children: ReactNode }) {
+  return <><p className="group-label">{title}</p>{children}</>;
+}
+
+export default function Privacy({ preview = false }: { preview?: boolean }) {
+  const dashboard = useDashboardTool();
+  const Section = dashboard ? ToolPane : PrivacySection;
   const { user, applyUser } = useAuth();
   const { data, error: loadError, mutate } = usePrivacyInfo(!preview);
   const access = preview ? 'staff' : accessOf(user);
@@ -107,49 +114,59 @@ export default function Privacy({ preview = false, hideHeader = false }: { previ
 
   const docs: LegalDoc[] = ['privacy', 'terms', 'policies', ...(access !== 'staff' ? ['team' as const] : [])];
   return <>
-    {!hideHeader && <PageHeader title="Privacy" backHref={preview ? '/preview/settings' : '/settings'} />}
+    {!dashboard && <PageHeader title="Privacy" backHref={preview ? '/preview/settings' : '/settings'} />}
     <p className="page-intro">What Studio99 Attendance keeps about you, why, and what you can do about it. Handled under the Digital Personal Data Protection Act, 2023.</p>
     {notice && <p className="notice" role="status">{notice}</p>}
     {error && <p className="error" role="alert">{error}</p>}
 
-    <p className="group-label">Your choices</p>
-    <ul className="info-list choice-list">
-      {CHOICES.map((c) => <li key={c.key}>
-        <div className="choice-text">
-          <h3 id={`choice-${c.key}`}>{c.title}</h3>
-          <p>{consent[c.key] === false ? c.off : consent[c.key] ? c.on : 'Not chosen yet.'}</p>
+    <div className={dashboard ? 'grid gap-4' : undefined}>
+      <Section title="Your choices">
+        <ul className="info-list choice-list">
+          {CHOICES.map((c) => <li key={c.key}>
+            <div className="choice-text">
+              <h3 id={`choice-${c.key}`}>{c.title}</h3>
+              <p>{consent[c.key] === false ? c.off : consent[c.key] ? c.on : 'Not chosen yet.'}</p>
+            </div>
+            <div className="segmented" role="radiogroup" aria-labelledby={`choice-${c.key}`}>
+              {[true, false].map((v) => <button key={String(v)} type="button" role="radio" aria-checked={consent[c.key] === v}
+                className={consent[c.key] === v ? 'selected' : ''} disabled={!!busy}
+                onClick={() => (c.key === 'face' && !v && consent.face ? setConfirmFaceOff(true) : void choose(c.key, v))}>
+                {busy === c.key && consent[c.key] !== v ? 'Saving…' : v ? 'Allow' : 'Don’t allow'}
+              </button>)}
+            </div>
+          </li>)}
+        </ul>
+      </Section>
+
+      <Section title="What is kept" i={1}>
+        <ul className="info-list">{ITEMS.map((i) => <li key={i.title}><h3>{i.title}</h3><p>{i.body}</p></li>)}</ul>
+      </Section>
+
+      <Section title="Your rights" i={2}>
+        <ul className="info-list">{RIGHTS.map((i) => <li key={i.title}><h3>{i.title}</h3><p>{i.body}</p></li>)}</ul>
+      </Section>
+
+      <Section title="Privacy contact" i={3}>
+        <div className="privacy-contact">
+          {contact ? <div>
+            <h3>{contact.name}</h3>
+            <p className="muted">{contact.studio}</p>
+            <p><a href={`mailto:${contact.email}`}>{contact.email}</a>{contact.phone && <> · <a href={`tel:${contact.phone.replace(/[^+\d]/g, '')}`}>{contact.phone}</a></>}</p>
+          </div> : loadError ? <div className="error" role="alert">{loadError.message} <ToolAction kind="retry" onClick={() => void mutate()}>Try again</ToolAction></div>
+            : <p className="muted">{data || preview ? (access === 'admin' ? 'Not named yet. Staff need a person to contact about their data.' : 'Not named yet. Ask the studio owner.') : 'Loading…'}</p>}
+          {access === 'admin' && !preview && data && <ToolAction appClassName="btn secondary compact" onClick={() => setEditing(true)}>{contact ? 'Edit contact' : 'Add contact'}</ToolAction>}
         </div>
-        <div className="segmented" role="radiogroup" aria-labelledby={`choice-${c.key}`}>
-          {[true, false].map((v) => <button key={String(v)} type="button" role="radio" aria-checked={consent[c.key] === v}
-            className={consent[c.key] === v ? 'selected' : ''} disabled={!!busy}
-            onClick={() => (c.key === 'face' && !v && consent.face ? setConfirmFaceOff(true) : void choose(c.key, v))}>
-            {busy === c.key && consent[c.key] !== v ? 'Saving…' : v ? 'Allow' : 'Don’t allow'}
-          </button>)}
+      </Section>
+
+      <Section title="Documents" i={4}>
+        <div className={dashboard ? 'grid justify-items-start' : 'settings-list'}>
+          {docs.map((d) => dashboard
+            ? <ToolAction key={d} type="button" onClick={() => setDoc(d)}>{LEGAL_TITLES[d]}</ToolAction>
+            : <button key={d} type="button" onClick={() => setDoc(d)}><Icon name="doc" size={20} /><span>{LEGAL_TITLES[d]}</span><Icon name="chevron" size={18} /></button>)}
         </div>
-      </li>)}
-    </ul>
-
-    <p className="group-label">What is kept</p>
-    <ul className="info-list">{ITEMS.map((i) => <li key={i.title}><h3>{i.title}</h3><p>{i.body}</p></li>)}</ul>
-
-    <p className="group-label">Your rights</p>
-    <ul className="info-list">{RIGHTS.map((i) => <li key={i.title}><h3>{i.title}</h3><p>{i.body}</p></li>)}</ul>
-
-    <p className="group-label">Privacy contact</p>
-    <div className="privacy-contact">
-      {contact ? <div>
-        <h3>{contact.name}</h3>
-        <p className="muted">{contact.studio}</p>
-        <p><a href={`mailto:${contact.email}`}>{contact.email}</a>{contact.phone && <> · <a href={`tel:${contact.phone.replace(/[^+\d]/g, '')}`}>{contact.phone}</a></>}</p>
-      </div> : <p className="muted">{loadError ? loadError.message : data || preview ? (access === 'admin' ? 'Not named yet. Staff need a person to contact about their data.' : 'Not named yet. Ask the studio owner.') : 'Loading…'}</p>}
-      {access === 'admin' && !preview && data && <button className="btn secondary compact" onClick={() => setEditing(true)}>{contact ? 'Edit' : 'Add contact'}</button>}
+        {consent.termsAt && <p className="device-footnote">You agreed to the terms on {new Date(consent.termsAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}.</p>}
+      </Section>
     </div>
-
-    <p className="group-label">Documents</p>
-    <div className="settings-list">
-      {docs.map((d) => <button key={d} type="button" onClick={() => setDoc(d)}><Icon name="doc" size={20} /><span>{LEGAL_TITLES[d]}</span><Icon name="chevron" size={18} /></button>)}
-    </div>
-    {consent.termsAt && <p className="device-footnote">You agreed to the terms on {new Date(consent.termsAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}.</p>}
 
     {doc && <LegalSheet doc={doc} contact={contact} preview={preview} onClose={() => setDoc(null)} />}
     {editing && <EditContact contact={contact} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); void mutate(); setNotice('Privacy contact saved.'); }} />}
@@ -157,8 +174,8 @@ export default function Privacy({ preview = false, hideHeader = false }: { previ
       <div className="dialog-form">
         <h2>Turn off face check?</h2>
         <p>Your face scan is deleted now. You won’t be able to clock in from the app until you turn this back on and scan again. Your manager can add your attendance meanwhile.</p>
-        <button className="btn danger" disabled={!!busy} onClick={() => void choose('face', false)}>{busy ? 'Turning off…' : 'Turn off and delete scan'}</button>
-        <button className="btn secondary" disabled={!!busy} onClick={() => setConfirmFaceOff(false)}>Keep face check</button>
+        <ToolAction kind="danger" appClassName="btn danger" disabled={!!busy} onClick={() => void choose('face', false)}>{busy ? 'Turning off…' : 'Turn off and delete scan'}</ToolAction>
+        <ToolAction disabled={!!busy} onClick={() => setConfirmFaceOff(false)}>Keep face check</ToolAction>
       </div>
     </Dialog>}
   </>;

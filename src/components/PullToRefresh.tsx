@@ -3,6 +3,7 @@
 import { animate, useMotionValue } from 'motion/react';
 import { useEffect, useRef } from 'react';
 import { useSWRConfig } from 'swr';
+import { lift } from '../motion/lift';
 import { VelocityTracker, clamp, rubberBand, rubberBandInverse, springFromResponse } from '../motion/physics';
 import { useMotionPreference } from '../motion/use-motion-preference';
 
@@ -21,7 +22,10 @@ const RING = 2 * Math.PI * 9;
  * a release past the threshold revalidates every SWR key on screen.
  *
  * It uses touch events: the column scrolls natively, and only a non-passive `touchmove` can stop the browser's own
- * overscroll once the pull is ours. It moves the column with `transform`, so it composes with swipe back's `translate`.
+ * overscroll once the pull is ours. (Measured: that listener delays the start of a scroll by about one main-thread
+ * task when the page is busy. A passive listener needs `overscroll-behavior-y: none` on the root instead, which made
+ * scrolling far slower in testing, so it stays.) It moves the column with `transform`, so it composes with swipe
+ * back's `translate`, on its own GPU layer while it moves (see lift.ts).
  */
 export default function PullToRefresh() {
   const { mutate } = useSWRConfig();
@@ -39,9 +43,11 @@ export default function PullToRefresh() {
     const arc = ring.current;
     if (!main || !badge || !arc) return;
 
+    const g = { id: -1 as number, startX: 0, startY: 0, lockY: 0, locked: false, height: 1 };
     // Per-frame writes go straight to the DOM; nothing here touches React state.
     const stopDrawing = y.on('change', (value) => {
       main.style.transform = value > 0.5 ? `translate3d(0, ${value}px, 0)` : '';
+      if (value <= 0.5 && !g.locked && !loading.current) lift(main, 'pull', false);
       const progress = clamp((value - QUIET) / (THRESHOLD - QUIET), 0, 1);
       badge.style.opacity = String(loading.current ? 1 : progress);
       badge.style.transform = `translate3d(-50%, ${Math.min(value, THRESHOLD) - 44}px, 0) rotate(${progress * 270}deg)`;
@@ -49,7 +55,6 @@ export default function PullToRefresh() {
       arc.style.strokeDashoffset = String(RING * (1 - (loading.current ? 0.75 : progress * 0.9)));
     });
 
-    const g = { id: -1 as number, startX: 0, startY: 0, lockY: 0, locked: false, height: 1 };
     const tracker = new VelocityTracker();
     const reset = () => { g.id = -1; g.locked = false; };
 
@@ -91,6 +96,7 @@ export default function PullToRefresh() {
         // Only a downward pull at the very top is ours; anything else is ordinary scrolling.
         if (dy <= 0 || Math.abs(dx) >= dy || window.scrollY > 0) { reset(); return; }
         g.locked = true;
+        lift(main, 'pull', true);
         y.stop();
         // Continue from where the column is (it may be resting at the loading inset) without a jump.
         const shown = y.get();
@@ -108,6 +114,7 @@ export default function PullToRefresh() {
       if (!wasLocked) return;
       const velocity = event.type === 'touchend' ? tracker.get().y : 0;
       if (!loading.current && y.get() >= THRESHOLD) void refresh();
+      else if (!loading.current && y.get() <= 0.5) { y.set(0); lift(main, 'pull', false); }
       else animate(y, loading.current ? LOADING_REST : 0, { ...latest.current.spring(SETTLE), velocity: loading.current ? 0 : velocity });
     };
 
@@ -119,6 +126,7 @@ export default function PullToRefresh() {
       stopDrawing();
       y.stop();
       main.style.transform = '';
+      lift(main, 'pull', false);
       document.removeEventListener('touchstart', start);
       document.removeEventListener('touchmove', move);
       document.removeEventListener('touchend', end);

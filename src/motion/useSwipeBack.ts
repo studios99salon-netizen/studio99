@@ -3,6 +3,7 @@
 import { animate, useMotionValue } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { lift } from './lift';
 import { VelocityTracker, project, springFromResponse } from './physics';
 
 /** Swipes start this close to the left edge, so rows and links elsewhere keep their taps. */
@@ -16,7 +17,8 @@ type Phase = 'idle' | 'pending' | 'dragging';
 /**
  * Edge swipe to go back on screens with a back control. The main column follows the finger (pinned at the left edge),
  * carries the release speed, and goes back when the flick would land past half the screen.
- * It moves the column with the CSS `translate` property so it composes with pull to refresh's `transform`.
+ * It moves the column with the CSS `translate` property so it composes with pull to refresh's `transform`, on its own
+ * GPU layer while it moves (see lift.ts) so the page is not repainted every frame.
  */
 export function useSwipeBack(href: string | undefined) {
   const router = useRouter();
@@ -28,9 +30,12 @@ export function useSwipeBack(href: string | undefined) {
   useLayoutEffect(() => {
     const main = document.getElementById('main-content');
     if (!main || !href) return;
-    const stop = x.on('change', (value) => { main.style.translate = value > 0.5 ? `${value}px 0` : ''; });
+    const stop = x.on('change', (value) => {
+      main.style.translate = value > 0.5 ? `${value}px 0` : '';
+      if (value <= 0.5 && state.current.phase !== 'dragging') lift(main, 'swipe-back', false);
+    });
     // Runs as the next screen replaces this one, before paint, so the outgoing column never flashes back.
-    return () => { stop(); x.stop(); main.style.translate = ''; };
+    return () => { stop(); x.stop(); main.style.translate = ''; lift(main, 'swipe-back', false); };
   }, [href, x]);
 
   useEffect(() => {
@@ -53,13 +58,14 @@ export function useSwipeBack(href: string | undefined) {
 
     const settle = (velocity: number) => {
       if (x.get() + project(velocity) > s.width / 2) goBack(velocity);
-      else { goingBack.current = false; animate(x, 0, { ...NAV, velocity }); }
+      else { goingBack.current = false; animate(x, 0, { ...NAV, velocity, onComplete: () => { if (s.phase !== 'dragging') lift(main, 'swipe-back', false); } }); }
     };
 
     const startDrag = (event: PointerEvent) => {
       try { main.setPointerCapture(event.pointerId); } catch { reset(); settle(0); return false; }
       x.stop();
       goingBack.current = false;
+      lift(main, 'swipe-back', true);
       s.phase = 'dragging';
       s.origin = x.get();
       s.lockX = event.clientX;

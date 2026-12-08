@@ -5,7 +5,7 @@ import useSWR, { useSWRConfig } from 'swr';
 import { ApiError, api, type AdminUser, type Task, type TaskStatus } from '../../api';
 import Dialog from '../../components/Dialog';
 import Icon from '../../components/Icon';
-import { ListSkeleton } from '../../components/Skeleton';
+import { ToolAction, ToolListSkeleton, ToolPane } from '../dashboard/ToolPage';
 import { taskTime } from '../../components/TaskCards';
 import { formatDay } from '../../format';
 import { taskStatusLabel, taskStatusTone, useAdminTasks } from '../../work-data';
@@ -15,7 +15,7 @@ const empty = { title: '', description: '', dueDate: '', startTime: '', endTime:
 
 export default function AdminTasks() {
   const { data, error, mutate } = useAdminTasks();
-  const { data: people } = useSWR<{ users: AdminUser[] }, Error>('/api/admin/users');
+  const { data: people, error: peopleError, mutate: refreshPeople } = useSWR<{ users: AdminUser[] }, Error>('/api/admin/users');
   const { mutate: refreshAll } = useSWRConfig();
   const [form, setForm] = useState(empty);
   const [failure, setFailure] = useState<string | null>(null);
@@ -70,9 +70,9 @@ export default function AdminTasks() {
 
   return <div>
     {failure && !removing && <p className="error" role="alert">{failure}</p>}
-    <div className="admin-columns"><section><h2>All tasks</h2>
-      {error && !data ? <div className="error" role="alert">{error.message}<button className="link" onClick={() => void mutate()}>Try again</button></div>
-        : !data ? <ListSkeleton rows={3} label="Loading tasks" />
+    <div className="admin-columns"><ToolPane title="All tasks">
+      {error && !data ? <div className="error" role="alert">{error.message}<ToolAction kind="retry" onClick={() => void mutate()}>Try again</ToolAction></div>
+        : !data ? <ToolListSkeleton label="Loading tasks" />
         : data.tasks.length === 0 ? <div className="empty-card"><p>No tasks yet. Add the first one.</p></div>
         : <ul className="request-list admin-list">{data.tasks.map((t) => <li key={t.id} className="request-item">
             <div className="item-head"><strong>{t.title}</strong><span className={`pill ${taskStatusTone[t.status]}`}>{taskStatusLabel[t.status]}</span></div>
@@ -81,18 +81,17 @@ export default function AdminTasks() {
             <div className="item-controls">
               <label><span className="sr-only">Status of {t.title}</span><select value={t.status} disabled={working === t.id} onChange={(e) => void update(t, { status: e.target.value as TaskStatus })}>{STATUSES.map((s) => <option key={s} value={s}>{taskStatusLabel[s]}</option>)}</select></label>
               <label><span className="sr-only">Assignee of {t.title}</span><select value={t.assignee?.id ?? ''} disabled={working === t.id || !people} onChange={(e) => void update(t, { assigneeId: e.target.value ? Number(e.target.value) : null })}><option value="">Unassigned</option>{assigneeOptions(t).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
-              <button className="link danger" disabled={working === t.id || busy} onClick={() => { setFailure(null); setRemoving(t); }}>Delete</button>
+              <ToolAction type="button" kind="danger" disabled={working === t.id || busy} onClick={() => { setFailure(null); setRemoving(t); }}>Delete</ToolAction>
             </div>
           </li>)}</ul>}
-    </section>
-    <form className="card" onSubmit={create}>
-      <h2>New task</h2>
+    </ToolPane>
+    <ToolPane title="New task" i={1} onSubmit={create} submit={{ label: busy && !removing ? 'Adding…' : 'Add task', disabled: busy }}>
       <label>Title<input required maxLength={120} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="What needs doing?" /></label>
       <label>Details<textarea rows={3} maxLength={1000} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Optional" /></label>
       <div className="when-fields"><label>Due date<input type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} /></label><label>Start<input type="time" value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} /></label><label>End<input type="time" value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} /></label></div>
       <label>Assign to<select value={form.assigneeId} onChange={(e) => setForm({ ...form, assigneeId: e.target.value })}><option value="">Unassigned</option>{active.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
-      <button className="btn primary" disabled={busy}>{busy && !removing ? 'Adding…' : 'Add task'}</button>
-    </form></div>
-    {removing && <Dialog label="Delete task" onClose={() => { setRemoving(null); setFailure(null); }} dismissible={!busy}><div className="dialog-form"><div className="section-heading"><h2>Delete task?</h2><button autoFocus className="icon-button" disabled={busy} onClick={() => { setRemoving(null); setFailure(null); }} aria-label="Cancel deleting the task"><Icon name="close" /></button></div><p>{removing.title}</p><p className="muted">This can’t be undone.</p>{failure && <p className="error" role="alert">{failure}</p>}<button className="btn danger" disabled={busy} onClick={() => void remove()}>{busy ? 'Deleting…' : 'Delete task'}</button></div></Dialog>}
+      {peopleError && !people && <div className="error" role="alert">Could not load assignees. <ToolAction kind="retry" type="button" onClick={() => void refreshPeople()}>Try again</ToolAction></div>}
+    </ToolPane></div>
+    {removing && <Dialog label="Delete task" onClose={() => { setRemoving(null); setFailure(null); }} dismissible={!busy}><div className="dialog-form"><div className="section-heading"><h2>Delete task?</h2><button autoFocus className="icon-button" disabled={busy} onClick={() => { setRemoving(null); setFailure(null); }} aria-label="Cancel deleting the task"><Icon name="close" /></button></div><p>{removing.title}</p><p className="muted">This can’t be undone.</p>{failure && <p className="error" role="alert">{failure}</p>}<ToolAction kind="danger" appClassName="btn danger" disabled={busy} onClick={() => void remove()}>{busy ? 'Deleting…' : 'Delete task'}</ToolAction></div></Dialog>}
   </div>;
 }

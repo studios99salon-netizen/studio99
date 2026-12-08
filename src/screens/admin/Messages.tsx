@@ -6,7 +6,7 @@ import { ApiError, accessOf, api, type AdminUser } from '../../api';
 import { useAuth } from '../../auth';
 import Dialog from '../../components/Dialog';
 import Icon from '../../components/Icon';
-import { ListSkeleton } from '../../components/Skeleton';
+import { ToolAction, ToolListSkeleton, ToolPane } from '../dashboard/ToolPage';
 import { MAX_MESSAGE, MAX_RECIPIENTS, type SentMessage } from '../../messages';
 import { sentLabel } from '../../messages-data';
 
@@ -23,7 +23,7 @@ export default function AdminMessages() {
   const { user: me } = useAuth();
   const isAdmin = accessOf(me) === 'admin';
   const { data, error, mutate } = useSWR<{ messages: SentMessage[] }, Error>(SENT, { refreshInterval: 60_000 });
-  const { data: people } = useSWR<{ users: AdminUser[] }, Error>('/api/admin/users');
+  const { data: people, error: peopleError, mutate: refreshPeople } = useSWR<{ users: AdminUser[] }, Error>('/api/admin/users');
   const team = useMemo(() => (people?.users ?? []).filter((u) => u.active && u.id !== me?.id), [people, me?.id]);
   const [body, setBody] = useState('');
   const [toAll, setToAll] = useState(true);
@@ -44,6 +44,7 @@ export default function AdminMessages() {
   const shown = team.filter((u) => !query.trim() || u.name.toLowerCase().includes(query.trim().toLowerCase()));
   const picked = chosen.filter((id) => team.some((u) => u.id === id));
   const everyone = isAdmin ? 'Everyone' : 'My whole team';
+  const sendLabel = busy && !removing ? 'Sending…' : toAll ? `Send to ${everyone.toLowerCase()}` : picked.length > 1 ? `Send to ${picked.length} people` : 'Send message';
 
   const send = async (e: FormEvent) => {
     e.preventDefault();
@@ -69,8 +70,7 @@ export default function AdminMessages() {
     {notice && <p className="notice" role="status">{notice}</p>}
     {failure && !removing && <p className="error" role="alert">{failure}</p>}
     <div className="admin-columns">
-      <form className="card" onSubmit={send}>
-        <h2>New message</h2>
+      <ToolPane title="New message" onSubmit={send} submit={{ label: sendLabel, disabled: busy }}>
         <label>Message<textarea required rows={4} maxLength={MAX_MESSAGE} value={body} onChange={(e) => setBody(e.target.value)} placeholder="e.g. Priya, please set up station 2 for the 4 pm bridal trial." />
           <span className="small">{body.length} of {MAX_MESSAGE} · It appears in their app straight away.</span></label>
         <div className="segmented" role="group" aria-label="Send to">
@@ -81,32 +81,32 @@ export default function AdminMessages() {
           {team.length > 8 && <label><span className="sr-only">Search people</span><input type="search" placeholder="Search by name" value={query} onChange={(e) => setQuery(e.target.value)} /></label>}
           <fieldset className="check-list message-people" disabled={busy}>
             <legend>Send to</legend>
-            {!people ? <p className="muted small" role="status">Loading people…</p>
+            {!people && peopleError ? <div className="error" role="alert">Could not load people. <ToolAction kind="retry" type="button" onClick={() => void refreshPeople()}>Try again</ToolAction></div>
+              : !people ? <p className="muted small" role="status">Loading people…</p>
               : shown.length === 0 ? <p className="muted small">{team.length ? 'Nobody matches that name.' : 'There is nobody else in your team yet.'}</p>
               : shown.map((u) => <label key={u.id} className="check"><input type="checkbox" checked={chosen.includes(u.id)}
                   onChange={(e) => setChosen(e.target.checked ? (chosen.length < MAX_RECIPIENTS ? [...chosen, u.id] : chosen) : chosen.filter((id) => id !== u.id))} />{u.name}</label>)}
           </fieldset>
         </>}
-        <button className="btn primary" disabled={busy}>{busy && !removing ? 'Sending…' : toAll ? `Send to ${everyone.toLowerCase()}` : picked.length > 1 ? `Send to ${picked.length} people` : 'Send message'}</button>
-      </form>
+      </ToolPane>
 
-      <section><h2>Sent</h2>
-        {error && !data ? <div className="error" role="alert">{error.message}<button className="link" onClick={() => void mutate()}>Try again</button></div>
-          : !data ? <ListSkeleton rows={3} label="Loading sent messages" />
+      <ToolPane title="Sent" i={1}>
+        {error && !data ? <div className="error" role="alert">{error.message}<ToolAction kind="retry" onClick={() => void mutate()}>Try again</ToolAction></div>
+          : !data ? <ToolListSkeleton label="Loading sent messages" />
           : data.messages.length === 0 ? <div className="empty-card"><p>Nothing sent yet. Your first message will be listed here with who has read it.</p></div>
           : <ul className="request-list admin-list">{data.messages.map((m) => <li key={m.id} className="request-item">
               <div className="item-head"><strong>{audience(m)}</strong><span className={`pill ${m.recipients > 0 && m.readBy >= m.recipients ? 'green' : 'neutral'}`}>Read by {Math.min(m.readBy, m.recipients)} of {m.recipients}</span></div>
               <p className="item-body message-body">{m.body}</p>
               <p className="muted small">{sentLabel(m.sentAt)}{m.from !== me?.name && ` · From ${m.from}`}</p>
-              <button className="link danger" disabled={busy} onClick={() => { setFailure(null); setRemoving(m); }}>Remove</button>
+              <ToolAction kind="danger" disabled={busy} onClick={() => { setFailure(null); setRemoving(m); }}>Remove</ToolAction>
             </li>)}</ul>}
-      </section>
+      </ToolPane>
     </div>
     {removing && <Dialog label="Remove message" onClose={() => { setRemoving(null); setFailure(null); }} dismissible={!busy}><div className="dialog-form">
       <div className="section-heading"><h2>Remove this message?</h2><button autoFocus className="icon-button" disabled={busy} onClick={() => { setRemoving(null); setFailure(null); }} aria-label="Keep the message"><Icon name="close" /></button></div>
       <p className="message-body">{removing.body}</p><p className="muted">It disappears from everyone’s app, including people who have already read it.</p>
       {failure && <p className="error" role="alert">{failure}</p>}
-      <button className="btn danger" disabled={busy} onClick={() => void remove()}>{busy ? 'Removing…' : 'Remove message'}</button>
+      <ToolAction kind="danger" appClassName="btn danger" disabled={busy} onClick={() => void remove()}>{busy ? 'Removing…' : 'Remove message'}</ToolAction>
     </div></Dialog>}
   </div>;
 }

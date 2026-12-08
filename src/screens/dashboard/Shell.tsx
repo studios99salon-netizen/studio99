@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, ViewTransition, type ReactNode } from 'react';
-import { MotionConfig } from 'motion/react';
+import { MotionConfig, useReducedMotion } from 'motion/react';
 import * as m from 'motion/react-m';
 import { CircleHelp, Inbox, ListChecks, LogOut, MapPin, MessageSquare, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { accessOf } from '../../api';
@@ -43,7 +43,7 @@ const DASH_TOUR: TourStep[] = [
   { target: 'dash-days', title: 'Days worked', body: 'Each month against the same month last year. Hover or tap a bar for hours, people and late arrivals.' },
   { target: 'dash-today', title: 'Today’s list', body: 'Everyone who has clocked in, with their times and any notes from the day.' },
   { target: 'dash-nav', title: 'More pages', body: 'Attendance has the full register and the monthly export. Owners also manage employees, access and history here.' },
-  { target: 'dash-dock', title: 'Team tools', body: 'Requests and tasks waiting for you, plus privacy. The question mark replays this tour.' },
+  { target: 'dash-dock', title: 'Team tools', body: 'Find requests, tasks, messages, privacy and owner-only branch settings here.' },
 ];
 
 /** Every screen of the dashboard, sign-in and onboarding included, sits on the same warm canvas and tokens. */
@@ -82,6 +82,7 @@ const same = (a: string, b: string) => a.replace(/\/$/, '') === b.replace(/\/$/,
 export default function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const reduceMotion = useReducedMotion();
   const { user, loading, logout } = useAuth();
   const onLogin = same(pathname, OLD_DASHBOARD_LOGIN);
   const access = accessOf(user);
@@ -108,7 +109,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
     <div data-theme="light" className="cb relative isolate w-full min-w-0 overflow-x-clip lg:h-[100dvh] lg:overflow-hidden">
       <div className="relative mx-auto flex w-full max-w-[100rem] flex-col lg:h-full">
         {/* The dock: a white pill at the left edge on wide screens, a bar at the bottom on phones. */}
-        <div className="fixed inset-x-0 bottom-[max(12px,env(safe-area-inset-bottom))] z-40 flex justify-center lg:absolute lg:inset-x-auto lg:bottom-0 lg:left-5 lg:top-0 lg:items-center">
+        <div className="cb-dock fixed inset-x-0 bottom-[max(12px,env(safe-area-inset-bottom))] z-40 flex justify-center lg:absolute lg:inset-x-auto lg:bottom-0 lg:left-5 lg:top-0 lg:items-center">
           <m.nav aria-label="Team tools" data-tour="dash-dock"
             className="relative flex gap-1 rounded-full bg-[var(--cb-dock)] p-1.5 text-[var(--cb-on-dock)] shadow-[var(--cb-shadow-pop)] max-[375px]:gap-0 max-[375px]:px-1 lg:flex-col lg:p-2"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DUR.base, ease: EXPO }}>
@@ -151,7 +152,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
 
         {/* Keyed by page, so a navigation swaps the whole <main>: the header and dock stay still while the old page
             fades out and the new one fades in (corbel.css). A fresh <main> also starts scrolled to the top. */}
-        <ViewTransition key={pathname} enter="dash-in" exit="dash-out" default="none">
+        <ViewTransition key={pathname} enter={reduceMotion ? 'none' : 'dash-in'} exit={reduceMotion ? 'none' : 'dash-out'} default="none">
           <main className="cb-scroll min-w-0 flex-1 px-4 pb-[120px] sm:px-6 lg:overflow-y-auto lg:pb-10 lg:pl-[104px] lg:pr-7">
             {blockedTool ? null : children}
           </main>

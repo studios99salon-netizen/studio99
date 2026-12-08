@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import useSWR from 'swr';
+import { ArrowRight } from 'lucide-react';
 import { ApiError, api } from '../../api';
 import DayStatusTags from '../../components/DayStatusTags';
 import { GoalList } from '../../components/GoalsCard';
@@ -61,7 +62,7 @@ export default function EmployeeProfile() {
     {back}
     <DashHeader eyebrow={`${ACCESS[e.access]} · ${e.branch ?? 'No branch'}${e.active ? '' : ' · Access removed'}`} title={e.name}>
       <label><span className="sr-only">Month</span><input className="db-month" type="month" value={data.month} onChange={(ev) => ev.target.value && setMonth(ev.target.value)} /></label>
-      {e.active && <Link className="btn secondary compact" href={`/dashboard/messages/?to=${e.id}`}>Message</Link>}
+      {e.active && <Link className="cb-link" href={`/dashboard/messages/?to=${e.id}`}>Message <ArrowRight size={14} aria-hidden="true" /></Link>}
       <button className="btn primary compact" onClick={() => { setNotice(null); setEditing('pay'); }}>Edit pay &amp; targets</button>
     </DashHeader>
 

@@ -91,14 +91,16 @@
   @keyframes cb-ping { 0% { transform: scale(.4); opacity: .9; } 80%, 100% { transform: scale(1.5); opacity: 0; } }
 
   /* The dock. */
-  .cb-dock-btn { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: inherit; opacity: .74; transition: opacity var(--cb-dur-fast) var(--cb-ease), background-color var(--cb-dur-fast) var(--cb-ease); }
-  .cb-dock-btn:hover, .cb-dock-btn:focus-visible, .cb-dock-btn[aria-current="page"], .cb-dock-btn[aria-expanded="true"] { opacity: 1; background: var(--cb-soft); color: var(--cb-text); }
+  .cb-dock-btn { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; color: inherit; }
+  .cb-dock-btn:focus-visible, .cb-dock-btn[aria-current="page"], .cb-dock-btn[aria-expanded="true"] { background: var(--cb-soft); color: var(--cb-text); }
   .cb-dock-btn:focus-visible { outline-color: var(--cb-primary); }
-  .cb-dock-btn[aria-current="page"]::after { content: ''; position: absolute; right: 3px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: var(--cb-text); }
   .cb-tipr { position: absolute; left: calc(100% + 14px); top: 50%; translate: 0 -50%; padding: 6px 10px; border-radius: var(--cb-radius-sm); background: var(--cb-float); color: var(--cb-text); box-shadow: var(--cb-shadow-pop); font-size: 12.5px; font-weight: 500; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity var(--cb-dur-fast) var(--cb-ease); }
-  .cb-dock-btn:hover .cb-tipr, .cb-dock-btn:focus-visible .cb-tipr { opacity: 1; }
+  .cb-dock-btn:focus-visible .cb-tipr { opacity: 1; }
+  @media (hover: hover) {
+    .cb-dock-btn:hover { background: var(--cb-soft); color: var(--cb-text); }
+    .cb-dock-btn:hover .cb-tipr { opacity: 1; }
+  }
   @media (max-width: 1023.98px) {
-    .cb-dock-btn[aria-current="page"]::after { right: auto; left: 50%; top: auto; bottom: 3px; margin: 0 0 0 -2.5px; }
     .cb-tipr { display: none; }
   }
   .cb-scroll { scrollbar-width: thin; scrollbar-color: var(--cb-line-2) transparent; }
@@ -134,30 +136,44 @@
 .cb :is(.btn.secondary, .text-button, .chip, .section-heading > a):hover { background: var(--cb-soft); }
 .cb .btn { font-weight: 500; }
 
-/* Team tools reuse the app's forms and lists inside dashboard panes. */
-.cb-tool :is(.admin-columns > section, .admin-columns .card, .work-locations, .request-results, .info-list, .privacy-contact, .settings-list) {
-  min-width: 0;
-  margin: 0;
-  padding: clamp(14px, 2vw, 24px);
-  border: 0;
-  border-radius: var(--cb-radius);
-  background: var(--cb-glass);
-  box-shadow: inset 0 0 0 1px var(--cb-rim);
-}
+/* Fit the shared tool controls to the dashboard tokens and hit areas. */
 .cb-tool .admin-columns,.cb-tool .branch-settings { display: grid; gap: 16px; }
-.cb-tool .admin-columns h2 { font-size: 1.0625rem; }
-.cb-tool :is(.admin-list, .work-locations .list, .request-results > .error, .admin-columns section > .error) { margin-bottom: 0; }
+.cb-tool :is(.admin-list, .list, .info-list, .privacy-contact, .error, .notice) { margin-bottom: 0; }
+.cb-tool :is(.error, .notice) { padding: 0; background: transparent; }
+.cb-tool :is(.error, .notice):not(:last-child) { margin-bottom: 12px; }
 .cb-tool .request-item:first-child { padding-top: 0; }
 .cb-tool .request-item:last-child { padding-bottom: 0; }
 .cb-tool .page-intro { margin-top: 0; }
-.cb-tool .group-label { display: block; margin: 20px 0 8px; color: var(--cb-text); font-size: 1.0625rem; letter-spacing: -.02em; }
-.cb-tool .group-label::before { content: none; }
 .cb-tool .info-list > li:first-child { padding-top: 0; }
 .cb-tool .info-list > li:last-child { padding-bottom: 0; }
-.cb-tool .settings-list { padding-block: 4px; }
-.cb-tool .segmented button { min-height: var(--hit); }
+.cb-tool .privacy-contact { flex-wrap: wrap; gap: 8px 16px; padding-bottom: 0; }
+.cb-tool :is(.segmented button, .item-controls select, .message-people .check, .cb-btn, .cb-link) { min-height: var(--hit); }
+.cb-tool :is(.cb-btn, .cb-link) { font-size: .875rem; font-weight: 500; }
+.cb-tool .cb-link { justify-self: start; text-align: start; white-space: normal; }
+.cb-tool .cb-link:disabled { opacity: .55; }
+.cb-tool .cb-link.danger,.cb-tool .error .cb-link { color: var(--cb-down); }
+.cb-tool .error .cb-link svg { color: inherit; }
+.cb-tool .cb-link.danger:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cb-tool .item-controls .danger { justify-self: start; }
+.cb-tool .request-item > .cb-link { align-self: flex-start; }
+.cb-tool .dialog { --r-lg: var(--cb-radius); --shadow-sheet: var(--cb-shadow-pop); }
+.cb-tool .dialog:not([data-sheet])[open] { animation: fade var(--cb-dur) var(--cb-ease); }
+.cb-tool .dialog:not([data-sheet])::backdrop { animation: fade var(--cb-dur) var(--cb-ease); }
+.cb-tool .dialog-form > .cb-link { align-self: flex-start; }
+.cb-tool :is(input:not([type=checkbox]), select, textarea) { background-color: var(--cb-surface); font-weight: var(--font-weight-normal); }
 @media (min-width: 1000px) {
   .cb-tool .admin-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1023.98px) {
+  :root[data-keyboard] .cb-dock { visibility: hidden; }
+}
+@media (max-width: 399px) {
+  .cb-tool .item-controls .danger { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cb-tool .cb-link svg,.cb-tipr { transition: none; }
+  .cb-tool .cb-link:hover svg { transform: none; }
+  .cb-tool .dialog:not([data-sheet])[open],.cb-tool .dialog:not([data-sheet])::backdrop { animation: none; }
 }
 /* The sign-in and staff cards and dialogs: near-square, a soft float. */
 .cb :is(.db-login-form, .db-staff) { background: var(--cb-glass); }
@@ -194,4 +210,5 @@
 @keyframes cb-page-in { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(.dash-out), ::view-transition-new(.dash-in), ::view-transition-group(.dash-in), ::view-transition-group(.dash-out) { animation: none; }
+  ::view-transition-old(.dash-out) { visibility: hidden; }
 }

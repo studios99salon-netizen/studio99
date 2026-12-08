@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import useSWR from 'swr';
 import { ApiError, api, type Rules } from '../../api';
+import { ToolAction, ToolPane } from '../dashboard/ToolPage';
 
 type Form = Record<keyof Rules, string>;
 const toForm = (r: Rules): Form => ({
@@ -38,10 +39,9 @@ export default function RulesCard() {
     } catch (err) { setError((err as ApiError).message); } finally { setBusy(false); }
   };
 
-  return <form className="card" onSubmit={save}>
-    <h2>Attendance rules</h2>
+  return <ToolPane title="Attendance rules" i={2} onSubmit={save}>
     <p className="muted small">Used for lateness, half days, overtime and missed check-outs on every screen and export. A shift that ends before it starts runs past midnight.</p>
-    {loadError ? <div className="error" role="alert">{loadError.message}<button type="button" className="link" onClick={() => void mutate()}>Try again</button></div>
+    {loadError ? <div className="error" role="alert">{loadError.message}<ToolAction type="button" kind="retry" onClick={() => void mutate()}>Try again</ToolAction></div>
       : !form ? <p className="muted" role="status">Loading rules…</p>
       : <>
         <div className="when-fields two"><label>Shift starts<input type="time" required value={form.shiftStart} onChange={set('shiftStart')} /></label><label>Shift ends<input type="time" required value={form.shiftEnd} onChange={set('shiftEnd')} /></label></div>
@@ -49,7 +49,7 @@ export default function RulesCard() {
         <div className="when-fields two"><label>Half day from (h)<input type="number" inputMode="decimal" step="0.5" min={0.5} max={24} required value={form.halfDayMinutes} onChange={set('halfDayMinutes')} /></label><label>Full day from (h)<input type="number" inputMode="decimal" step="0.5" min={1} max={24} required value={form.fullDayMinutes} onChange={set('fullDayMinutes')} /></label></div>
         {error && <p className="error" role="alert">{error}</p>}
         {saved && <p className="notice" role="status">Rules saved. They apply to every record straight away.</p>}
-        <button className="btn secondary" disabled={busy}>{busy ? 'Saving…' : 'Save rules'}</button>
+        <ToolAction disabled={busy}>{busy ? 'Saving…' : 'Save rules'}</ToolAction>
       </>}
-  </form>;
+  </ToolPane>;
 }
