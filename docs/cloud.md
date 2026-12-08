@@ -14,8 +14,9 @@ or any fresh clone can do the work. Shipping goes through GitHub: nothing has to
 Phones load the live site, so a web deploy reaches the Android app on its next open. Only native changes need a release.
 
 Branches:
-- `live` is what is deployed. Every push to it deploys.
-- `main` and the feature branches are where work happens. Cloud agents work on their own branch and open a pull request into `live`.
+- `live` is the default branch and what is deployed. Every push to it deploys, and cloud sessions start from it.
+- Work happens on feature branches (such as `fluid-interactions`). Cloud agents work on their own branch and open a pull request into `live`.
+- `main` is no longer used.
 - Merging to `live` is the owner's decision. Agents open the pull request and do not merge it.
 
 ## One-time setup (the owner)
