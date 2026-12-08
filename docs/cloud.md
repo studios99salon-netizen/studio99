@@ -57,8 +57,30 @@ At claude.ai/code, create an environment for this repository:
 - Setup: nothing extra. `.claude/settings.json` runs `scripts/cloud-setup.sh` when a cloud session starts. It installs
   the packages and writes `.dev.vars` pointing at `studio99_dev`.
 
-Do not give the cloud environment `CLOUDFLARE_API_TOKEN` or the live connection string. Cloud sessions ship by opening
-pull requests. GitHub Actions holds the production keys.
+### Devin
+
+`.devin/blueprint.yaml` holds Devin's setup: Node 22, `npm install`, and notes on how to check and ship. Devin also
+reads `AGENTS.md`.
+
+1. At app.devin.ai, go to Settings → Connections and connect GitHub. Give it access to `studios99salon-netizen/studio99`.
+2. Settings → Environment → Blueprints: add the repository. Devin finds `.devin/blueprint.yaml` on `live`.
+3. In that repository's blueprint editor, open the **Secrets** tab and add `MONGODB_URI` (repository scope) with the
+   test-only connection string.
+4. Optional: in the repository's **Advanced** tab, turn on "Run on every commit to default branch", so blueprint
+   changes apply on their own. Otherwise press **Sync** after changing the file.
+
+Devin runs `bash scripts/cloud-setup.sh --force` at the start of a session to write `.dev.vars`. It ships by
+opening a pull request into `live`.
+
+### Any other agent
+
+Codex, Cursor, Jules and others read `AGENTS.md`. Give the agent Node 22, set the environment variable `MONGODB_URI`
+to the test-only connection string, and use `bash scripts/cloud-setup.sh --force` as its setup command.
+
+### Never give a cloud agent production keys
+
+Do not give any cloud environment `CLOUDFLARE_API_TOKEN` or the live connection string. Cloud sessions ship by
+opening pull requests. GitHub Actions holds the production keys.
 
 ## What a cloud session can and cannot do
 

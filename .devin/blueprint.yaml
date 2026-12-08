@@ -1,0 +1,37 @@
+# Devin environment for Studio99 (docs/cloud.md explains the whole cloud setup).
+# Devin reads this from the default branch (`live`). After changing it, press Sync in Devin's blueprint editor,
+# or turn on "Run on every commit to default branch" in the repo's Advanced tab.
+#
+# Secret (repository scope, in the blueprint editor's Secrets tab): MONGODB_URI, the test-only Atlas login that
+# reaches studio99_test and studio99_dev only. Never the live connection string, never a Cloudflare token.
+
+initialize:
+  - name: Install Node.js 22
+    uses: github.com/actions/setup-node@v4
+    with:
+      node-version: "22"
+
+maintenance:
+  - name: Install dependencies
+    run: npm install --no-audit --no-fund
+
+knowledge:
+  - name: setup
+    contents: |
+      Read AGENTS.md and docs/cloud.md first. To run the local API or the seed scripts, run
+      `bash scripts/cloud-setup.sh --force` once per session: it writes the gitignored .dev.vars from MONGODB_URI,
+      pointing at the studio99_dev database.
+  - name: lint
+    contents: npm run typecheck
+  - name: build
+    contents: npm run build
+  - name: test
+    contents: |
+      npx vitest run test/<file>.test.ts while iterating (the full `npm test` takes about 20 minutes against Atlas).
+      Tests need MONGODB_URI and use the studio99_test database.
+  - name: ship
+    contents: |
+      Work on your own branch and open a pull request into `live`. Do not merge it: merging into `live` deploys
+      the live site (.github/workflows/deploy.yml), and that is the owner's decision. Never deploy with wrangler,
+      never touch the live studio99 database. Native Android changes ship with the Release Android workflow,
+      which the owner runs.

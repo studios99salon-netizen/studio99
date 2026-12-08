@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Prepares a Claude Code cloud session (claude.ai/code), which starts from a fresh clone of the repository.
-# Runs from the SessionStart hook in .claude/settings.json and does nothing on a developer's own machine.
+# Prepares a cloud agent session, which starts from a fresh clone of the repository.
+# Claude Code (claude.ai/code) runs it from the SessionStart hook in .claude/settings.json. Other agents (Devin,
+# Codex, Cursor...) run `bash scripts/cloud-setup.sh --force`. Without --force it does nothing outside Claude's cloud,
+# so it never touches a developer's own machine.
 #
 # The cloud environment provides MONGODB_URI as an environment variable (see docs/cloud.md). It must point at a
 # database user that can reach only studio99_dev and studio99_test, never the live studio99 database.
 set -euo pipefail
 
-[ "${CLAUDE_CODE_REMOTE:-}" = "true" ] || exit 0
+[ "${CLAUDE_CODE_REMOTE:-}" = "true" ] || [ "${1:-}" = "--force" ] || exit 0
 cd "${CLAUDE_PROJECT_DIR:-$(dirname "$0")/..}"
 
 if [ ! -d node_modules ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then
