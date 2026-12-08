@@ -105,40 +105,6 @@ export function zonedEpoch(ymd: string, hhmm: string, timeZone: string, addDays 
   return Math.round((guess - tzOffset(first, timeZone)) / 1000);
 }
 
-export function correctedAttendanceTimes(
-  record: { date: string; checkedInAt: number; checkedOutAt: number | null },
-  edit: { checkIn?: string; checkOut?: string },
-  timezone: string,
-  rules: Pick<Rules, 'shiftStart' | 'shiftEnd'>,
-) {
-  let checkedInAt = record.checkedInAt;
-  if (edit.checkIn !== undefined) {
-    const sameDay = zonedEpoch(record.date, edit.checkIn, timezone) * 1000;
-    const nextDay = zonedEpoch(record.date, edit.checkIn, timezone, 1) * 1000;
-    const overnight = minutesOf(rules.shiftEnd) <= minutesOf(rules.shiftStart);
-    const storedDay = dateInTimezone(new Date(record.checkedInAt), timezone);
-    const canUseNextDay = overnight || storedDay === dateInTimezone(new Date(nextDay), timezone);
-    const isCloser = Math.abs(nextDay - record.checkedInAt) < Math.abs(sameDay - record.checkedInAt);
-    checkedInAt = canUseNextDay && isCloser ? nextDay : sameDay;
-  }
-  let checkedOutAt = record.checkedOutAt;
-  if (edit.checkOut !== undefined) {
-    if (!edit.checkOut) {
-      checkedOutAt = null;
-    } else {
-      const inDate = new Date(checkedInAt);
-      const parts = wallClock(timezone).formatToParts(inDate);
-      const hour = Number(parts.find((p) => p.type === 'hour')?.value);
-      const minute = Number(parts.find((p) => p.type === 'minute')?.value);
-      const inTime = hour * 60 + minute;
-      const outTime = minutesOf(edit.checkOut);
-      checkedOutAt = outTime === inTime ? checkedInAt
-        : zonedEpoch(dateInTimezone(inDate, timezone), edit.checkOut, timezone, outTime < inTime ? 1 : 0) * 1000;
-    }
-  }
-  return { checkedInAt, checkedOutAt };
-}
-
 /**
  * The attendance day (YYYY-MM-DD) that instant `at` belongs to. With a shift that runs past midnight, the hours
  * before it ends still belong to the day it started, so a late arrival at 00:30 is not dated to tomorrow's shift.

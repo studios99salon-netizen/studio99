@@ -172,6 +172,6 @@ export default function Attendance() {
     {viewing && <PhotoMorph key={viewing.url} url={viewing.url} label={viewing.label} from={viewing.from} onClose={() => setViewing(null)} />}
     {exporting && <ExportDialog today={today} onClose={() => setExporting(false)} />}
     {adding && data && <AddAttendanceDialog timezone={data.timezone} person={adding} date={data.date} onClose={() => setAdding(null)} onSaved={() => { setAdding(null); void mutate(); }} />}
-    {correcting && data && <CorrectDialog timezone={data.timezone} rules={data.rules} person={correcting.user} record={correcting.record} onClose={() => setCorrecting(null)} onSaved={() => { setCorrecting(null); void mutate(); }} />}
+    {correcting && data && <CorrectDialog timezone={data.timezone} person={correcting.user} record={correcting.record} onClose={() => setCorrecting(null)} onSaved={() => { setCorrecting(null); void mutate(); }} />}
   </div>;
 }
