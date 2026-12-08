@@ -105,6 +105,26 @@ export function zonedEpoch(ymd: string, hhmm: string, timeZone: string, addDays 
   return Math.round((guess - tzOffset(first, timeZone)) / 1000);
 }
 
+export function correctedAttendanceTimes(
+  record: { checkedInAt: number; checkedOutAt: number | null },
+  edit: { checkIn?: string; checkOut?: string },
+  timezone: string,
+) {
+  const inDate = dateInTimezone(new Date(record.checkedInAt), timezone);
+  const checkedInAt = edit.checkIn === undefined ? record.checkedInAt : zonedEpoch(inDate, edit.checkIn, timezone) * 1000;
+  let checkedOutAt = record.checkedOutAt;
+  if (edit.checkOut !== undefined) {
+    if (!edit.checkOut) {
+      checkedOutAt = null;
+    } else {
+      const sameDay = zonedEpoch(inDate, edit.checkOut, timezone) * 1000;
+      const inMinute = Math.floor(checkedInAt / 60_000) * 60_000;
+      checkedOutAt = sameDay < inMinute ? zonedEpoch(inDate, edit.checkOut, timezone, 1) * 1000 : sameDay;
+    }
+  }
+  return { checkedInAt, checkedOutAt };
+}
+
 /**
  * The attendance day (YYYY-MM-DD) that instant `at` belongs to. With a shift that runs past midnight, the hours
  * before it ends still belong to the day it started, so a late arrival at 00:30 is not dated to tomorrow's shift.

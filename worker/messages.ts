@@ -9,6 +9,7 @@ import { audit } from './audit';
 import { requireAuth } from './auth';
 import { jsonBody, positiveId, text } from './protect';
 import { byId, database, nowSeconds, type MessageDoc } from './db';
+import { broadcastReceipts } from './message-receipts';
 import { AUTO, type Filter } from './mongo';
 import type { AppEnv, SessionUser } from './types';
 
@@ -58,17 +59,16 @@ messagesAdmin.use('/messages/*', requireAuth);
 messagesAdmin.get('/messages', requireCap('tasks.manage'), async (c) => {
   const me = c.get('user');
   const db = database(c.env);
-  const [rows, everyone] = await db.batch([
-    db.messages.find(me.access === 'admin' ? {} : { sender_id: me.id }, { sort: { created_at: -1, _id: -1 }, limit: LIST_LIMIT }),
-    db.users.count({ active: true }),
+  const rows = await db.messages.find(me.access === 'admin' ? {} : { sender_id: me.id }, { sort: { created_at: -1, _id: -1 }, limit: LIST_LIMIT });
+  const latestBroadcast = rows.find((m) => m.audience === 'all');
+  const [people, activePeople] = await Promise.all([
+    byId(db.users, rows.flatMap((m) => m.recipient_ids.slice(0, 5))),
+    latestBroadcast ? db.users.find({ active: true, created_at: { $lte: latestBroadcast.created_at } }, { projection: { created_at: 1 } }) : [],
   ]);
-  const people = await byId(db.users, rows.flatMap((m) => m.recipient_ids.slice(0, 5)));
   const sent: SentMessage[] = rows.map((m) => ({
     id: m.id, body: m.body, from: m.sender_name, sentAt: m.created_at * 1000, toEveryone: m.audience === 'all',
     to: m.recipient_ids.slice(0, 5).map((id) => people.get(id)?.name ?? 'Former employee'),
-    // Everyone but the sender. People who joined or left since are counted as of now.
-    recipients: m.audience === 'all' ? Math.max(everyone - 1, 0) : m.recipient_ids.length,
-    readBy: (m.read_by ?? []).length,
+    ...(m.audience === 'all' ? broadcastReceipts(m, activePeople) : { recipients: m.recipient_ids.length, readBy: (m.read_by ?? []).length }),
   }));
   c.header('Cache-Control', 'no-store');
   return c.json({ messages: sent });
