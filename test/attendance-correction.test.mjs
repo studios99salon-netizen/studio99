@@ -37,9 +37,9 @@ test('moves an after-midnight arrival to the previous evening when corrected acr
 });
 
 test('keeps a manual morning shift on its stored date under overnight rules', () => {
-  const record = { date: '2026-12-01', checkedInAt: at('01T02:00'), checkedOutAt: at('01T05:00') };
-  assert.deepEqual(correctedAttendanceTimes(record, { checkIn: '02:15', checkOut: '05:15' }, zone, overnight), {
-    checkedInAt: at('01T02:15'), checkedOutAt: at('01T05:15'),
+  const record = { date: '2026-12-01', checkedInAt: at('01T00:30'), checkedOutAt: at('01T05:00') };
+  assert.deepEqual(correctedAttendanceTimes(record, { checkIn: '00:45', checkOut: '05:15' }, zone, overnight), {
+    checkedInAt: at('01T00:45'), checkedOutAt: at('01T05:15'),
   });
 });
 
@@ -51,10 +51,25 @@ test('keeps historical after-midnight times anchored when the current shift no l
   });
 });
 
+test('keeps an open day-shift correction on the shift date even when tomorrow is nearer', () => {
+  const record = { date: '2026-12-01', checkedInAt: at('01T21:00'), checkedOutAt: null };
+  const dayShift = { shiftStart: '10:00', shiftEnd: '19:00' };
+  assert.deepEqual(correctedAttendanceTimes(record, { checkIn: '08:00' }, zone, dayShift), {
+    checkedInAt: at('01T08:00'), checkedOutAt: null,
+  });
+});
+
 test('keeps an edited checkout after the clock-in', () => {
   const record = { date: '2026-12-01', checkedInAt: at('01T10:00'), checkedOutAt: at('01T18:00') };
   assert.deepEqual(correctedAttendanceTimes(record, { checkOut: '08:00' }, zone, overnight), {
     checkedInAt: record.checkedInAt, checkedOutAt: at('02T08:00'),
+  });
+});
+
+test('keeps equal check-in and checkout on the same day for validation', () => {
+  const record = { date: '2026-12-01', checkedInAt: at('01T22:30') + 5000, checkedOutAt: at('02T06:00') };
+  assert.deepEqual(correctedAttendanceTimes(record, { checkOut: '22:30' }, zone, overnight), {
+    checkedInAt: record.checkedInAt, checkedOutAt: record.checkedInAt,
   });
 });
 

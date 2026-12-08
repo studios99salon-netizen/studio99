@@ -111,26 +111,29 @@ export function correctedAttendanceTimes(
   timezone: string,
   rules: Pick<Rules, 'shiftStart' | 'shiftEnd'>,
 ) {
-  const nearestTime = (time: string, original: number, after = -Infinity) => {
-    const date = dateInTimezone(new Date(original), timezone);
-    const candidates = [0, -1, 1].map((days) => zonedEpoch(date, time, timezone, days) * 1000)
-      .sort((a, b) => Math.abs(a - original) - Math.abs(b - original));
-    return candidates.find((at) => at > after) ?? candidates[0];
-  };
-  const checkedInAt = edit.checkIn === undefined ? record.checkedInAt : nearestTime(edit.checkIn, record.checkedInAt);
+  let checkedInAt = record.checkedInAt;
+  if (edit.checkIn !== undefined) {
+    const sameDay = zonedEpoch(record.date, edit.checkIn, timezone) * 1000;
+    const nextDay = zonedEpoch(record.date, edit.checkIn, timezone, 1) * 1000;
+    const overnight = minutesOf(rules.shiftEnd) <= minutesOf(rules.shiftStart);
+    const storedDay = dateInTimezone(new Date(record.checkedInAt), timezone);
+    const canUseNextDay = overnight || storedDay === dateInTimezone(new Date(nextDay), timezone);
+    const isCloser = Math.abs(nextDay - record.checkedInAt) < Math.abs(sameDay - record.checkedInAt);
+    checkedInAt = canUseNextDay && isCloser ? nextDay : sameDay;
+  }
   let checkedOutAt = record.checkedOutAt;
   if (edit.checkOut !== undefined) {
     if (!edit.checkOut) {
       checkedOutAt = null;
-    } else if (record.checkedOutAt !== null) {
-      checkedOutAt = nearestTime(edit.checkOut, record.checkedOutAt, checkedInAt);
     } else {
-      const end = minutesOf(rules.shiftEnd);
-      const overnight = end <= minutesOf(rules.shiftStart);
-      const days = overnight && minutesOf(edit.checkOut) < end ? 1 : 0;
-      const out = zonedEpoch(record.date, edit.checkOut, timezone, days) * 1000;
-      const inMinute = Math.floor(checkedInAt / 60_000) * 60_000;
-      checkedOutAt = days === 0 && out < inMinute ? zonedEpoch(record.date, edit.checkOut, timezone, 1) * 1000 : out;
+      const inDate = new Date(checkedInAt);
+      const parts = wallClock(timezone).formatToParts(inDate);
+      const hour = Number(parts.find((p) => p.type === 'hour')?.value);
+      const minute = Number(parts.find((p) => p.type === 'minute')?.value);
+      const inTime = hour * 60 + minute;
+      const outTime = minutesOf(edit.checkOut);
+      checkedOutAt = outTime === inTime ? checkedInAt
+        : zonedEpoch(dateInTimezone(inDate, timezone), edit.checkOut, timezone, outTime < inTime ? 1 : 0) * 1000;
     }
   }
   return { checkedInAt, checkedOutAt };
