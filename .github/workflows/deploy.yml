@@ -1,0 +1,44 @@
+# Deploys the live site (dashboard.salon99.studio) whenever `live` changes, or on demand from the Actions tab.
+# Phones load the live site, so this also updates the Android app on its next open.
+# Production secrets (MONGODB_URI and so on) live in the Worker on Cloudflare; this only needs CLOUDFLARE_API_TOKEN.
+name: Deploy
+
+on:
+  push:
+    branches: [live]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: https://dashboard.salon99.studio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - name: Build and deploy
+        run: npm run deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Health check
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS "https://dashboard.salon99.studio/api/health?deep"; then echo; exit 0; fi
+            sleep 10
+          done
+          echo "::error::The live site failed its health check after the deploy. Roll back with: npx wrangler rollback"
+          exit 1
