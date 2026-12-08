@@ -364,6 +364,16 @@ describe('employee profiles', () => {
     expect(await json(call('/api/employee/profile', {}, token))).toEqual({ profile: { phone: '+91 99001 23456', branch: 'Indiranagar' } });
     expect(await json(call('/api/auth/me', {}, owner))).toMatchObject({ user: { id: ownerId, name: 'owner', role: 'admin' } });
     expect(await json(call('/api/employee/profile', {}, other))).toEqual({ profile: { phone: '', branch: null } });
+
+    const { entries } = await json<{ entries: { actorId: number; action: string; batch: string }[] }>(
+      call(`/api/admin/audit?entity=user&entityId=${user.id}`, {}, owner),
+    );
+    const updates = entries.filter((entry) => entry.action === 'user.profile');
+    expect(updates).toHaveLength(1);
+    expect(updates[0]).toMatchObject({ actorId: user.id, after: { name: 'A Name', phone: '+91 99001 23456' } });
+    expect(await json(call(`/api/admin/history?batch=${updates[0].batch}`, {}, owner))).toMatchObject({
+      changes: [{ collection: 'users', docId: user.id, before: { phone: '' }, after: { name: 'A Name', phone: '+91 99001 23456' } }],
+    });
   });
 });
 

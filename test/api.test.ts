@@ -505,6 +505,16 @@ describe('tasks', () => {
     const moved = await call(`/api/tasks/${task.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'in_progress' }) }, staff);
     expect(((await moved.json()) as { task: { status: string } }).task.status).toBe('in_progress');
     expect((await call(`/api/tasks/${task.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'done' }) }, admin)).status).toBe(404);
+
+    const activity = await call(`/api/admin/audit?entity=task&entityId=${task.id}`, {}, admin);
+    const { entries } = await activity.json<{ entries: { action: string; actorId: number; batch: string }[] }>();
+    const updates = entries.filter((entry) => entry.action === 'task.update');
+    expect(updates).toHaveLength(1);
+    expect(updates[0]).toMatchObject({ actorId: me.user.id, after: { status: 'in_progress' } });
+    const changes = await call(`/api/admin/history?batch=${updates[0].batch}`, {}, admin);
+    expect(await changes.json()).toMatchObject({
+      changes: [{ collection: 'tasks', docId: task.id, before: { status: 'backlog' }, after: { status: 'in_progress' } }],
+    });
   });
 });
 

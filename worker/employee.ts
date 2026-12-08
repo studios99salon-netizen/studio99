@@ -1,7 +1,9 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
+import { audit } from './audit';
 import { requireAuth } from './auth';
 import { database } from './db';
+import { BatchAborted } from './mongo';
 import { text } from './protect';
 import type { AppEnv } from './types';
 
@@ -26,7 +28,16 @@ employee.patch('/profile', requireAuth, async (c) => {
   if (phone === null || (phone && !/^(?=.*\d)[+\d ().-]{3,32}$/.test(phone))) {
     throw new HTTPException(400, { message: 'Enter a valid phone number or leave it blank' });
   }
-  await database(c.env).users.updateOne({ _id: user.id }, { $set: { name, phone } });
+  const db = database(c.env);
+  try {
+    await db.batch([
+      db.users.updateOne({ _id: user.id }, { $set: { name, phone } }).require(),
+      audit(db, user, { action: 'user.profile', entity: 'user', entityId: user.id, summary: `${user.name} updated their profile`, after: { name, phone } }),
+    ]);
+  } catch (err) {
+    if (err instanceof BatchAborted) throw new HTTPException(404, { message: 'Profile not found' });
+    throw err;
+  }
   c.header('Cache-Control', 'no-store');
   return c.json({ user: { ...user, name }, phone });
 });
