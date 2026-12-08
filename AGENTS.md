@@ -12,6 +12,10 @@ Follow the [Design principles](README.md#design-principles) when adding or chang
 
 To put a new logo live (web icons plus an Android release) without shipping unfinished work, run `npm run ship:logo -- <image.png>`; see [scripts/ship-logo.mjs](scripts/ship-logo.mjs). The `live` branch in `../studio99-release` is what is deployed.
 
+## Working from the cloud
+
+Cloud sessions and fresh clones have everything they need. [docs/cloud.md](docs/cloud.md) explains how a change ships through GitHub Actions and lists the secrets and the owner's standing decisions that every agent keeps. In short: work on your own branch and open a pull request into `live`. Merging it deploys (`.github/workflows/deploy.yml`). Native Android changes ship with the **Release Android** workflow. Never deploy directly from a session, and never touch the live `studio99` database.
+
 ## Checking a change
 
 - `npm run typecheck` and `npm run build` take seconds; run both after any change.

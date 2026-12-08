@@ -92,6 +92,8 @@ Most changes can be undone in the app from the **Activity log**, which shows the
 
 ## Deploying
 
+Merging into `live` on GitHub deploys automatically (`.github/workflows/deploy.yml`), and so does **Run workflow** on the Deploy action. See [cloud.md](cloud.md). To deploy from a machine instead:
+
 ```sh
 npm test                                       # API, engine and performance tests (uses studio99_test on Atlas)
 npm run db:backup
@@ -101,7 +103,7 @@ curl "https://dashboard.salon99.studio/api/health?deep"
 
 ### Android app updates
 
-Web changes reach phones with `npm run deploy` on their next open. Native changes (icon, launch screen, permissions, plugins) need a new APK, published from this Mac:
+Web changes reach phones with `npm run deploy` on their next open. Native changes (icon, launch screen, permissions, plugins) need a new APK. Publish it from GitHub (Actions → **Release Android** on `live`, see [cloud.md](cloud.md)) or from this Mac:
 
 ```sh
 npm run release:android -- --note "What changed"            # phones show an Update prompt on next open
