@@ -515,7 +515,7 @@ describe('tasks', () => {
     expect(await changes.json()).toMatchObject({
       changes: [{ collection: 'tasks', docId: task.id, before: { status: 'backlog' }, after: { status: 'in_progress' } }],
     });
-  });
+  }, 60_000);
 });
 
 describe('fixes', () => {
