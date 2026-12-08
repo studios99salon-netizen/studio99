@@ -1,0 +1,55 @@
+# Checks every push and pull request. The Atlas tests run only on pull requests into `live` (and on demand),
+# because the full suite takes about 20 minutes; they need the MONGODB_URI_TEST secret (see docs/cloud.md).
+name: CI
+
+on:
+  push:
+    branches-ignore: [live]   # deploy.yml checks and builds `live` itself
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: Also run the Atlas test suite (about 20 minutes)
+        type: boolean
+        default: true
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run build
+
+  test:
+    if: (github.event_name == 'pull_request' && github.base_ref == 'live') || (github.event_name == 'workflow_dispatch' && inputs.tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      MONGODB_URI: ${{ secrets.MONGODB_URI_TEST }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Atlas tests (studio99_test database)
+        if: env.MONGODB_URI != ''
+        run: npm test
+      - name: No test database configured
+        if: env.MONGODB_URI == ''
+        run: echo "::warning::MONGODB_URI_TEST is not set, so the Atlas tests were skipped. See docs/cloud.md."

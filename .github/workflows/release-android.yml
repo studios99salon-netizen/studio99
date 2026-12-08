@@ -1,0 +1,96 @@
+# Builds a signed Android APK and publishes it to R2, so every installed phone offers the update on its next open.
+# Only needed for native changes (icon, launch screen, permissions, plugins); web changes ship with deploy.yml.
+# Run it from the Actions tab (or `gh workflow run release-android.yml -f note="..."`) on the `live` branch.
+# It commits the version bump and app-releases/android.json back to `live`, as release:android does locally.
+name: Release Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      note:
+        description: What changed (staff see it in the update prompt)
+        required: true
+      required:
+        description: Older versions must update before they can be used
+        type: boolean
+        default: false
+      version:
+        description: Version name, e.g. 1.30 (leave empty to bump the last part)
+        required: false
+      skip_web:
+        description: Native-only change (reuse the web build)
+        type: boolean
+        default: false
+
+concurrency:
+  group: release-android
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/live'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - uses: android-actions/setup-android@v3
+      - run: npm ci --no-audit --no-fund
+
+      # Every release must be signed with the key the installed app was signed with, or phones refuse the update.
+      - name: Restore the signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is not set. See docs/cloud.md."; exit 1
+          fi
+          mkdir -p android/signing
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/signing/studio99.keystore
+
+      - name: Build, sign and publish
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          NOTE: ${{ inputs.note }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          args=(--note "$NOTE")
+          [ "${{ inputs.required }}" = "true" ] && args+=(--required)
+          [ "${{ inputs.skip_web }}" = "true" ] && args+=(--skip-web)
+          [ -n "$VERSION" ] && args+=(--version "$VERSION")
+          npm run release:android -- "${args[@]}"
+
+      - name: Commit the release to live
+        run: |
+          version=$(node -p "require('./app-releases/android.json').version")
+          build=$(node -p "require('./app-releases/android.json').build")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android/app/build.gradle app-releases/android.json
+          git commit -m "Release Android $version (build $build): $NOTE"
+          git push origin HEAD:live
+        env:
+          NOTE: ${{ inputs.note }}
+
+      - name: Keep the APK for a week
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: app-releases/*.apk
+          retention-days: 7
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -f android/signing/studio99.keystore

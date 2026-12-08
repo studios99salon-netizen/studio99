@@ -1,0 +1,112 @@
+# Working and shipping from the cloud
+
+Everything needed to build, test and ship Studio99 is in this repository. A Claude Code cloud session (claude.ai/code)
+or any fresh clone can do the work. Shipping goes through GitHub: nothing has to run on the studio's Mac.
+
+## How a change ships
+
+| Change | How it ships | Where it runs |
+| --- | --- | --- |
+| Web, dashboard, API, Worker | Merge a pull request into `live` | `.github/workflows/deploy.yml` builds, deploys and checks `/api/health?deep` |
+| Native Android (icon, permissions, plugins, launch screen) | Actions → **Release Android** → Run workflow on `live` | `.github/workflows/release-android.yml` signs the APK, uploads it to R2 and commits the version bump to `live` |
+| Every push and pull request | Automatic | `.github/workflows/ci.yml` runs typecheck and build; pull requests into `live` also run the Atlas tests |
+
+Phones load the live site, so a web deploy reaches the Android app on its next open. Only native changes need a release.
+
+Branches:
+- `live` is the default branch and what is deployed. Every push to it deploys, and cloud sessions start from it.
+- Work happens on feature branches (such as `fluid-interactions`). Cloud agents work on their own branch and open a pull request into `live`.
+- `main` is no longer used.
+- Merging to `live` is the owner's decision. Agents open the pull request and do not merge it.
+
+## One-time setup (the owner)
+
+### GitHub repository secrets
+
+Set these under Settings → Secrets and variables → Actions:
+
+| Secret | Used by | What it is |
+| --- | --- | --- |
+| `CLOUDFLARE_API_TOKEN` | deploy, Android release | A Cloudflare API token on the studios99salon account (`6f5e8931…bdfa`). Create it from the **Edit Cloudflare Workers** template and add **Workers R2 Storage: Edit**. |
+| `ANDROID_KEYSTORE_BASE64` | Android release | `android/signing/studio99.keystore`, base64-encoded. Every release must be signed with this key, or installed phones can never update. |
+| `MONGODB_URI_TEST` | CI tests | A `mongodb://` connection string for a database user that can only read and write `studio99_test` and `studio99_dev`. |
+
+From the studio's Mac, after `gh auth login`:
+
+```bash
+base64 -i android/signing/studio99.keystore | gh secret set ANDROID_KEYSTORE_BASE64
+gh secret set CLOUDFLARE_API_TOKEN          # paste the token when asked
+gh secret set MONGODB_URI_TEST              # paste the test-only connection string
+```
+
+Live secrets (`MONGODB_URI` for `studio99` and the rest) stay as Worker secrets on Cloudflare
+(`npx wrangler secret put …`). GitHub never needs them, because a deploy keeps the Worker's existing secrets.
+
+### Atlas: a test-only database user
+
+In Atlas → Database Access, add a user with the built-in role **readWrite** on `studio99_test` and on `studio99_dev`
+only. Use its connection string, in the plain `mongodb://host1,host2,…` form as in production, for `MONGODB_URI_TEST`
+and for the cloud environment below. Then an agent or a test run can never touch the live `studio99` database.
+
+### Claude Code cloud environment
+
+At claude.ai/code, create an environment for this repository:
+
+- Network access: **Trusted** (npm, GitHub and Atlas), or Custom with your Atlas hosts added.
+- Environment variables: `MONGODB_URI=<the test-only connection string>`.
+- Setup: nothing extra. `.claude/settings.json` runs `scripts/cloud-setup.sh` when a cloud session starts. It installs
+  the packages and writes `.dev.vars` pointing at `studio99_dev`.
+
+### Devin
+
+`.devin/blueprint.yaml` holds Devin's setup: Node 22, `npm install`, and notes on how to check and ship. Devin also
+reads `AGENTS.md`.
+
+1. At app.devin.ai, go to Settings → Connections and connect GitHub. Give it access to `studios99salon-netizen/studio99`.
+2. Settings → Environment → Blueprints: add the repository. Devin finds `.devin/blueprint.yaml` on `live`.
+3. In that repository's blueprint editor, open the **Secrets** tab and add `MONGODB_URI` (repository scope) with the
+   test-only connection string.
+4. Optional: in the repository's **Advanced** tab, turn on "Run on every commit to default branch", so blueprint
+   changes apply on their own. Otherwise press **Sync** after changing the file.
+
+Devin runs `bash scripts/cloud-setup.sh --force` at the start of a session to write `.dev.vars`. It ships by
+opening a pull request into `live`.
+
+### Any other agent
+
+Codex, Cursor, Jules and others read `AGENTS.md`. Give the agent Node 22, set the environment variable `MONGODB_URI`
+to the test-only connection string, and use `bash scripts/cloud-setup.sh --force` as its setup command.
+
+### Never give a cloud agent production keys
+
+Do not give any cloud environment `CLOUDFLARE_API_TOKEN` or the live connection string. Cloud sessions ship by
+opening pull requests. GitHub Actions holds the production keys.
+
+## What a cloud session can and cannot do
+
+Can:
+- `npm run typecheck`, `npm run build`, `npm test` (with `MONGODB_URI`), `npx vitest run test/<file>.test.ts`.
+- `npm run preview` serves the built site and the local Worker on port 5173. `/preview/` shows the employee screens without signing in.
+- `npm run seed:dev` and `npm run sandbox` against the dev and sandbox databases.
+- Push a branch and open a pull request into `live`. Merging it deploys.
+
+Cannot, by design:
+- Deploy directly, touch the live database or read live backups. Use the workflows, or ask the owner.
+- `npm run ship:logo`, which drives the `../studio99-release` folder on the Mac. From the cloud, put the new
+  image at `resources/app-icon.png`, run `node scripts/make-icons.mjs`, commit the icons, merge into `live`, then run **Release Android**.
+
+## Rules every agent keeps
+
+These are the owner's standing decisions:
+
+- One address and one sign-in: `dashboard.salon99.studio` with `/login/`. Do not add a second address or a second
+  sign-in. Do not redirect `/` on the dashboard host, because the Android app loads `/`. `app.salon99.studio` stays until
+  every phone runs 1.25 or later (Team management → App control).
+- Android updates reach phones only through the in-app updater (Release Android). Never plan on a cable or adb, and
+  never send APK files. Never change the signing key.
+- `FACE_CHECK_MODE` stays `"basic"`. Do not switch it to `"verified"` or deploy the face verifier unless the owner asks.
+- Cloudflare: only the studios99salon account (`account_id` in `wrangler.jsonc`).
+- The account is moving to Workers Paid. Add `"limits": { "cpu_ms": 5000 }` to `wrangler.jsonc` only after the owner
+  confirms the upgrade, because free accounts reject that setting.
+- Data changes must be additive (MongoDB has no migrations), so the previous Worker keeps working during a deploy.
+- Follow the [design principles](../README.md#design-principles) and the quiet-design skill for any UI.

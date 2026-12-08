@@ -137,6 +137,8 @@ Studio99 has **one address, `dashboard.salon99.studio`, and one sign-in page, `/
 
 ## Cloudflare deployment
 
+Day to day, merging into `live` on GitHub deploys, and native Android releases run from GitHub Actions. See [docs/cloud.md](docs/cloud.md) for that and the secrets it needs. First-time setup of a new Cloudflare account:
+
 ```bash
 npx wrangler login
 npx wrangler r2 bucket create studio99-selfies
