@@ -111,20 +111,26 @@ export function correctedAttendanceTimes(
   timezone: string,
   rules: Pick<Rules, 'shiftStart' | 'shiftEnd'>,
 ) {
-  const end = minutesOf(rules.shiftEnd);
-  const overnight = end <= minutesOf(rules.shiftStart);
-  const dayOffset = (time: string) => overnight && minutesOf(time) < end ? 1 : 0;
-  const at = (time: string, days: number) => zonedEpoch(record.date, time, timezone, days) * 1000;
-  const checkedInAt = edit.checkIn === undefined ? record.checkedInAt : at(edit.checkIn, dayOffset(edit.checkIn));
+  const nearestTime = (time: string, original: number, after = -Infinity) => {
+    const date = dateInTimezone(new Date(original), timezone);
+    const candidates = [0, -1, 1].map((days) => zonedEpoch(date, time, timezone, days) * 1000)
+      .sort((a, b) => Math.abs(a - original) - Math.abs(b - original));
+    return candidates.find((at) => at > after) ?? candidates[0];
+  };
+  const checkedInAt = edit.checkIn === undefined ? record.checkedInAt : nearestTime(edit.checkIn, record.checkedInAt);
   let checkedOutAt = record.checkedOutAt;
   if (edit.checkOut !== undefined) {
     if (!edit.checkOut) {
       checkedOutAt = null;
+    } else if (record.checkedOutAt !== null) {
+      checkedOutAt = nearestTime(edit.checkOut, record.checkedOutAt, checkedInAt);
     } else {
-      const days = dayOffset(edit.checkOut);
-      const out = at(edit.checkOut, days);
+      const end = minutesOf(rules.shiftEnd);
+      const overnight = end <= minutesOf(rules.shiftStart);
+      const days = overnight && minutesOf(edit.checkOut) < end ? 1 : 0;
+      const out = zonedEpoch(record.date, edit.checkOut, timezone, days) * 1000;
       const inMinute = Math.floor(checkedInAt / 60_000) * 60_000;
-      checkedOutAt = days === 0 && out < inMinute ? at(edit.checkOut, 1) : out;
+      checkedOutAt = days === 0 && out < inMinute ? zonedEpoch(record.date, edit.checkOut, timezone, 1) * 1000 : out;
     }
   }
   return { checkedInAt, checkedOutAt };
