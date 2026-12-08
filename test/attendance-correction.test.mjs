@@ -14,23 +14,34 @@ const { correctedAttendanceTimes } = await import(`data:text/javascript;base64,$
 
 const zone = 'Asia/Kolkata';
 const at = (local) => Date.parse(`2026-12-${local}:00+05:30`);
+const overnight = { shiftStart: '22:00', shiftEnd: '06:00' };
 
 test('keeps edits to an after-midnight clock-in and checkout on their calendar day', () => {
   const record = { date: '2026-12-01', checkedInAt: at('02T00:30'), checkedOutAt: at('02T05:45') };
-  assert.deepEqual(correctedAttendanceTimes(record, { checkIn: '00:45', checkOut: '06:00' }, zone), {
+  assert.deepEqual(correctedAttendanceTimes(record, { checkIn: '00:45', checkOut: '06:00' }, zone, overnight), {
     checkedInAt: at('02T00:45'), checkedOutAt: at('02T06:00'),
   });
-  assert.deepEqual(correctedAttendanceTimes(record, { checkOut: '06:00' }, zone), {
+  assert.deepEqual(correctedAttendanceTimes(record, { checkOut: '06:00' }, zone, overnight), {
     checkedInAt: record.checkedInAt, checkedOutAt: at('02T06:00'),
   });
 });
 
-test('rolls a checkout earlier on the clock into the next day and preserves unchanged times', () => {
-  const record = { checkedInAt: at('01T22:30') + 5000, checkedOutAt: null };
-  assert.deepEqual(correctedAttendanceTimes(record, { checkOut: '06:00' }, zone), {
-    checkedInAt: record.checkedInAt, checkedOutAt: at('02T06:00'),
+test('moves an after-midnight arrival to the previous evening when corrected across midnight', () => {
+  const record = { date: '2026-12-01', checkedInAt: at('02T00:30'), checkedOutAt: at('02T06:00') };
+  assert.deepEqual(correctedAttendanceTimes(record, { checkIn: '23:30' }, zone, overnight), {
+    checkedInAt: at('01T23:30'), checkedOutAt: record.checkedOutAt,
   });
-  assert.deepEqual(correctedAttendanceTimes(record, {}, zone), record);
+  assert.deepEqual(correctedAttendanceTimes(record, { checkIn: '23:30', checkOut: '05:45' }, zone, overnight), {
+    checkedInAt: at('01T23:30'), checkedOutAt: at('02T05:45'),
+  });
+});
+
+test('rolls a checkout earlier on the clock into the next day and preserves unchanged times', () => {
+  const record = { date: '2026-12-01', checkedInAt: at('01T22:30') + 5000, checkedOutAt: null };
+  assert.deepEqual(correctedAttendanceTimes(record, { checkOut: '06:30' }, zone, overnight), {
+    checkedInAt: record.checkedInAt, checkedOutAt: at('02T06:30'),
+  });
+  assert.deepEqual(correctedAttendanceTimes(record, {}, zone, overnight), { checkedInAt: record.checkedInAt, checkedOutAt: null });
 });
 
 test('uses only attendance data that matches the selected date', () => {

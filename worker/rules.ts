@@ -106,20 +106,25 @@ export function zonedEpoch(ymd: string, hhmm: string, timeZone: string, addDays 
 }
 
 export function correctedAttendanceTimes(
-  record: { checkedInAt: number; checkedOutAt: number | null },
+  record: { date: string; checkedInAt: number; checkedOutAt: number | null },
   edit: { checkIn?: string; checkOut?: string },
   timezone: string,
+  rules: Pick<Rules, 'shiftStart' | 'shiftEnd'>,
 ) {
-  const inDate = dateInTimezone(new Date(record.checkedInAt), timezone);
-  const checkedInAt = edit.checkIn === undefined ? record.checkedInAt : zonedEpoch(inDate, edit.checkIn, timezone) * 1000;
+  const end = minutesOf(rules.shiftEnd);
+  const overnight = end <= minutesOf(rules.shiftStart);
+  const dayOffset = (time: string) => overnight && minutesOf(time) < end ? 1 : 0;
+  const at = (time: string, days: number) => zonedEpoch(record.date, time, timezone, days) * 1000;
+  const checkedInAt = edit.checkIn === undefined ? record.checkedInAt : at(edit.checkIn, dayOffset(edit.checkIn));
   let checkedOutAt = record.checkedOutAt;
   if (edit.checkOut !== undefined) {
     if (!edit.checkOut) {
       checkedOutAt = null;
     } else {
-      const sameDay = zonedEpoch(inDate, edit.checkOut, timezone) * 1000;
+      const days = dayOffset(edit.checkOut);
+      const out = at(edit.checkOut, days);
       const inMinute = Math.floor(checkedInAt / 60_000) * 60_000;
-      checkedOutAt = sameDay < inMinute ? zonedEpoch(inDate, edit.checkOut, timezone, 1) * 1000 : sameDay;
+      checkedOutAt = days === 0 && out < inMinute ? at(edit.checkOut, 1) : out;
     }
   }
   return { checkedInAt, checkedOutAt };

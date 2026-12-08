@@ -20,7 +20,7 @@ const attendanceExport = registerPlugin<{ saveCsv(options: { filename: string; c
 
 export interface Person { id: number; name: string; email: string }
 export interface DayData {
-  date: string; timezone: string; rules?: Rules; present: { user: Person; record: AttendanceRecord }[]; absent: Person[];
+  date: string; timezone: string; rules: Rules; present: { user: Person; record: AttendanceRecord }[]; absent: Person[];
   /** Not checked in, with approved leave or work from home for the day. */
   onLeave?: (Person & { type: 'leave' | 'remote' })[];
   summary?: { present: number; absent: number; onLeave?: number; late: number; missedCheckout: number };
@@ -30,7 +30,7 @@ const hhmm = (ms: number, timeZone: string) => new Intl.DateTimeFormat('en-GB', 
   timeZone, hourCycle: 'h23', hour: '2-digit', minute: '2-digit',
 }).format(ms);
 
-export function CorrectDialog({ person, record, timezone, onClose, onSaved }: { person: Person; record: AttendanceRecord; timezone: string; onClose: () => void; onSaved: () => void }) {
+export function CorrectDialog({ person, record, timezone, rules, onClose, onSaved }: { person: Person; record: AttendanceRecord; timezone: string; rules: Rules; onClose: () => void; onSaved: () => void }) {
   const originalIn = hhmm(record.checkedInAt, timezone);
   const originalOut = record.checkedOutAt === null ? '' : hhmm(record.checkedOutAt, timezone);
   const [checkIn, setCheckIn] = useState(originalIn);
@@ -46,7 +46,7 @@ export function CorrectDialog({ person, record, timezone, onClose, onSaved }: { 
       const times = correctedAttendanceTimes(record, {
         checkIn: checkIn === originalIn ? undefined : checkIn,
         checkOut: checkOut === originalOut ? undefined : checkOut,
-      }, timezone);
+      }, timezone, rules);
       await api(`/api/admin/attendance/${record.id}`, { method: 'PATCH', body: JSON.stringify({ ...times, reason }) });
       onSaved();
     } catch (err) { setError((err as ApiError).message); setBusy(false); }
@@ -179,6 +179,6 @@ export default function Dashboard() {
     <form className="card" onSubmit={exportCsv}><h3>Export attendance</h3><p className="muted small">Download check-in and check-out records, with lateness, overtime and corrections, as a CSV file.</p><div className="row wrap"><label>From<input type="date" required value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></label><label>To<input type="date" required value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} /></label></div>{exportError && <p className="error" role="alert">{exportError}</p>}<button className="btn secondary" disabled={exporting}><Icon name="doc" size={18} />{exporting ? 'Preparing…' : 'Download CSV'}</button></form>
     {viewing && <PhotoMorph key={viewing.url} url={viewing.url} label={viewing.label} from={viewing.from} onClose={() => setViewing(null)} />}
     {adding && data && <AddAttendanceDialog timezone={data.timezone} person={adding} date={data.date} onClose={() => setAdding(null)} onSaved={() => { setAdding(null); void mutate(); }} />}
-    {correcting && data && <CorrectDialog timezone={data.timezone} person={correcting.user} record={correcting.record} onClose={() => setCorrecting(null)} onSaved={() => { setCorrecting(null); void mutate(); }} />}
+    {correcting && data && <CorrectDialog timezone={data.timezone} rules={data.rules} person={correcting.user} record={correcting.record} onClose={() => setCorrecting(null)} onSaved={() => { setCorrecting(null); void mutate(); }} />}
   </div>;
 }
