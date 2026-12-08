@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test';
 import { BSON } from 'mongodb';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { nightlyBackup } from '../worker/backup';
+import { nightlyBackup, PartWriter } from '../worker/backup';
 import { hashPassword } from '../worker/crypto';
 import { app } from '../worker/index';
 import { runMaintenance } from '../worker/observe';
@@ -306,7 +306,11 @@ describe('monitoring engine', () => {
     expect(summary.backupBytes).toBeGreaterThan(0);
     const stored = await env.PHOTOS.get(summary.backupKey!);
     expect(stored).not.toBeNull();
-    const backup = BSON.EJSON.parse(await stored!.text(), { relaxed: true }) as {
+    const text = await stored!.text();
+    expect(new TextEncoder().encode(text).length).toBe(summary.backupBytes);
+    // Streamed a document at a time, yet exactly what stringifying the whole export at once gives.
+    expect(BSON.EJSON.stringify(BSON.EJSON.parse(text, { relaxed: false }), { relaxed: false })).toBe(text);
+    const backup = BSON.EJSON.parse(text, { relaxed: true }) as {
       database: string; exportedAt: string; collections: Record<string, { _id: unknown; email?: string }[]>;
     };
     expect(backup.database).toBe('studio99_test');
@@ -318,6 +322,34 @@ describe('monitoring engine', () => {
     expect(await env.PHOTOS.head(summary.backupKey!)).toBeNull();
     expect(await env.PHOTOS.head(later!.key)).not.toBeNull();
     await env.PHOTOS.delete(later!.key);
+  });
+
+  it('uploads a backup in equal parts without splitting or losing a byte', async () => {
+    const sent: Uint8Array[] = [];
+    const upload = {
+      uploadPart: async (partNumber: number, value: Uint8Array) => {
+        expect(partNumber).toBe(sent.length + 1);
+        sent.push(value.slice());
+        return { partNumber, etag: String(partNumber) };
+      },
+      complete: async (parts: R2UploadedPart[]) => {
+        expect(parts.map((p) => p.partNumber)).toEqual(sent.map((_, i) => i + 1));
+        return {} as R2Object;
+      },
+    } as unknown as R2MultipartUpload;
+    const writer = new PartWriter(upload, 7);
+    const pieces = ['{"a":', '"Asha ₹500 ✓"', ',"b":[', '1,2,3', ']}'];
+    for (const piece of pieces) await writer.write(piece);
+    await writer.finish();
+    const expected = new TextEncoder().encode(pieces.join(''));
+    expect(writer.bytes).toBe(expected.length);
+    // Every part but the last is exactly the part size, as R2 requires.
+    expect(sent.slice(0, -1).every((p) => p.length === 7)).toBe(true);
+    expect(sent.at(-1)!.length).toBeGreaterThan(0);
+    expect(sent.at(-1)!.length).toBeLessThanOrEqual(7);
+    const joined = new Uint8Array(sent.reduce((n, p) => n + p.length, 0));
+    sent.reduce((at, p) => (joined.set(p, at), at + p.length), 0);
+    expect(joined).toEqual(expected);
   });
 
   it('reports dependency health', async () => {

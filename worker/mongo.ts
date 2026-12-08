@@ -31,7 +31,11 @@ type OpName =
 
 const READS: ReadonlySet<OpName> = new Set(['findOne', 'find', 'countDocuments', 'aggregate', 'distinct']);
 
-export interface OpSpec { c: string; op: OpName; args: unknown[]; require?: boolean }
+export interface OpSpec {
+  c: string; op: OpName; args: unknown[]; require?: boolean;
+  /** Saved even where a freeze covers the record (still journaled). Only for a person's own consent; see despiteFreeze(). */
+  despiteFreeze?: boolean;
+}
 
 export interface FindOptions {
   sort?: Record<string, 1 | -1>;
@@ -187,9 +191,11 @@ class Journal {
     if (hit) throw new Frozen(frozenMessage(hit));
   }
 
-  async record(c: string, before: Doc | null, after: Doc | null) {
-    await this.#check(c, before);
-    await this.#check(c, after);
+  async record(c: string, before: Doc | null, after: Doc | null, despiteFreeze = false) {
+    if (!despiteFreeze) {
+      await this.#check(c, before);
+      await this.#check(c, after);
+    }
     const [b, a] = await Promise.all([redact(c, before), redact(c, after)]);
     const fields = changedFields(b, a);
     if (before && after && !fields.length) return; // saved without changing anything
@@ -221,7 +227,7 @@ async function tracked(db: Db, o: OpSpec, session: ClientSession, j: Journal): P
     case 'insertMany': {
       const r = (await raw(db, o, session)) as WriteResult;
       const ids = o.op === 'insertOne' ? [r.insertedId] : (r.insertedIds ?? []);
-      for (const d of await col.find({ _id: { $in: ids as never[] } }, { session }).toArray()) await j.record(o.c, null, d);
+      for (const d of await col.find({ _id: { $in: ids as never[] } }, { session }).toArray()) await j.record(o.c, null, d, o.despiteFreeze);
       return r;
     }
     case 'updateMany':
@@ -231,7 +237,7 @@ async function tracked(db: Db, o: OpSpec, session: ClientSession, j: Journal): P
       const r = await raw(db, pinned({ $and: [filter, { _id: { $in: ids } }] }), session);
       const after = o.op === 'deleteMany' ? [] : await col.find({ _id: { $in: ids } }, { session }).toArray();
       const now = new Map(after.map((d) => [d._id as unknown, d]));
-      for (const b of before) await j.record(o.c, b, now.get(b._id) ?? null);
+      for (const b of before) await j.record(o.c, b, now.get(b._id) ?? null, o.despiteFreeze);
       return r;
     }
     default: {
@@ -241,7 +247,7 @@ async function tracked(db: Db, o: OpSpec, session: ClientSession, j: Journal): P
       const removed = o.op === 'deleteOne' || o.op === 'findOneAndDelete';
       const id = before ? before._id : ((r as WriteResult | null)?.upsertedId ?? (r as Doc | null)?._id);
       const after = removed || id === undefined ? null : await col.findOne({ _id: id as never }, { session });
-      if (before || after) await j.record(o.c, before, after);
+      if (before || after) await j.record(o.c, before, after, o.despiteFreeze);
       return r;
     }
   }
@@ -345,15 +351,28 @@ class Engine {
 
   /**
    * The whole database as Extended JSON, in the same shape as scripts/backup-db.mjs writes, so
-   * `npm run db:restore-check` can load it. Returns the document count of each collection too.
+   * `npm run db:restore-check` can load it. The text is handed to `write` a document at a time and never held whole:
+   * the change journal keeps a full copy of every change, so the database outgrows a Worker's memory in time.
+   * Returns the document count of each collection.
    */
-  async dump(): Promise<Dump> {
+  async exportTo(write: (text: string) => Promise<void>, exportedAt: string): Promise<Record<string, number>> {
     const db = await this.#db();
     const names = (await db.listCollections({}, { nameOnly: true }).toArray()).map((c) => c.name).sort();
-    const collections: Record<string, Document[]> = {};
-    for (const name of names) collections[name] = await db.collection(name).find({}).toArray();
-    const json = BSON.EJSON.stringify({ database: db.databaseName, exportedAt: new Date().toISOString(), collections }, { relaxed: false });
-    return { json, counts: Object.fromEntries(names.map((n) => [n, collections[n].length])) };
+    const counts: Record<string, number> = {};
+    // Byte for byte what EJSON.stringify({ database, exportedAt, collections }, { relaxed: false }) gives.
+    await write(`{"database":${JSON.stringify(db.databaseName)},"exportedAt":${JSON.stringify(exportedAt)},"collections":{`);
+    for (const [i, name] of names.entries()) {
+      await write(`${i ? ',' : ''}${JSON.stringify(name)}:[`);
+      let n = 0;
+      for await (const doc of db.collection(name).find({}, { batchSize: 500 })) {
+        await write((n ? ',' : '') + BSON.EJSON.stringify(doc, { relaxed: false }));
+        n++;
+      }
+      await write(']');
+      counts[name] = n;
+    }
+    await write('}}');
+    return counts;
   }
 
   /** Empties every collection except the id counters. Only allowed on a database whose name ends in "_test". */
@@ -372,10 +391,7 @@ class Engine {
   }
 }
 
-/** A database export: Extended JSON text and how many documents each collection held. */
-export interface Dump { json: string; counts: Record<string, number> }
-
-type Executor = Pick<Engine, 'exec' | 'nextId' | 'ping' | 'reset' | 'dump'>;
+type Executor = Pick<Engine, 'exec' | 'nextId' | 'ping' | 'reset' | 'exportTo'>;
 
 /** Outside a request scope (scripts, tests): a fresh connection for each call, closed straight after. */
 class OneShot implements Executor {
@@ -388,7 +404,7 @@ class OneShot implements Executor {
   nextId(name: string) { return this.#with((e) => e.nextId(name)); }
   ping() { return this.#with((e) => e.ping()); }
   reset() { return this.#with((e) => e.reset()); }
-  dump() { return this.#with((e) => e.dump()); }
+  exportTo(write: (text: string) => Promise<void>, exportedAt: string) { return this.#with((e) => e.exportTo(write, exportedAt)); }
 }
 
 const scope = new AsyncLocalStorage<{ engine?: Engine; env: Env; ctx?: WriteContext }>();
@@ -419,6 +435,15 @@ export class Op<T> implements PromiseLike<T> {
   /** Abort the batch (and throw BatchAborted) if this op matches nothing. */
   require(): this {
     this.spec.require = true;
+    return this;
+  }
+  /**
+   * Save this write even if a freeze covers the record. It is still journaled like any other change. Only for what a
+   * person may always do with their own data: withdrawing consent, and the deletion that follows, cannot wait for an
+   * admin to lift a freeze (Digital Personal Data Protection Act, 2023, section 6(4)).
+   */
+  despiteFreeze(): this {
+    this.spec.despiteFreeze = true;
     return this;
   }
   then<A = T, B = never>(ok?: ((v: T) => A | PromiseLike<A>) | null, fail?: ((e: unknown) => B | PromiseLike<B>) | null): Promise<A | B> {
@@ -466,7 +491,8 @@ export class Mongo {
   nextId(name: string): Promise<number> { return this.stub.nextId(name); }
   ping(): Promise<boolean> { return this.stub.ping(); }
   reset(): Promise<void> { return this.stub.reset(); }
-  dump(): Promise<Dump> { return this.stub.dump(); }
+  /** Streams the whole database as Extended JSON to `write` (see Engine.exportTo). */
+  exportTo(write: (text: string) => Promise<void>, exportedAt: string): Promise<Record<string, number>> { return this.stub.exportTo(write, exportedAt); }
 }
 
 /** The app's database: the current request's connection, or a one-off one outside a request. */

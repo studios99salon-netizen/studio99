@@ -78,6 +78,25 @@ describe('onboarding consent', () => {
     expect(users.users.find((u) => u.id === staffId)?.consent.face).toBe(false);
   });
 
+  it('lets a frozen person withdraw consent and have their face scan deleted, and nothing else', async () => {
+    await put(staff, { terms: TERMS_VERSION, face: true, location: true });
+    await db().attendance_faces.insertOne({ _id: staffId, user_id: staffId, version: 'v', embedding: '[]', model: 'm', photo_key: null, enrolled_at: 1 });
+    const freeze = await call('/api/admin/freezes', { method: 'POST', body: JSON.stringify({ userId: staffId, reason: 'Payroll dispute' }) }, admin);
+    expect(freeze.status).toBe(201);
+
+    expect((await put(staff, { face: false, location: false })).status).toBe(200);
+    expect((await me(staff)).consent).toMatchObject({ face: false, location: false });
+    expect(await db().attendance_faces.findOne({ _id: staffId })).toBeNull();
+    // Still on record in the change journal, like any other change.
+    const [change] = await db().change_log.find({ c: 'attendance_faces', doc_id: staffId }, { sort: { _id: -1 }, limit: 1 });
+    expect(change?.op).toBe('delete');
+
+    // The freeze still holds for everything else about them.
+    const edit = await call(`/api/admin/users/${staffId}`, { method: 'PATCH', body: JSON.stringify({ name: 'Changed' }) }, admin);
+    expect(edit.status).toBe(423);
+    expect((await db().users.findOne({ _id: staffId }))!.name).toBe('asha');
+  });
+
   it('lets only admins name the privacy contact, which everyone can read', async () => {
     const contact = { studio: 'Studio99 Salon Pvt Ltd', name: 'Priya', email: 'Privacy@Studio99.test', phone: '+91 98765 43210' };
     expect((await call('/api/admin/privacy-contact', { method: 'PUT', body: JSON.stringify(contact) }, staff)).status).toBe(403);

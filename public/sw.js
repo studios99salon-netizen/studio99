@@ -1,4 +1,5 @@
-const MODEL_CACHE = 'studio99-model-v1';
+// Stamped by scripts/copy-mediapipe.mjs with a hash of the model files; do not edit by hand.
+const MODEL_CACHE = 'studio99-model-a3d1e153bdfa';
 const OFFLINE_CACHE = 'studio99-offline-v2';
 const OFFLINE_PAGE = '/offline.html';
 self.addEventListener('install', (event) => {
@@ -12,7 +13,11 @@ self.addEventListener('install', (event) => {
   })());
 });
 self.addEventListener('activate', (event) => {
-  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => key.startsWith('workbox-') || key.startsWith('studio99-offline-') && key !== OFFLINE_CACHE).map((key) => caches.delete(key)))).then(() => self.clients.claim()));
+  // Old offline pages and face model files go: a new MODEL_CACHE name means the files changed (see copy-mediapipe.mjs).
+  const stale = (key) => key.startsWith('workbox-')
+    || (key.startsWith('studio99-offline-') && key !== OFFLINE_CACHE)
+    || (key.startsWith('studio99-model-') && key !== MODEL_CACHE);
+  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter(stale).map((key) => caches.delete(key)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);

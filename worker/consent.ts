@@ -79,9 +79,11 @@ consent.put('/', async (c) => {
   const db = database(c.env);
   const dropFace = body.face === false;
   const face = dropFace ? await db.attendance_faces.findOne({ _id: user.id }) : null;
+  // A freeze on this person does not hold their consent back: they can withdraw it, and have their face scan deleted,
+  // at any time. `set` holds only consent fields, so nothing else about a frozen person can change here.
   await db.batch([
-    db.users.updateOne({ _id: user.id }, { $set: set }),
-    ...(face ? [db.attendance_faces.deleteOne({ _id: user.id }), db.attendance_liveness.deleteOne({ _id: user.id })] : []),
+    db.users.updateOne({ _id: user.id }, { $set: set }).despiteFreeze(),
+    ...(face ? [db.attendance_faces.deleteOne({ _id: user.id }).despiteFreeze(), db.attendance_liveness.deleteOne({ _id: user.id })] : []),
     audit(db, user, {
       action: 'consent.update', entity: 'user', entityId: user.id,
       summary: `${user.name} ${said.join(', ')}${face ? '; their face scan was deleted' : ''}`,
