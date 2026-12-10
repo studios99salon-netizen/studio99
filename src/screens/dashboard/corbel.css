@@ -98,6 +98,8 @@
   .cb-tipr { position: absolute; left: calc(100% + 14px); top: 50%; translate: 0 -50%; padding: 6px 10px; border-radius: var(--cb-radius-sm); background: var(--cb-float); color: var(--cb-text); box-shadow: var(--cb-shadow-pop); font-size: 12.5px; font-weight: 500; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity var(--cb-dur-fast) var(--cb-ease); }
   .cb-dock-btn:hover .cb-tipr, .cb-dock-btn:focus-visible .cb-tipr { opacity: 1; }
   @media (max-width: 1023.98px) {
+    :root[data-keyboard] .cb-floating-dock { visibility: hidden; }
+    .cb-dock-btn { flex: none; }
     .cb-dock-btn[aria-current="page"]::after { right: auto; left: 50%; top: auto; bottom: 3px; margin: 0 0 0 -2.5px; }
     .cb-tipr { display: none; }
   }
@@ -121,6 +123,9 @@
 .cb .db-avatar { background: var(--cb-soft); color: var(--cb-text); }
 /* Form fields keep their own focus: an ink border and a soft ring. */
 .cb :focus-visible:not(input, select, textarea) { outline: 2px solid var(--cb-text); outline-offset: 3px; }
+@media (max-width: 1023.98px) {
+  .cb .cb-dock-btn:focus-visible { outline-offset: -2px; }
+}
 
 /*
  * Shared app components inside the dashboard. Their rules in styles.css are not layered, so these sit here.
