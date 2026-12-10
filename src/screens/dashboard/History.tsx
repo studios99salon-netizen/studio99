@@ -3,10 +3,10 @@
 import { useState, type FormEvent } from 'react';
 import useSWR from 'swr';
 import useSWRInfinite from 'swr/infinite';
-import { ApiError, api, type AdminUser, type AuditEntry } from '../../api';
+import { ApiError, api, signInName, type AdminUser, type AuditEntry } from '../../api';
 import Dialog from '../../components/Dialog';
 import Icon from '../../components/Icon';
-import { formatJournalTime } from '../../format';
+import { formatJournalTime, todayLocal } from '../../format';
 import { DashHeader, Section, StatRow } from './parts';
 
 /** One record change from the journal (worker/journal.ts): the whole record before and after. */
@@ -138,7 +138,7 @@ function FreezeDialog({ people, preset, onClose, onDone }: { people: AdminUser[]
       {(scope === 'person' || scope === 'month') && <label>{scope === 'month' ? 'Only for this person (optional)' : 'Person'}
         <select required={scope === 'person'} value={userId} onChange={(e) => setUserId(e.target.value)}>
           <option value="">{scope === 'month' ? 'Everyone' : 'Choose a person'}</option>
-          {people.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.email}</option>)}
+          {people.map((p) => <option key={p.id} value={p.id}>{p.name} · {signInName(p)}</option>)}
         </select></label>}
       {(scope === 'month' || scope === 'kind') && <div className="when-fields two">
         <label>Kind of record<select value={collection} onChange={(e) => setCollection(e.target.value)}>
@@ -244,6 +244,8 @@ interface ChangePage { changes: Change[]; timezone: string; next: string | null 
 export default function History() {
   const [view, setView] = useState<View>('activity');
   const [person, setPerson] = useState('');
+  // One local day to look at, or '' for everything newest first.
+  const [day, setDay] = useState('');
   const [record, setRecord] = useState<{ collection: string; docId: number | string; label: string } | null>(null);
   const [openAudit, setOpenAudit] = useState<AuditEntry | null>(null);
   const [openChange, setOpenChange] = useState<Change | null>(null);
@@ -260,6 +262,7 @@ export default function History() {
     const p = new URLSearchParams();
     if (view === 'signins') p.set('action', 'auth.');
     if (person) p.set(view === 'signins' ? 'entityId' : 'actorId', person);
+    if (day) p.set('day', day);
     if (i > 0 && prev?.next) p.set('before', String(prev.next));
     return `/api/admin/audit?${p}`;
   };
@@ -268,6 +271,7 @@ export default function History() {
     const p = new URLSearchParams();
     if (record) { p.set('collection', record.collection); p.set('docId', String(record.docId)); }
     else if (person) p.set('userId', person);
+    if (day) p.set('day', day);
     if (i > 0 && prev?.next) p.set('before', prev.next);
     return `/api/admin/history?${p}`;
   };
@@ -315,10 +319,13 @@ export default function History() {
           <option value="">{view === 'activity' ? 'By anyone' : view === 'signins' ? 'Every account' : 'Anyone’s records'}</option>
           {(people?.users ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select></label>}
+      <label><span className="sr-only">On this date</span><input className="db-month" type="date" aria-label="On this date" value={day} max={todayLocal()} onChange={(e) => { setDay(e.target.value); setOpenAudit(null); setOpenChange(null); }} /></label>
+      {day && <button className="link" onClick={() => setDay('')}>All dates</button>}
     </div>
     <p className="muted small">{view === 'activity' ? 'Every action, with who did it and why. Open one to see each record it changed and undo it.'
       : view === 'signins' ? 'Every sign-in, sign-out and failed attempt, with the approximate place. Passwords are never recorded.'
-      : 'Every stored record change, with the full record before and after. Nothing changes without an entry here.'}</p>
+      : 'Every stored record change, with the full record before and after. Nothing changes without an entry here.'}
+      {day && ` Showing ${new Date(`${day}T12:00:00`).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} only.`}</p>
 
     {list.error && !list.data && <div className="error" role="alert">{list.error.message}<button className="link" onClick={() => void list.mutate()}>Try again</button></div>}
     <div className={`db-split db-split-wide ${panelOpen ? 'has-panel' : ''}`}>
@@ -346,7 +353,7 @@ export default function History() {
             </tr>)}
           </tbody>
         </table>
-        {list.data && (view === 'changes' ? changeRows : auditRows).length === 0 && <p className="muted db-empty">Nothing recorded here yet.</p>}
+        {list.data && (view === 'changes' ? changeRows : auditRows).length === 0 && <p className="muted db-empty">{day ? "Nothing recorded on this date." : "Nothing recorded here yet."}</p>}
         {more && <button className="btn secondary compact load-more" disabled={list.isValidating} onClick={() => void list.setSize(list.size + 1)}>{list.isValidating ? 'Loading…' : 'Show older'}</button>}
       </div>
       {view !== 'changes' && openAudit && <ActivityPanel key={openAudit.id} entry={openAudit} onClose={() => setOpenAudit(null)} onUndo={(title, path) => { setNotice(null); setUndo({ title, path }); }} />}

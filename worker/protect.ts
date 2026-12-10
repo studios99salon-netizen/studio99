@@ -84,3 +84,10 @@ export function text(value: unknown, label: string, { min = 1, max }: { min?: nu
   if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(s)) throw new HTTPException(400, { message: `${label} contains characters that aren’t allowed` });
   return s;
 }
+
+/** One spreadsheet cell, quoted when needed and guarded against formula injection. */
+export function csvCell(v: unknown): string {
+  let s = v === null || v === undefined ? '' : String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // stop spreadsheet formula injection
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}

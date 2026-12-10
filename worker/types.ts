@@ -7,6 +7,8 @@ export type AccessLevel = 'admin' | 'manager' | 'staff';
 export interface SessionUser {
   id: number;
   email: string;
+  /** Their sign-in name; null for someone who signs in with their email. */
+  username: string | null;
   name: string;
   role: Role;
   /** Home branch, used to decide which managers oversee this person. */

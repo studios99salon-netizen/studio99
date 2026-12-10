@@ -17,6 +17,7 @@ import {
   Avatar, DUR, Delta, Donut, EXPO, Equaliser, Gauge, Heatmap, KpiTile, Land, MiniBars, MiniRing, MonthBars, Odometer, PaneHeader, Spark, step, type TipRow,
 } from './corbel';
 import { DashHeader, longDate, monthLabel, percent, quantity, rupees } from './parts';
+import SetupChecklist from './SetupChecklist';
 
 /** GET /api/admin/trends: the history behind the charts. */
 interface Trends {
@@ -84,7 +85,8 @@ export default function Overview() {
   const late = d?.summary?.late ?? 0;
   const absent = d?.summary?.absent ?? d?.absent.length ?? 0;
   const onLeave = d?.summary?.onLeave ?? d?.onLeave?.length ?? 0;
-  const team = present + absent + onLeave;
+  const dayOff = d?.summary?.dayOff ?? d?.dayOff?.length ?? 0;
+  const team = present + absent + onLeave + dayOff;
   const stillIn = d?.present.filter((p) => !p.record.checkedOutAt) ?? [];
 
   const daily = tr?.daily ?? [];
@@ -148,6 +150,7 @@ export default function Overview() {
     </m.div>
     {exportError && <p className="text-[12.5px] font-semibold text-[var(--cb-down)]" role="alert">{exportError}</p>}
     {day.error && <ErrorBar error={day.error} retry={() => void day.mutate()} />}
+    {isAdmin && <SetupChecklist month={month.data} />}
 
     <div className="@container">
       <div className="grid grid-cols-12 gap-4 max-sm:gap-3">
@@ -279,7 +282,7 @@ export default function Overview() {
 
         <Land i={6} className="cb-pane col-span-12 p-5 max-sm:p-4 @[1100px]:col-span-5" label="Not in yet">
           <PaneHeader title={`Not in yet · ${d?.absent.length ?? 0}`} />
-          {d && d.absent.length === 0 && <p className="cb-muted text-[13.5px]">Everyone who’s working today has clocked in.</p>}
+          {d && d.absent.length === 0 && <p className="cb-muted text-[13.5px]">{d.closed ? `The salon is closed today: ${d.closed}.` : 'Everyone who’s working today has clocked in.'}</p>}
           {d && d.absent.length > 0 && <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
             {d.absent.map((p) => <li key={p.id} className="flex items-center gap-2 rounded-full bg-[var(--cb-glass-2)] py-1 pl-1 pr-3.5 text-[13px] font-semibold shadow-[inset_0_0_0_1px_var(--cb-line)]"><Avatar name={p.name} size={26} />{p.name}</li>)}
           </ul>}

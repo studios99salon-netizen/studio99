@@ -1,3 +1,5 @@
+import type { Gender } from './employee-details';
+
 /** Most targets one person can have in a month. */
 export const MAX_TARGETS = 10;
 
@@ -13,10 +15,23 @@ export interface Target extends TargetInput {
   earnedBonusPaise: number;
 }
 
+/** Most deduction lines (advance, unpaid leave, fine…) one person can have in a month. */
+export const MAX_DEDUCTIONS = 10;
+
+/** Money taken off the month's pay, such as a salary advance already paid out or unpaid leave. */
+export interface Deduction {
+  label: string;
+  amountPaise: number;
+}
+
 export interface CompensationInput {
   salaryPaise: number;
   targets: TargetInput[];
+  deductions?: Deduction[];
 }
+
+/** How a month's salary was handed over, recorded when an admin marks it paid. */
+export const PAY_METHODS = ['Bank transfer', 'UPI', 'Cash', 'Cheque'] as const;
 
 export interface Compensation {
   month: string;
@@ -24,12 +39,22 @@ export interface Compensation {
   targets: Target[];
   targetsMet: number;
   earnedBonusPaise: number;
+  /** Base salary plus earned bonus. */
   grossPaise: number;
+  deductions: Deduction[];
+  deductionsPaise: number;
+  /** What the employee takes home: gross less deductions, never below zero. */
+  netPaise: number;
+  /** When an admin marked this month paid (ms), with how; null while unpaid. */
+  paidAt: number | null;
+  paidMethod: string | null;
 }
 
 export interface CompensationResponse {
   month: string;
   compensation: Compensation | null;
+  /** When this month has nothing yet: the latest earlier month's pay, to start from (admins only). */
+  previous?: Compensation | null;
 }
 
 /** A personal goal an employee sets for themselves. Without a target quantity it is simply done or not. */
@@ -59,12 +84,17 @@ export interface EmployeeOverview {
   id: number;
   name: string;
   email: string;
+  /** Their sign-in name, or null for someone who still signs in with their email. */
+  username: string | null;
   phone: string;
   role: 'admin' | 'staff';
   active: boolean;
   branch: string | null;
   dateOfBirth: string | null;
   age: number | null;
+  gender: Gender;
+  jobTitle: string;
+  joinedOn: string | null;
   daysPresent: number;
   /** Null when no salary has been set for the month. */
   compensation: Compensation | null;
@@ -77,5 +107,8 @@ export interface EmployeesResponse {
   month: string;
   today: string;
   employees: EmployeeOverview[];
-  totals: { people: number; payrollPaise: number; bonusPaise: number; targetQuantity: number; completedQuantity: number; withoutPay: number };
+  totals: {
+    people: number; payrollPaise: number; bonusPaise: number; targetQuantity: number; completedQuantity: number; withoutPay: number;
+    deductionsPaise: number; netPaise: number; paid: number; withPay: number;
+  };
 }

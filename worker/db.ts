@@ -16,6 +16,10 @@ export interface UserDoc {
   managed_site_ids: number[];
   /** YYYY-MM-DD, set by an admin; age is worked out from it. */
   date_of_birth: string | null;
+  /** The HR record an admin keeps (worker/employee-details.ts). Missing on accounts made before it existed. */
+  /** When access was last removed (seconds); cleared when it is restored. */
+  deactivated_at?: number | null;
+  job_title?: string; joined_on?: string | null; birth_year?: number | null; gender?: string; address?: string; emergency_name?: string; emergency_phone?: string; notes?: string;
   /** The Cloudflare Email Routing rule that forwards this person's company address (worker/mail.ts), once made. */
   mail_rule_id?: string | null;
   /** What this person agreed to in onboarding (worker/consent.ts). Missing until they first go through it. */
@@ -82,7 +86,14 @@ export interface IdempotencyDoc {
 export interface InviteDoc { [k: string]: unknown; _id: string /* email */; email: string; code_hash: string; site_id: number | null; expires_at: number }
 export interface TargetDoc { label: string; target_quantity: number; completed_quantity: number; bonus_paise: number }
 /** One person's pay for one month, with that month's sales targets (was employee_pay + employee_targets). */
-export interface PayDoc { [k: string]: unknown; _id: string /* `${user_id}:${month}` */; user_id: number; month: string; salary_paise: number; targets: TargetDoc[] }
+export interface DeductionDoc { label: string; amount_paise: number }
+export interface PayDoc {
+  [k: string]: unknown; _id: string /* `${user_id}:${month}` */; user_id: number; month: string; salary_paise: number; targets: TargetDoc[];
+  /** Advances, unpaid leave and the like, taken off the month's pay. Missing on months saved before deductions existed. */
+  deductions?: DeductionDoc[];
+  /** Set when an admin marks the month paid (seconds), with how it was paid. */
+  paid_at?: number | null; paid_method?: string | null; paid_by?: number | null;
+}
 export interface GoalDoc {
   [k: string]: unknown;
   _id: number; id: number; user_id: number; title: string; target_quantity: number | null; progress: number;

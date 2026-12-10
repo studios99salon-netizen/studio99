@@ -54,7 +54,7 @@ export function Progress({ done, of, label }: { done: number; of: number; label:
 export type DayState =
   | { kind: 'in' | 'late' | 'done' | 'present'; record: AttendanceRecord }
   | { kind: 'absent' }
-  | { kind: 'leave' | 'remote' };
+  | { kind: 'leave' | 'remote' | 'off' };
 
 export function dayStates(day: DayData | undefined): Map<number, DayState> {
   const map = new Map<number, DayState>();
@@ -66,6 +66,7 @@ export function dayStates(day: DayData | undefined): Map<number, DayState> {
   }
   for (const p of day.absent) map.set(p.id, { kind: 'absent' });
   for (const p of day.onLeave ?? []) map.set(p.id, { kind: p.type });
+  for (const p of day.dayOff ?? []) map.set(p.id, { kind: 'off' });
   return map;
 }
 
@@ -77,6 +78,7 @@ const STATE_LABEL: Record<DayState['kind'], { label: string; tone: string }> = {
   absent: { label: 'Absent', tone: 'red' },
   leave: { label: 'On leave', tone: 'neutral' },
   remote: { label: 'Working from home', tone: 'neutral' },
+  off: { label: 'Day off', tone: 'neutral' },
 };
 
 export function StatePill({ state }: { state: DayState | undefined }) {

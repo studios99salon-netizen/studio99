@@ -1,13 +1,12 @@
 'use client';
 
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState } from 'react';
 import useSWR from 'swr';
-import { api, type ApiError } from '../../api';
+import { signInName } from '../../api';
 import type { EmployeeOverview, EmployeesResponse } from '../../compensation';
-import Dialog from '../../components/Dialog';
-import Icon from '../../components/Icon';
 import { ListSkeleton } from '../../components/Skeleton';
 import EmployeeCompensation from './EmployeeCompensation';
+import { DetailsDialog } from './EmployeeDetailsDialog';
 
 const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 const quantity = new Intl.NumberFormat('en-IN');
@@ -32,31 +31,6 @@ function sortBy(list: EmployeeOverview[], sort: Sort) {
     age: (e) => e.age ?? Number.MAX_SAFE_INTEGER,
   };
   return [...list].sort((a, b) => Number(b.active) - Number(a.active) || key[sort](a) - key[sort](b) || byName(a, b));
-}
-
-/** Sets or clears someone's date of birth; age on this screen is worked out from it. */
-export function DetailsDialog({ person, today, onClose, onSaved }: { person: Pick<EmployeeOverview, 'id' | 'name' | 'dateOfBirth'>; today: string; onClose: () => void; onSaved: () => void }) {
-  const [dob, setDob] = useState(person.dateOfBirth ?? '');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
-    if (busy) return;
-    setBusy(true); setError(null);
-    try {
-      await api(`/api/admin/users/${person.id}`, { method: 'PATCH', body: JSON.stringify({ dateOfBirth: dob || null }) });
-      onSaved();
-    } catch (err) { setError((err as ApiError).message); setBusy(false); }
-  };
-  return <Dialog label={`${person.name}’s details`} onClose={onClose} dismissible={!busy}>
-    <form className="dialog-form" onSubmit={save}>
-      <div className="section-heading"><h2>Employee details</h2><button type="button" className="icon-button" disabled={busy} onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
-      <p>{person.name}</p>
-      <label>Date of birth<input autoFocus type="date" min="1900-01-01" max={today} value={dob} disabled={busy} onChange={(e) => setDob(e.target.value)} /><span className="small">Used to show their age. Only administrators can see it. Leave it empty to remove it.</span></label>
-      {error && <p className="error" role="alert">{error}</p>}
-      <button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save details'}</button>
-    </form>
-  </Dialog>;
 }
 
 function TargetCell({ e }: { e: EmployeeOverview }) {
@@ -84,7 +58,7 @@ export default function Employees() {
   const rows = useMemo(() => {
     if (!data) return [];
     const q = query.trim().toLowerCase();
-    const list = data.employees.filter((e) => (showInactive || e.active) && (!q || `${e.name} ${e.email} ${e.branch ?? ''}`.toLowerCase().includes(q)));
+    const list = data.employees.filter((e) => (showInactive || e.active) && (!q || `${e.name} ${e.username ?? ''} ${e.email} ${e.branch ?? ''}`.toLowerCase().includes(q)));
     return sortBy(list, sort);
   }, [data, query, sort, showInactive]);
   const inactive = data?.employees.filter((e) => !e.active).length ?? 0;
@@ -105,7 +79,7 @@ export default function Employees() {
       {t.withoutPay > 0 && <p className="muted small rules-line">{t.withoutPay === 1 ? '1 employee has' : `${t.withoutPay} employees have`} no pay set for {monthLabel(data.month)}. Use Pay &amp; targets to add it.</p>}
 
       <div className="employee-tools">
-        <label className="grow"><span className="sr-only">Search employees</span><input type="search" placeholder="Search by name, email or branch" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
+        <label className="grow"><span className="sr-only">Search employees</span><input type="search" placeholder="Search by name, username or branch" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
         <label><span className="sr-only">Sort by</span><select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>{SORTS.map((s) => <option key={s.value} value={s.value}>Sort: {s.label}</option>)}</select></label>
         {inactive > 0 && <label className="check"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />Show deactivated ({inactive})</label>}
       </div>
@@ -122,7 +96,7 @@ export default function Employees() {
           {rows.map((e) => <tr key={e.id} className={e.active ? '' : 'inactive'}>
             <th scope="row">
               <div className="employee-name">{e.name} {e.role === 'admin' && <span className="tag">Admin</span>} {!e.active && <span className="tag bad">Deactivated</span>}</div>
-              <div className="muted small">{[e.branch ?? 'No branch', e.phone || e.email].join(' · ')}</div>
+              <div className="muted small">{[e.branch ?? 'No branch', e.phone || signInName(e)].join(' · ')}</div>
             </th>
             <td className="num" data-label="Age">{e.age ?? <button className="link" onClick={() => setDetailsFor(e)} aria-label={`Add ${e.name}’s date of birth`}>Add</button>}</td>
             <td className="num" data-label="Salary">{e.compensation ? rupees(e.compensation.salaryPaise) : <span className="muted">—</span>}</td>

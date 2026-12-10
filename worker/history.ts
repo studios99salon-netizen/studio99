@@ -10,6 +10,9 @@ import { isSecretMark, JOURNALED, redact, SECRET_FIELDS } from './journal';
 import { AUTO, type Doc, type Filter, type Op } from './mongo';
 import { jsonBody } from './protect';
 import { forgetPolicy, getTimezone } from './settings';
+import { dayBounds } from './calendar';
+import { isValidDate } from './geo';
+import { zonedEpoch } from './rules';
 import type { AppEnv } from './types';
 
 export const history = new Hono<AppEnv>();
@@ -52,11 +55,18 @@ history.get('/history', requireCap('audit.view'), async (c) => {
   const actorId = Number(q.actorId ?? 0);
   if (Number.isSafeInteger(actorId) && actorId > 0) filter.actor_id = actorId;
   if (q.batch && /^[0-9a-f-]{36}$/.test(q.batch)) filter.batch = q.batch;
-  if (q.before && /^\d{13}-\d{4}-[0-9a-f]{6}$/.test(q.before)) filter._id = { $lt: q.before };
-  const [rows, timezone] = await Promise.all([
-    database(c.env).change_log.find(filter, { sort: { _id: -1 }, limit: PAGE + 1 }),
-    getTimezone(c.env),
-  ]);
+  const timezone = await getTimezone(c.env);
+  // Ids start with the time in milliseconds (13 digits), so a day is a range of ids.
+  const id: Record<string, string> = {};
+  if (q.before && /^\d{13}-\d{4}-[0-9a-f]{6}$/.test(q.before)) id.$lt = q.before;
+  if (isValidDate(q.day)) {
+    const [from, to] = dayBounds(q.day, timezone, zonedEpoch);
+    id.$gte = String(from * 1000).padStart(13, '0');
+    const end = String(to * 1000).padStart(13, '0');
+    if (!id.$lt || end < id.$lt) id.$lt = end;
+  }
+  if (Object.keys(id).length) filter._id = id;
+  const rows = await database(c.env).change_log.find(filter, { sort: { _id: -1 }, limit: PAGE + 1 });
   const page = rows.slice(0, PAGE);
   c.header('Cache-Control', 'no-store');
   return c.json({ changes: page.map(presentChange), timezone, next: rows.length > PAGE ? page[page.length - 1]._id : null });

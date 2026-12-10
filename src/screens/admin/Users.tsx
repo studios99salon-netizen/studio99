@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent } from 'react';
 import useSWR from 'swr';
-import { ApiError, api, type AdminUser, type Role, type Site } from '../../api';
+import { ApiError, api, type AdminUser, type Role, type Site, signInName } from '../../api';
 import { useTodayAttendance } from '../../attendance-data';
 import { useAuth } from '../../auth';
 import Dialog from '../../components/Dialog';
@@ -86,7 +86,7 @@ export default function Users() {
       {data && <ul className="list">{data.users.map((user) => <li key={user.id} className={`person ${user.active ? '' : 'inactive'}`}>
         <div className="grow">
           <div>{user.name} {user.role === 'admin' && <span className="tag">Admin</span>} {user.managedSiteIds.length > 0 && <span className="tag green">Manager</span>} {!user.active && <span className="tag bad">Deactivated</span>}</div>
-          <div className="muted small">{user.email}</div>
+          <div className="muted small">{signInName(user)}</div>
           <div className="muted small">{siteName(user.siteId) ? `Branch: ${siteName(user.siteId)}` : 'No branch set'}{user.managedSiteIds.length > 0 && ` · Manages ${user.managedSiteIds.map(siteName).filter(Boolean).join(', ')}`}</div>
         </div>
         <div className="actions">

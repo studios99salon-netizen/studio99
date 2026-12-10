@@ -85,8 +85,12 @@ export async function photoUrl(path: string, signal?: AbortSignal): Promise<stri
 export type Role = 'admin' | 'staff';
 /** Owners/admins see everything, managers see their branches, staff see themselves. */
 export type AccessLevel = 'admin' | 'manager' | 'staff';
-export interface User { id: number; email: string; name: string; role: Role; siteId?: number | null; managedSiteIds?: number[]; access?: AccessLevel; consent?: Consent }
-export interface AdminUser extends User { username?: string | null; mailbox?: MailboxState; active: boolean; createdAt: number; siteId: number | null; managedSiteIds: number[]; faceEnrolled: boolean; facePhoto?: boolean; phone?: string; dateOfBirth?: string | null; consent?: Consent }
+export interface User { id: number; email: string; username?: string | null; name: string; role: Role; siteId?: number | null; managedSiteIds?: number[]; access?: AccessLevel; consent?: Consent }
+export interface AdminUser extends User { mailbox?: MailboxState; active: boolean; createdAt: number; siteId: number | null; managedSiteIds: number[]; faceEnrolled: boolean; facePhoto?: boolean; phone?: string; dateOfBirth?: string | null; jobTitle?: string; consent?: Consent }
+/** What a person signs in with, as the dashboard shows them: their username, or their email if they have none. */
+export const signInName = (u: { username?: string | null; email: string }) => u.username || shownEmail(u.email) || '';
+/** An email worth showing, or null for the stand-in an account made without one gets (worker/admin.ts). */
+export const shownEmail = (email: string) => (email.endsWith('.invalid') ? null : email);
 export const accessOf = (u: Pick<User, 'role' | 'access'> | null | undefined): AccessLevel => u?.access ?? (u?.role === 'admin' ? 'admin' : 'staff');
 export interface DayStatus {
   late: boolean; lateMinutes: number; earlyLeaveMinutes: number; overtimeMinutes: number;
