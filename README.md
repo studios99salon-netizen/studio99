@@ -59,7 +59,7 @@ Stop the development server before running `npm run preview`, since both use por
 
 ## Employee workflow
 
-1. In **Profile → Manage team → People**, an admin chooses **Invite employee** and shares the code with the employee. The invite is tied to their email and expires after seven days. On the sign-in screen, the employee chooses **Create a profile with an invite**, enters the code, and sets their own name and password. Employees can update their name and phone in **Profile**, and change their password in **Profile → Change password**, which signs out their other devices.
+1. In the dashboard's **People & access**, an admin chooses **Add person** (or **Add employees** for many company addresses at once), sets a starting password, and gives it to the employee in person. They sign in with their email, or with a username if the admin set one. Employees can update their name and phone in **Profile**, and change their password in **Profile → Change password**, which signs out their other devices.
 2. In **People → Set up face**, an admin verifies each employee’s identity in person and supplies a front-facing JPEG reference. Employees then use **Attendance** to clock in and out at an approved work location. Both actions ask for a blink, eye movement, head turn, and head tilt in a randomized order. The server checks the movement, matches the employee’s face, and screens for presentation attacks. The Worker saves the final verified selfie privately in R2 and records the shift in MongoDB.
 3. In **People**, an admin opens an employee’s **Pay & targets**, chooses a month, and enters the base salary plus up to ten targets, such as client appointments and product sales. Each target has its own quantity, completed count, and bonus in INR, and its full bonus is added to the base salary once that target is met. Employees see their own monthly salary, earned bonuses, gross total, and progress on each target in **Profile**.
 4. In **Profile → My goals**, employees set personal goals, either counted toward a number or simply marked done, with an optional due date. They update progress with the + and − buttons, and a counted goal is done when it reaches its number. Admins can read each employee’s goals from **People → Goals**, and branch managers can read them through the API for their branches.
@@ -121,13 +121,20 @@ The RGB checks reduce photo and replay risk. Virtual cameras and generated feeds
 
 ## Address and sign-in
 
-Studio99 has **one address, `dashboard.salon99.studio`, and one sign-in page, `/login/`**, for everyone. The same email and password work for staff, branch managers and the owner. After signing in, each person lands where they work ([landing.ts](src/landing.ts)):
+**The owner signs in at `https://dashboard.salon99.studio/login/` (browser or Android app) with the username `owner` and their password.** Forgot it? From this folder on the Mac, run the command below, type a new password when asked (the typing is hidden), and sign in again:
+
+```bash
+npm run create-admin -- --username owner --remote
+```
+
+Studio99 has **one address, `dashboard.salon99.studio`, and one sign-in page, `/login/`**, for everyone. The box asks for a **username**: anyone can type their email there instead, and an admin can give anyone a short username in **People & access → (person) → Username**. After signing in, each person lands where they work ([landing.ts](src/landing.ts)):
 
 | Who | Where they sign in | Where they land |
 | --- | --- | --- |
-| Owner and branch managers, in a web browser | `dashboard.salon99.studio` | The dashboard (`/dashboard/`). Opening the home page in a browser takes them there too. |
+| Owner, in a browser or the Android app | `dashboard.salon99.studio` or the app | The dashboard (`/dashboard/`). Opening the home page takes them there too. |
+| Branch managers, in a web browser | `dashboard.salon99.studio` | The dashboard (`/dashboard/`) |
 | Staff, in a browser or the Android app | `dashboard.salon99.studio` or the app | The staff app: clock in and out, hours, tasks, requests |
-| Owner and managers, in the Android app | The app | The staff app, with its management screens (requests, tasks, messages, branches) |
+| Branch managers, in the Android app | The app | The staff app, where they clock in, with its management screens (requests, tasks, messages, branches) |
 
 - The old dashboard sign-in address, `/dashboard/login/`, forwards to `/login/`.
 - A staff account that opens the dashboard is shown a link to the staff app.
@@ -143,7 +150,7 @@ Day to day, merging into `live` on GitHub deploys, and native Android releases r
 npx wrangler login
 npx wrangler r2 bucket create studio99-selfies
 npx wrangler secret put MONGODB_URI      # the Atlas connection string (mongodb+srv://...)
-npm run create-admin -- --email you@company.com --name "Your Name" --remote
+npm run create-admin -- --username owner --email you@company.com --name "Your Name" --remote
 npm run deploy
 ```
 

@@ -83,6 +83,30 @@ describe('auth', () => {
     expect(res.status).toBe(429);
   });
 
+  it('signs in with a username the admin sets, and still with the email', async () => {
+    const admin = await login('admin@studio99.test', 'admin-pass-1');
+    const { users } = await (await call('/api/admin/users', {}, admin)).json() as { users: { id: number; email: string }[] };
+    const adminId = users.find((u) => u.email === 'admin@studio99.test')!.id;
+    const staffId = users.find((u) => u.email === 'staff@studio99.test')!.id;
+    const patch = (id: number, body: unknown) => call(`/api/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(body) }, admin);
+
+    expect((await patch(adminId, { username: 'a b' })).status).toBe(400);
+    const set = await patch(adminId, { username: ' Owner ' });
+    expect(set.status).toBe(200);
+    expect(((await set.json()) as { user: { username: string } }).user.username).toBe('owner');
+    expect((await patch(staffId, { username: 'owner' })).status).toBe(409);
+
+    const byName = await call('/api/auth/login', { method: 'POST', body: JSON.stringify({ login: 'OWNER', password: 'admin-pass-1' }) });
+    expect(byName.status).toBe(200);
+    const wrong = await call('/api/auth/login', { method: 'POST', body: JSON.stringify({ login: 'owner', password: 'nope' }) });
+    expect(wrong.status).toBe(401);
+    expect(((await wrong.json()) as { error: string }).error).toBe('Wrong username or password');
+    expect((await call('/api/auth/login', { method: 'POST', body: JSON.stringify({ login: 'admin@studio99.test', password: 'admin-pass-1' }) })).status).toBe(200);
+
+    expect((await patch(adminId, { username: '' })).status).toBe(200);
+    expect((await call('/api/auth/login', { method: 'POST', body: JSON.stringify({ login: 'owner', password: 'admin-pass-1' }) })).status).toBe(401);
+  });
+
   it('logout invalidates the session', async () => {
     const token = await login('staff@studio99.test', 'staff-pass-1');
     await call('/api/auth/logout', { method: 'POST' }, token);

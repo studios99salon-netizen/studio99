@@ -16,7 +16,7 @@ import { useReveal } from '../motion/useReveal';
 export default function Login() {
   const { user, login } = useAuth();
   const router = useRouter();
-  const [email, setEmail] = useState('');
+  const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +33,7 @@ export default function Login() {
     setBusy(true);
     setError(null);
     try {
-      await login(email.trim(), password);
+      await login(name.trim(), password);
     } catch (err) {
       setError(err instanceof ApiError && err.status === 0 ? 'No internet connection. Check it and try again.' : (err as Error).message.replace(/ \(ref [^)]+\)$/, ''));
       setPassword('');
@@ -57,10 +57,10 @@ export default function Login() {
         </section>
         <section className="db-login-form">
           <FlashText as="h1" text="Sign in" delay={0.15} />
-          <p className="muted">Use the email and password the owner gave you.</p>
+          <p className="muted">Use the username and password the owner gave you. Staff can also type their work email.</p>
           <form onSubmit={submit} {...fields}>
-            <label>Email
-              <input type="email" autoComplete="username" inputMode="email" autoCapitalize="none" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />
+            <label>Username
+              <input type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required maxLength={254} value={name} onChange={(e) => setName(e.target.value)} />
             </label>
             <label>Password
               <span className="db-password">

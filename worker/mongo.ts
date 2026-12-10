@@ -63,8 +63,14 @@ const isDriverDuplicate = (err: unknown) => (err as { code?: number } | null)?.c
 // ---------------------------------------------------------------------------------------------------------------
 // Indexes. Created (idempotently) on the first connection in each Worker instance.
 
-const INDEXES: Record<string, { key: Record<string, 1 | -1>; unique?: boolean }[]> = {
-  users: [{ key: { email: 1 }, unique: true }, { key: { site_id: 1 } }, { key: { managed_site_ids: 1 } }],
+type IndexSpec = { key: Record<string, 1 | -1>; unique?: boolean; partialFilterExpression?: Record<string, unknown> };
+const INDEXES: Record<string, IndexSpec[]> = {
+  users: [
+    { key: { email: 1 }, unique: true },
+    // Usernames are optional, so only people who have one take part in the uniqueness check.
+    { key: { username: 1 }, unique: true, partialFilterExpression: { username: { $type: 'string' } } },
+    { key: { site_id: 1 } }, { key: { managed_site_ids: 1 } },
+  ],
   sessions: [{ key: { user_id: 1 } }, { key: { expires_at: 1 } }],
   login_failures: [{ key: { email: 1, at: 1 } }, { key: { at: 1 } }],
   attendance: [
@@ -93,7 +99,7 @@ const COLLECTIONS = [
 
 async function ensureIndexes(db: Db) {
   await Promise.all(Object.entries(INDEXES).map(([name, specs]) =>
-    db.collection(name).createIndexes(specs.map((s) => (s.unique ? { key: s.key, unique: true } : { key: s.key })))));
+    db.collection(name).createIndexes(specs.map((s) => (s.unique ? { ...s, unique: true } : { key: s.key })))));
 }
 
 // ---------------------------------------------------------------------------------------------------------------

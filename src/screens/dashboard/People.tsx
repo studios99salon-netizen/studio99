@@ -131,23 +131,25 @@ export function AddPersonDialog({ onClose, onCreated }: { onClose: () => void; o
   </Dialog>;
 }
 
-type Confirm = { kind: 'password' | 'signout' | 'active'; user: Account };
+type Confirm = { kind: 'password' | 'username' | 'signout' | 'active'; user: Account };
 
 function ConfirmDialog({ confirm, isMe, onClose, onDone }: { confirm: Confirm; isMe: boolean; onClose: () => void; onDone: (message: string) => void }) {
   const { kind, user } = confirm;
   const [password, setPassword] = useState('');
+  const [username, setUsername] = useState(user.username ?? '');
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const title = kind === 'password' ? 'Reset password' : kind === 'signout' ? 'Sign out everywhere' : user.active ? 'Remove access' : 'Restore access';
+  const title = kind === 'password' ? 'Reset password' : kind === 'username' ? (user.username ? 'Change username' : 'Set username') : kind === 'signout' ? 'Sign out everywhere' : user.active ? 'Remove access' : 'Restore access';
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
     setBusy(true); setError(null);
     try {
       if (kind === 'signout') await api(`/api/admin/users/${user.id}/sessions`, { method: 'DELETE' });
-      else await api(`/api/admin/users/${user.id}`, { method: 'PATCH', body: JSON.stringify(kind === 'password' ? { password } : { active: !user.active, reason: reason || undefined }) });
+      else await api(`/api/admin/users/${user.id}`, { method: 'PATCH', body: JSON.stringify(kind === 'password' ? { password } : kind === 'username' ? { username: username.trim().toLowerCase() } : { active: !user.active, reason: reason || undefined }) });
       onDone(kind === 'password' ? `Password reset for ${user.name}. They were signed out on every device.`
+        : kind === 'username' ? (username.trim() ? `${user.name} can now sign in as “${username.trim().toLowerCase()}” or with their email.` : `${user.name} now signs in with their email.`)
         : kind === 'signout' ? `${user.name} was signed out on every device.`
         : user.active ? `${user.name} can no longer sign in. Their attendance and pay history is kept.` : `${user.name} can sign in again.`);
     } catch (err) { setError((err as ApiError).message); setBusy(false); }
@@ -157,6 +159,10 @@ function ConfirmDialog({ confirm, isMe, onClose, onDone }: { confirm: Confirm; i
       <div className="section-heading"><h2>{title}</h2><button type="button" className="icon-button" disabled={busy} onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
       <p>{user.name} · {user.email}</p>
       {kind === 'password' && <><PasswordField label="New password" value={password} onChange={setPassword} /><p className="muted small">{isMe ? 'You will be signed out here too and need to sign in again.' : 'They will be signed out on every device. Tell them the new password in person.'}</p></>}
+      {kind === 'username' && <label>Username
+        <input autoFocus autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={32} value={username} onChange={(e) => setUsername(e.target.value)} placeholder="e.g. owner" />
+        <span className="small">A short name to sign in with instead of the email: 3 to 32 letters, numbers, dots, dashes or underscores. Leave it empty to remove it.</span>
+      </label>}
       {kind === 'signout' && <p className="muted small">Ends every session, for example after a lost or shared phone. Their password stays the same.</p>}
       {kind === 'active' && <>
         <p className="muted small">{user.active ? 'They are signed out at once and cannot sign in. Attendance, pay and activity history stay, and you can restore access at any time.' : 'They can sign in again with their existing password.'}</p>
@@ -200,6 +206,7 @@ function AccountPanel({ user, sites, isMe, faceMode, onClose, onSaved, onConfirm
 
     <h3 className="db-subhead">Login</h3>
     <dl className="db-facts">
+      <dt>Username</dt><dd>{user.username ?? <span className="muted">None</span>} · <button className="link inline" onClick={() => onConfirm({ kind: 'username', user })}>{user.username ? 'Change' : 'Set username'}</button></dd>
       <dt>Sign-in email</dt><dd>{user.email}</dd>
       <dt>Last active</dt><dd>{ago(user.lastActiveAt, user.devices)}</dd>
       <dt>Signed in on</dt><dd>{user.devices === 0 ? 'No devices' : user.devices === 1 ? '1 device' : `${user.devices} devices`}</dd>
@@ -255,7 +262,7 @@ export default function People() {
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     return users.filter((u) => {
-      if (q && !`${u.name} ${u.email} ${u.phone ?? ''}`.toLowerCase().includes(q)) return false;
+      if (q && !`${u.name} ${u.username ?? ''} ${u.email} ${u.phone ?? ''}`.toLowerCase().includes(q)) return false;
       if (filter === 'removed') return !u.active;
       if (filter === 'all') return true;
       return u.active && levelOf(u) === filter;
