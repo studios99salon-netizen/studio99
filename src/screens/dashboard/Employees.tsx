@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Fragment, useMemo, useState } from 'react';
-import { ApiError, api, apiFetch } from '../../api';
+import { ApiError, api, apiFetch, signInName } from '../../api';
 import useSWR from 'swr';
 import type { EmployeeOverview, EmployeesResponse } from '../../compensation';
 import Icon from '../../components/Icon';
@@ -10,6 +10,7 @@ import { formatTime } from '../../format';
 import type { DayData } from '../admin/Dashboard';
 import EmployeeCompensation from '../admin/EmployeeCompensation';
 import { DetailsDialog } from '../admin/EmployeeDetailsDialog';
+import { genderLabel } from '../../employee-details';
 import MarkPaid from '../admin/MarkPaid';
 import AddEmployeesDialog from './AddEmployees';
 import { profileHref } from './EmployeeProfile';
@@ -60,11 +61,12 @@ function EmployeePanel({ e, state, timezone, onPay, onPaid, onDetails, onClose }
       <dt>Today</dt><dd><StatePill state={state} />{state && 'record' in state && timezone && <span className="muted small"> {state.record.checkedOutAt
         ? `${formatTime(state.record.checkedInAt, timezone)}–${formatTime(state.record.checkedOutAt, timezone)}`
         : `since ${formatTime(state.record.checkedInAt, timezone)}`}</span>}</dd>
-      <dt>Email</dt><dd>{e.email}</dd>
+      <dt>Username</dt><dd>{signInName(e) || <span className="muted">—</span>}</dd>
       <dt>Phone</dt><dd>{e.phone || <span className="muted">—</span>}</dd>
-      <dt>Job title</dt><dd>{e.jobTitle || <button className="link inline" onClick={onDetails}>Add details</button>}</dd>
+      <dt>Role</dt><dd>{e.jobTitle || <button className="link inline" onClick={onDetails}>Add details</button>}</dd>
       <dt>Joined</dt><dd>{e.joinedOn ? new Date(`${e.joinedOn}T12:00:00`).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : <span className="muted">—</span>}</dd>
       <dt>Age</dt><dd>{e.age ?? <span className="muted">—</span>}</dd>
+      <dt>Gender</dt><dd>{genderLabel(e.gender) || <span className="muted">—</span>}</dd>
       <dt>Days present</dt><dd>{e.daysPresent} this month</dd>
     </dl>
     <h3 className="db-subhead">Pay</h3>
@@ -112,7 +114,7 @@ export default function Employees() {
     const q = query.trim().toLowerCase();
     const list = data.employees.filter((e) => {
       if (!showInactive && !e.active) return false;
-      if (q && !`${e.name} ${e.email} ${e.branch ?? ''} ${e.phone} ${e.jobTitle}`.toLowerCase().includes(q)) return false;
+      if (q && !`${e.name} ${e.username ?? ''} ${e.email} ${e.branch ?? ''} ${e.phone} ${e.jobTitle}`.toLowerCase().includes(q)) return false;
       if (filter === 'in') return isIn(states.get(e.id));
       if (filter === 'out') return e.active && !isIn(states.get(e.id));
       if (filter === 'met') return e.targetQuantity > 0 && e.completedQuantity >= e.targetQuantity;
@@ -155,7 +157,7 @@ export default function Employees() {
     <DashHeader eyebrow="Employees" title={shownMonth ? monthLabel(shownMonth) : 'Employees'}>
       <label><span className="sr-only">Month</span><input className="db-month" type="month" value={shownMonth} onChange={(e) => e.target.value && setMonth(e.target.value)} /></label>
       <button className="btn primary compact" onClick={() => { setNotice(null); setAdding('one'); }}><Icon name="plus" size={16} />Add employee</button>
-      <button className="cb-link" onClick={() => { setNotice(null); setAdding('several'); }}>Add several</button>
+      <button className="cb-link" onClick={() => { setNotice(null); setAdding('several'); }}>Add several or import</button>
       <button className="cb-link" disabled={working === 'csv'} onClick={() => void exportPayroll()}>{working === 'csv' ? 'Preparing…' : 'Payroll CSV'}</button>
     </DashHeader>
 
@@ -221,7 +223,7 @@ export default function Employees() {
     </div>
 
     {adding === 'one' && <AddPersonDialog onClose={() => setAdding(null)} onCreated={(message) => { setAdding(null); setNotice(message); void mutate(); }} />}
-    {adding === 'several' && <AddEmployeesDialog takenEmails={data?.employees.map((e) => e.email) ?? []} onClose={() => setAdding(null)}
+    {adding === 'several' && <AddEmployeesDialog takenEmails={data?.employees.map((e) => e.email) ?? []} takenUsernames={data?.employees.flatMap((e) => (e.username ? [e.username] : [])) ?? []} existingNames={data?.employees.map((e) => e.name) ?? []} onClose={() => setAdding(null)}
       onCreated={(count) => { setNotice(count === 1 ? '1 login created.' : `${count} logins created.`); void mutate(); }} />}
     {payFor && <EmployeeCompensation person={payFor} onClose={() => setPayFor(null)} onSaved={() => {
       setNotice(`Pay and targets saved for ${payFor.name}.`);

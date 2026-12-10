@@ -13,14 +13,15 @@ import { parseDetails } from './employee-details';
 import { healthReport } from './observe';
 import { createForward, isCompanyAddress, mailboxState, mailDomain, mailInfo } from './mail';
 import { csvCell, jsonBody, positiveId, text } from './protect';
+import { wholeNumber } from './compensation';
 import { evaluateDay, shiftDate, validateRules, zonedEpoch } from './rules';
 import { forgetPolicy, getPolicy, rulesFor } from './settings';
 import { addDays, closedReason, dayBounds, validateCalendar, withPeriod } from './calendar';
 import { byId, database, newUser, nowSeconds, presentConsent, type Database, type FaceDoc, type UserDoc } from './db';
 import { isDuplicate, type Doc, type Op } from './mongo';
 import type { AppEnv, Role } from './types';
-import type { EmployeeDetails } from '../src/employee-details';
-import { LOCAL_PART_RE, MAX_BULK_LOGINS, MAX_LOCAL_PART, RESERVED_LOCAL_PARTS, type BulkLoginInput, type BulkLoginResult } from '../src/company-email';
+import { JOB_TITLES, type EmployeeDetails } from '../src/employee-details';
+import { LOCAL_PART_RE, MAX_BULK_LOGINS, MAX_LOCAL_PART, RESERVED_LOCAL_PARTS, freeLocalPart, localPartFor, type BulkLoginInput, type BulkLoginResult } from '../src/company-email';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** A short sign-in name such as "owner": 3 to 32 lowercase letters, digits, dots, dashes or underscores. */
@@ -168,16 +169,39 @@ admin.delete('/users/:id/face', requireCap('users.manage'), async (c) => {
   return c.json({ faceEnrolled: false });
 });
 
+/**
+ * Every account keeps an email (it is unique, and staff may sign in with it), but people are known by their username.
+ * When the owner gives none, the account gets a company address made from the username (forwarded like any other,
+ * see worker/mail.ts), or an address that can never receive mail when no company domain is set up.
+ */
+async function standInEmail(db: Database, env: Env, login: string): Promise<string> {
+  const domain = mailDomain(env);
+  if (!domain) return `${login}@no-email.invalid`;
+  const taken = new Set<string>();
+  for (;;) {
+    const local = freeLocalPart(localPartFor(login), taken);
+    if (!(await db.users.findOne({ email: `${local}@${domain}` }))) return `${local}@${domain}`;
+    taken.add(local);
+  }
+}
+
 admin.post('/users', requireCap('users.manage'), async (c) => {
-  const b = await jsonBody<{ email: string; username?: string | null; name: string; password: string; role: Role; siteId: number | null } & Partial<Record<keyof EmployeeDetails, unknown>>>(c);
-  const email = text(b.email, 'Email', { max: 254 }).toLowerCase();
+  const b = await jsonBody<{ email?: string | null; username?: string | null; name: string; password: string; role: Role; siteId: number | null } & Partial<Record<keyof EmployeeDetails, unknown>>>(c);
   const login = b.username === undefined ? null : username(b.username);
+  const typedEmail = typeof b.email === 'string' && b.email.trim() !== '';
+  if (!typedEmail && !login) bad('Enter a username');
   const name = text(b.name, 'Name', { max: 100 });
   const pw = password(b.password);
   const role: Role = b.role === 'admin' ? 'admin' : 'staff';
-  if (!EMAIL_RE.test(email)) bad('Enter a valid email');
-  const details = parseDetails(b);
   const db = database(c.env);
+  let email: string;
+  if (typedEmail) {
+    email = text(b.email, 'Email', { max: 254 }).toLowerCase();
+    if (!EMAIL_RE.test(email)) bad('Enter a valid email');
+  } else {
+    email = await standInEmail(db, c.env, login!);
+  }
+  const details = parseDetails(b);
   const siteId = b.siteId === undefined || b.siteId === null ? null : (await validSiteIds(db, [b.siteId]))[0];
   const { hash, salt } = await hashPassword(pw);
   const id = await db.nextId('users');
@@ -186,7 +210,7 @@ admin.post('/users', requireCap('users.manage'), async (c) => {
       db.users.insertOne({ ...newUser({ _id: id, email, name, password_hash: hash, salt, role, site_id: siteId, ...details.set }), username: login }),
       audit(db, c.get('user'), {
         action: 'user.create', entity: 'user', entityId: id,
-        summary: `Created ${role === 'admin' ? 'admin' : 'staff'} account for ${name} (${email})`, after: { email, name, role, siteId, ...details.after },
+        summary: `Created ${role === 'admin' ? 'admin' : 'staff'} account for ${name} (${login ?? email})`, after: { email, username: login, name, role, siteId, ...details.after },
       }),
     ]);
   } catch (err) {
@@ -196,12 +220,23 @@ admin.post('/users', requireCap('users.manage'), async (c) => {
   return c.json({ user: presentUser(c.env)((await loadUser(db, id))!) }, 201);
 });
 
+/** Roles the owner has typed that are not in the built-in list, so the role picker offers them for everyone. */
+admin.get('/job-titles', requireCap('users.manage'), async (c) => {
+  const used = await database(c.env).users.distinct<string>('job_title', { job_title: { $type: 'string', $ne: '' } });
+  const known = new Set(JOB_TITLES.map((t) => t.toLowerCase()));
+  const byKey = new Map(used.map((t) => t.trim()).filter((t) => t && !known.has(t.toLowerCase())).map((t) => [t.toLowerCase(), t]));
+  const custom = [...byKey.values()]
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+  return c.json({ custom });
+});
+
 // ---- Company email addresses: many logins at once, each on the studio's domain (worker/mail.ts) ----
 admin.get('/mail', requireCap('users.manage'), (c) => c.json(mailInfo(c.env)));
 
 /**
  * Creates up to MAX_BULK_LOGINS staff logins in one go, all or none. Each person signs in with their company address
  * and the starting password the dashboard generated; mail to the address is forwarded once the logins are saved.
+ * Each person may also bring a role, their own home branch and this month's salary (the spreadsheet import).
  * Passwords arrive in the request and are never sent back, so they are not kept anywhere in readable form.
  */
 admin.post('/users/bulk', requireCap('users.manage'), async (c) => {
@@ -218,21 +253,36 @@ admin.post('/users/bulk', requireCap('users.manage'), async (c) => {
     if (RESERVED_LOCAL_PARTS.has(local)) bad(`${local}@${domain} is reserved. Choose another address for ${name}.`);
     if (seen.has(local)) bad(`${local}@${domain} is listed twice. Give each person their own address.`);
     seen.add(local);
-    return { name, email: `${local}@${domain}`, password: password(p?.password) };
+    const details = parseDetails({ jobTitle: p?.jobTitle, phone: p?.phone, gender: p?.gender, birthYear: p?.birthYear });
+    const salaryPaise = p?.salaryPaise === undefined || p.salaryPaise === null ? null : wholeNumber(p.salaryPaise, 0, 999_999_999, `${name}’s salary`);
+    // undefined: the batch's branch; null: no branch.
+    const ownSite = p?.siteId === undefined ? undefined : p.siteId === null ? null : positiveId(p.siteId) ?? bad(`Choose a branch from the list for ${name}`);
+    // The address name doubles as their username when it fits the username rule (3 to 32 characters).
+    return { name, email: `${local}@${domain}`, username: USERNAME_RE.test(local) ? local : null, password: password(p?.password), details, salaryPaise, ownSite };
   });
   const db = database(c.env);
   const siteId = b.siteId === undefined || b.siteId === null ? null : (await validSiteIds(db, [b.siteId]))[0];
-  const inUse = await db.users.findOne({ email: { $in: people.map((p) => p.email) } });
-  if (inUse) throw new HTTPException(409, { message: `${inUse.email} already belongs to ${inUse.name}. Choose another address.` });
+  await validSiteIds(db, people.flatMap((p) => (p.ownSite ? [p.ownSite] : [])));
+  const month = dateInTimezone(new Date(), (await getPolicy(c.env)).timezone).slice(0, 7);
+  const usernames = people.flatMap((p) => (p.username ? [p.username] : []));
+  const inUse = await db.users.findOne({ $or: [{ email: { $in: people.map((p) => p.email) } }, { username: { $in: usernames } }] });
+  if (inUse) {
+    const clash = people.find((p) => p.email === inUse.email || (p.username && p.username === inUse.username))!;
+    throw new HTTPException(409, { message: `${clash.username ?? clash.email} is already used by ${inUse.name}. Choose another address.` });
+  }
 
-  const rows: { id: number; name: string; email: string; hash: string; salt: string }[] = [];
-  for (const p of people) rows.push({ id: await db.nextId('users'), name: p.name, email: p.email, ...await hashPassword(p.password) });
+  const rows: (typeof people[number] & { id: number; site: number | null; hash: string; salt: string })[] = [];
+  for (const p of people) rows.push({ ...p, id: await db.nextId('users'), site: p.ownSite === undefined ? siteId : p.ownSite, ...await hashPassword(p.password) });
   try {
     await db.batch([
-      ...rows.map((r) => db.users.insertOne(newUser({ _id: r.id, email: r.email, name: r.name, password_hash: r.hash, salt: r.salt, role: 'staff', site_id: siteId }))),
+      ...rows.map((r) => db.users.insertOne({ ...newUser({ _id: r.id, email: r.email, name: r.name, password_hash: r.hash, salt: r.salt, role: 'staff', site_id: r.site, ...r.details.set }), username: r.username })),
+      ...rows.flatMap((r) => (r.salaryPaise === null ? [] : [db.employee_pay.insertOne({
+        _id: `${r.id}:${month}`, user_id: r.id, month, salary_paise: r.salaryPaise, targets: [], deductions: [], paid_at: null, paid_method: null, paid_by: null,
+      })])),
       ...rows.map((r) => audit(db, c.get('user'), {
         action: 'user.create', entity: 'user', entityId: r.id,
-        summary: `Created staff account for ${r.name} (${r.email})`, after: { email: r.email, name: r.name, role: 'staff', siteId },
+        summary: `Created staff account for ${r.name} (${r.username ?? r.email})${r.salaryPaise === null ? '' : ` with a ${month} salary`}`,
+        after: { email: r.email, username: r.username, name: r.name, role: 'staff', siteId: r.site, ...r.details.after, ...(r.salaryPaise === null ? {} : { month, salaryPaise: r.salaryPaise }) },
       })),
     ]);
   } catch (err) {
@@ -246,7 +296,7 @@ admin.post('/users/bulk', requireCap('users.manage'), async (c) => {
   if (made.length) await db.batch(made);
   const users: BulkLoginResult[] = rows.map((r, i) => {
     const f = forwards[i];
-    return { id: r.id, name: r.name, email: r.email, mailbox: 'ruleId' in f ? 'forwarding' : 'none', mailError: 'error' in f ? f.error : null };
+    return { id: r.id, name: r.name, email: r.email, username: r.username, mailbox: 'ruleId' in f ? 'forwarding' : 'none', mailError: 'error' in f ? f.error : null };
   });
   return c.json({ users }, 201);
 });
@@ -464,14 +514,14 @@ admin.get('/attendance', requireCap('team.view'), async (c) => {
   const users = everyone.filter((u) => onTeam(u, date, dayEnd, policy.timezone));
   const people = await byId(db.users, records.map((r) => r.user_id));
   const rows = (await withSiteNames(db, records)).filter((r) => people.has(r.user_id))
-    .map((r) => ({ ...r, user_name: people.get(r.user_id)!.name, user_email: people.get(r.user_id)!.email }));
+    .map((r) => ({ ...r, user_name: people.get(r.user_id)!.name, user_email: people.get(r.user_id)!.email, user_username: people.get(r.user_id)!.username ?? null }));
   const now = Math.floor(Date.now() / 1000);
-  const present = rows.map((r) => ({ user: { id: r.user_id, name: r.user_name, email: r.user_email }, record: presentRecord(r, policy, now) }));
+  const present = rows.map((r) => ({ user: { id: r.user_id, name: r.user_name, email: r.user_email, username: r.user_username }, record: presentRecord(r, policy, now) }));
   const presentIds = new Set(rows.map((r) => r.user_id));
   const away = new Map<number, 'leave' | 'remote'>();
   for (const r of leave) if (away.get(r.user_id) !== 'leave') away.set(r.user_id, r.type as 'leave' | 'remote'); // leave wins over remote
   const closed = closedReason(date, policy.calendar);
-  const notIn = users.filter((u) => !presentIds.has(u.id)).map((u) => ({ id: u.id, name: u.name, email: u.email }));
+  const notIn = users.filter((u) => !presentIds.has(u.id)).map((u) => ({ id: u.id, name: u.name, email: u.email, username: u.username ?? null }));
   // On a weekly day off or a holiday nobody is absent: everyone not in is simply off.
   const absent = closed ? [] : notIn.filter((u) => !away.has(u.id));
   const dayOff = closed ? notIn.filter((u) => !away.has(u.id)) : [];

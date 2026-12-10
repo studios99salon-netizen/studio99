@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { accessOf, api, type User } from '../api';
+import { accessOf, api, shownEmail, signInName, type User } from '../api';
 import { useAuth } from '../auth';
 import { NO_CONSENT, TEAM_VERSION, TERMS_VERSION, needsOnboarding, type PrivacyContact } from '../consent';
 import type { LegalDoc } from '../legal';
@@ -135,7 +135,7 @@ export default function Onboarding({ surface, onDone }: { surface: 'app' | 'dash
 
   if (!user || !step || settled) return null;
   const contact = info?.contact ?? null;
-  const footer = <p className="onboard-signout small muted">Signed in as {user.email}. <button type="button" className="text-link" onClick={() => void logout()}>Not you? Sign out</button></p>;
+  const footer = <p className="onboard-signout small muted">Signed in as {signInName(user)}. <button type="button" className="text-link" onClick={() => void logout()}>Not you? Sign out</button></p>;
 
   return <div className="onboard-screen" data-surface={surface}>
     <main className="onboard" key={step}>
@@ -190,7 +190,7 @@ export default function Onboarding({ surface, onDone }: { surface: 'app' | 'dash
         {info ? <form className="onboard-form" onSubmit={saveContact}>
           <label>Studio’s registered name<input name="studio" required maxLength={120} autoComplete="organization" defaultValue={contact?.studio ?? ''} placeholder="Studio99 Salon Pvt Ltd" disabled={!!busy} /></label>
           <label>Contact person<input name="name" required maxLength={100} autoComplete="name" defaultValue={contact?.name ?? user.name} disabled={!!busy} /></label>
-          <label>Email<input name="email" type="email" required maxLength={254} autoComplete="email" inputMode="email" defaultValue={contact?.email ?? user.email} disabled={!!busy} /></label>
+          <label>Email<input name="email" type="email" required maxLength={254} autoComplete="email" inputMode="email" defaultValue={contact?.email ?? shownEmail(user.email) ?? ''} disabled={!!busy} /></label>
           <label>Phone (optional)<input name="phone" type="tel" maxLength={32} autoComplete="tel" defaultValue={contact?.phone ?? ''} disabled={!!busy} /></label>
           {error && <p className="error" role="alert">{error}</p>}
           <button className="btn primary big" disabled={!!busy}>{busy ?? 'Save and continue'}</button>

@@ -72,6 +72,9 @@ describe('company addresses', () => {
     expect(text).not.toContain('ravi-start-1');
     const { users } = JSON.parse(text) as { users: BulkLoginResult[] };
     expect(users.map((u) => u.email)).toEqual(['ravi.kumar@salon99.studio', 'meena@salon99.studio']);
+    // The address name is also their username.
+    expect(users.map((u) => u.username)).toEqual(['ravi.kumar', 'meena']);
+    expect((await call('/api/auth/login', { method: 'POST', body: JSON.stringify({ login: 'meena', password: 'meena-start-1' }) })).status).toBe(200);
     // No Cloudflare token in tests: the logins are made, forwarding is reported as missing.
     expect(users.every((u) => u.mailbox === 'none' && u.mailError)).toBe(true);
 
@@ -113,6 +116,30 @@ describe('company addresses', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ success: true, result: { id: 'rule-late' } }));
     expect((await call(`/api/admin/users/${users[1].id}/mailbox`, { method: 'POST' }, admin, withToken)).status).toBe(200);
     expect((await db().users.findOne({ _id: users[1].id }))?.mail_rule_id).toBe('rule-late');
+  });
+
+  it('brings each imported person’s role, branch, details and this month’s salary', async () => {
+    const other = await insertSite('Devanahalli', 13.24, 77.71);
+    const year = new Date().getUTCFullYear();
+    const res = await bulk([
+      { name: 'Priya', local: 'priya', password: 'priya-start-1', jobTitle: 'Salon manager', salaryPaise: 3_500_000, gender: 'female', birthYear: year - 30, phone: '98450 11111' },
+      { name: 'Payal', local: 'payal', password: 'payal-start-1', salaryPaise: 3_700_000, siteId: other },
+      { name: 'Neha', local: 'neha', password: 'neha-start-1', siteId: null },
+    ], admin, perAddress, siteId);
+    expect(res.status).toBe(201);
+    const { users } = (await res.json()) as { users: BulkLoginResult[] };
+    const [priya, payal, neha] = await Promise.all(users.map((u) => db().users.findOne({ _id: u.id })));
+    expect(priya).toMatchObject({ site_id: siteId, job_title: 'Salon manager', gender: 'female', birth_year: year - 30, phone: '98450 11111', username: 'priya' });
+    expect(payal?.site_id).toBe(other);
+    expect(neha?.site_id).toBeNull();
+    const pay = await db().employee_pay.find({ user_id: { $in: users.map((u) => u.id) } });
+    expect(pay.map((p) => p.salary_paise).sort()).toEqual([3_500_000, 3_700_000]);
+
+    // A bad detail or branch stops the whole batch.
+    expect((await bulk([{ name: 'X', local: 'xavier', password: 'x-start-123', gender: 'robot' }], admin)).status).toBe(400);
+    expect((await bulk([{ name: 'X', local: 'xavier', password: 'x-start-123', siteId: 99_999 }], admin)).status).toBe(400);
+    expect((await bulk([{ name: 'X', local: 'xavier', password: 'x-start-123', salaryPaise: -5 }], admin)).status).toBe(400);
+    expect(await db().users.count({ username: 'xavier' })).toBe(0);
   });
 
   it('treats every address as forwarded when the zone has a catch-all rule', async () => {
@@ -189,7 +216,7 @@ describe('employee details', () => {
     expect(res.status).toBe(200);
     const p = (await (await call(`/api/admin/employees/${staffId}`, {}, admin)).json()) as EmployeeProfile;
     expect(p.employee.details).toEqual({
-      jobTitle: 'Senior stylist', phone: '+91 98765 43210', joinedOn: '2024-03-15', dateOfBirth: '1996-08-02',
+      jobTitle: 'Senior stylist', phone: '+91 98765 43210', joinedOn: '2024-03-15', dateOfBirth: '1996-08-02', birthYear: null, gender: '',
       address: '12 MG Road\nBengaluru', emergencyName: 'Ravi (brother)', emergencyPhone: '98450 00000', notes: 'Balayage, keratin',
     });
     const list = (await (await call('/api/admin/employees', {}, admin)).json()) as { employees: { id: number; jobTitle: string; joinedOn: string | null }[] };
@@ -202,9 +229,59 @@ describe('employee details', () => {
     expect(await db().audit_log.count({ action: 'user.update' })).toBe(2);
   });
 
+  it('keeps name, gender and an age when the birthday is not known', async () => {
+    const year = new Date().getUTCFullYear();
+    const patch = (body: object) => call(`/api/admin/users/${staffId}`, { method: 'PATCH', body: JSON.stringify(body) }, admin);
+    expect((await patch({ name: 'Asha V. Verma', gender: 'female', birthYear: year - 28 })).status).toBe(200);
+    type Row = { id: number; name: string; age: number | null; gender: string };
+    const list = (await (await call('/api/admin/employees', {}, admin)).json()) as { employees: Row[] };
+    expect(list.employees.find((e) => e.id === staffId)).toMatchObject({ name: 'Asha V. Verma', age: 28, gender: 'female' });
+
+    // A full date of birth replaces the typed age.
+    expect((await patch({ dateOfBirth: '1996-08-02' })).status).toBe(200);
+    const p = (await (await call(`/api/admin/employees/${staffId}`, {}, admin)).json()) as EmployeeProfile;
+    expect(p.employee.details).toMatchObject({ dateOfBirth: '1996-08-02', birthYear: null, gender: 'female' });
+
+    expect((await patch({ gender: 'robot' })).status).toBe(400);
+    expect((await patch({ birthYear: year - 5 })).status).toBe(400);
+    expect((await patch({ birthYear: '1990' })).status).toBe(400);
+    expect((await patch({ gender: '' })).status).toBe(200);
+    expect((await call(`/api/admin/users/${staffId}`, { method: 'PATCH', body: JSON.stringify({ gender: 'male' }) }, staff)).status).toBe(403);
+  });
+
+  it('adds a person by username alone, with a company address behind the scenes', async () => {
+    const add = (body: object, bindings: Env = env) => call('/api/admin/users', { method: 'POST', body: JSON.stringify({ name: 'Kiran Rao', password: 'kiran-start-1', ...body }) }, admin, bindings);
+    const made = await add({ username: 'Kiran', email: '' });
+    expect(made.status).toBe(201);
+    const { user } = (await made.json()) as { user: { username: string; email: string } };
+    expect(user).toMatchObject({ username: 'kiran', email: 'kiran@salon99.studio' });
+    expect((await call('/api/auth/login', { method: 'POST', body: JSON.stringify({ login: 'kiran', password: 'kiran-start-1' }) })).status).toBe(200);
+
+    expect((await add({ username: 'kiran' })).status).toBe(409); // username taken
+    expect((await add({})).status).toBe(400); // neither a username nor an email
+    // An address already in use is stepped past, and so is a reserved one.
+    await insertUser({ email: 'meera@salon99.studio', hash: 'x', salt: 'x' });
+    const email = async (username: string, bindings?: Env) => ((await (await add({ username }, bindings)).json()) as { user: { email: string } }).user.email;
+    expect(await email('meera')).toBe('meera2@salon99.studio');
+    expect(await email('owner')).toBe('owner2@salon99.studio');
+    // Without a company domain the stand-in is an address that can never receive mail.
+    expect(await email('kiran.r', { ...env, EMAIL_DOMAIN: '' } as unknown as Env)).toBe('kiran.r@no-email.invalid');
+  });
+
+  it('offers the roles the owner typed before, alongside the built-in ones', async () => {
+    const patch = (id: number, jobTitle: string) => call(`/api/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify({ jobTitle }) }, admin);
+    expect((await patch(staffId, 'Thai therapist')).status).toBe(200);
+    const other = await insertUser({ email: 'ravi@studio99.test', hash: 'x', salt: 'x', name: 'Ravi', siteId });
+    expect((await patch(other, 'Hair stylist')).status).toBe(200);
+    const roles = (await (await call('/api/admin/job-titles', {}, admin)).json()) as { custom: string[] };
+    expect(roles.custom).toEqual(['Thai therapist']);
+    expect((await call('/api/admin/job-titles', {}, staff)).status).toBe(403);
+  });
+
   it('takes details when the login is made, and rejects bad ones', async () => {
     const made = await call('/api/admin/users', { method: 'POST', body: JSON.stringify({
       name: 'Meera Nair', email: 'meera@studio99.test', password: 'meera-start-1', role: 'staff', siteId, jobTitle: 'Receptionist', phone: '080 1234 5678', joinedOn: '2026-01-05',
+      gender: 'female', birthYear: new Date().getUTCFullYear() - 24,
     }) }, admin);
     expect(made.status).toBe(201);
     const { user } = (await made.json()) as { user: { id: number; jobTitle: string; phone: string } };

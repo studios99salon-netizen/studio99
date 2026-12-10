@@ -22,7 +22,7 @@ const now = () => Math.floor(Date.now() / 1000);
 const sessionUser = (u: UserDoc): SessionUser => {
   const managedSiteIds = u.managed_site_ids ?? [];
   return {
-    id: u.id, email: u.email, name: u.name, role: u.role, siteId: u.site_id, managedSiteIds,
+    id: u.id, email: u.email, username: u.username ?? null, name: u.name, role: u.role, siteId: u.site_id, managedSiteIds,
     access: accessLevel(u.role, managedSiteIds), consent: presentConsent(u.consent),
   };
 };

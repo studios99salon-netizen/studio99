@@ -4,11 +4,11 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Fragment, useState } from 'react';
 import useSWR from 'swr';
-import { ApiError, api } from '../../api';
+import { ApiError, api, shownEmail } from '../../api';
 import DayStatusTags from '../../components/DayStatusTags';
 import { GoalList } from '../../components/GoalsCard';
 import Icon from '../../components/Icon';
-import { tenure } from '../../employee-details';
+import { genderLabel, tenure } from '../../employee-details';
 import type { DayKind, EmployeeProfile as Profile } from '../../employee-profile';
 import { formatDay, formatDuration, formatTime } from '../../format';
 import { requestTypeLabel, taskStatusLabel, taskStatusTone } from '../../work-data';
@@ -88,10 +88,11 @@ export default function EmployeeProfile() {
 
     <Section label="Details" aside={<button className="cb-link" onClick={() => { setNotice(null); setEditing('details'); }}>Edit details</button>}>
       <dl className="db-facts db-profile-facts">
-        <dt>Job title</dt><dd>{e.details.jobTitle || dash}</dd>
+        <dt>Role</dt><dd>{e.details.jobTitle || dash}</dd>
         <dt>Joined</dt><dd>{e.details.joinedOn ? <>{longDay(e.details.joinedOn)}{tenure(e.details.joinedOn, data.today) && <span className="muted"> · {tenure(e.details.joinedOn, data.today)}</span>}</> : dash}</dd>
         <dt>Phone</dt><dd>{e.phone ? <a className="link inline" href={`tel:${e.phone.replace(/[^\d+]/g, '')}`}>{e.phone}</a> : dash}</dd>
-        <dt>Date of birth</dt><dd>{e.dateOfBirth ? <>{longDay(e.dateOfBirth)} <span className="muted">· {e.age} years</span></> : dash}</dd>
+        <dt>Gender</dt><dd>{genderLabel(e.details.gender) || dash}</dd>
+        <dt>Date of birth</dt><dd>{e.dateOfBirth ? <>{longDay(e.dateOfBirth)} <span className="muted">· {e.age} years</span></> : e.age !== null ? <>{e.age} years <span className="muted">· birthday not known</span></> : dash}</dd>
         <dt>Address</dt><dd className="db-pre">{e.details.address || dash}</dd>
         <dt>Emergency contact</dt><dd>{e.details.emergencyName || e.details.emergencyPhone
           ? <>{e.details.emergencyName}{e.details.emergencyName && e.details.emergencyPhone && ' · '}{e.details.emergencyPhone && <a className="link inline" href={`tel:${e.details.emergencyPhone.replace(/[^\d+]/g, '')}`}>{e.details.emergencyPhone}</a>}</> : dash}</dd>
@@ -99,7 +100,8 @@ export default function EmployeeProfile() {
       </dl>
       <h3 className="db-subhead">Login and access</h3>
       <dl className="db-facts db-profile-facts">
-        <dt>Sign-in email</dt><dd>{e.email}</dd>
+        <dt>Username</dt><dd>{e.username ?? <span className="muted">None · signs in with their email</span>}</dd>
+        {shownEmail(e.email) && <><dt>Email</dt><dd>{e.email}</dd></>}
         {e.mailbox && <><dt>Company mail</dt><dd>{e.mailbox === 'forwarding' ? 'Forwarded to the owner’s inbox'
           : <>Not forwarded yet · <button className="link inline" disabled={busy} onClick={() => void forward()}>{busy ? 'Turning on…' : 'Turn on forwarding'}</button></>}</dd></>}
         <dt>Home branch</dt><dd>{e.branch ?? dash}</dd>

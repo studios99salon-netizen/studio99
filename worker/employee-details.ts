@@ -1,6 +1,6 @@
 // Checks and stores the HR record an admin keeps for an employee (src/employee-details.ts).
 import { HTTPException } from 'hono/http-exception';
-import { DETAIL_LIMITS, PHONE_RE, type EmployeeDetails } from '../src/employee-details';
+import { AGE_RANGE, DETAIL_LIMITS, GENDERS, PHONE_RE, type EmployeeDetails, type Gender } from '../src/employee-details';
 import type { UserDoc } from './db';
 import { isValidDate } from './geo';
 import { text } from './protect';
@@ -42,17 +42,35 @@ function joinDate(value: unknown): string | null {
   return value;
 }
 
+/** A year of birth for someone the owner gave an age for, within the ages the form accepts; null clears it. */
+function birthYear(value: unknown): number | null {
+  if (value === null || value === '') return null;
+  const year = new Date().getUTCFullYear();
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < year - AGE_RANGE.max - 1 || value > year - AGE_RANGE.min + 1) {
+    bad(`Enter an age between ${AGE_RANGE.min} and ${AGE_RANGE.max}`);
+  }
+  return value;
+}
+
+function gender(value: unknown): Gender {
+  if (value === null || value === '') return '';
+  if (!GENDERS.some((g) => g.value === value)) bad('Choose female, male or other');
+  return value as Gender;
+}
+
 type Field = keyof EmployeeDetails;
+/** Fields that are null, not '', when empty. */
+const NULLABLE = new Set<Field>(['joinedOn', 'dateOfBirth', 'birthYear']);
 const COLUMN: Record<Field, keyof UserDoc> = {
-  phone: 'phone', jobTitle: 'job_title', joinedOn: 'joined_on', dateOfBirth: 'date_of_birth', address: 'address',
+  phone: 'phone', jobTitle: 'job_title', joinedOn: 'joined_on', dateOfBirth: 'date_of_birth', birthYear: 'birth_year', gender: 'gender', address: 'address',
   emergencyName: 'emergency_name', emergencyPhone: 'emergency_phone', notes: 'notes',
 };
 const LABEL: Record<Field, string> = {
-  phone: 'phone', jobTitle: 'job title', joinedOn: 'joining date', dateOfBirth: 'date of birth', address: 'address',
+  phone: 'phone', jobTitle: 'job title', joinedOn: 'joining date', dateOfBirth: 'date of birth', birthYear: 'age', gender: 'gender', address: 'address',
   emergencyName: 'emergency contact', emergencyPhone: 'emergency phone', notes: 'notes',
 };
 
-function check(field: Field, value: unknown): string | null {
+function check(field: Field, value: unknown): string | number | null {
   switch (field) {
     case 'phone': return phone(value, 'Phone number');
     case 'emergencyPhone': return phone(value, 'Emergency phone number');
@@ -62,6 +80,8 @@ function check(field: Field, value: unknown): string | null {
     case 'notes': return optional(value, 'Notes', DETAIL_LIMITS.notes);
     case 'joinedOn': return joinDate(value);
     case 'dateOfBirth': return pastDate(value, 'date of birth');
+    case 'birthYear': return birthYear(value);
+    case 'gender': return gender(value);
   }
 }
 
@@ -77,11 +97,18 @@ export function parseDetails(body: Partial<Record<Field, unknown>>, before?: Use
     if (body[field] === undefined) continue;
     const value = check(field, body[field]);
     const column = COLUMN[field];
-    const old = (before?.[column] as string | null | undefined) ?? (field === 'joinedOn' || field === 'dateOfBirth' ? null : '');
+    const old = (before?.[column] as string | number | null | undefined) ?? (NULLABLE.has(field) ? null : '');
     if (before && old === value) continue;
     (set as Record<string, unknown>)[column] = value;
     (after as Record<string, unknown>)[field] = value;
     changed.push(LABEL[field]);
+  }
+  // A full date of birth makes a typed age redundant.
+  if (set.date_of_birth && (before?.birth_year || body.birthYear)) {
+    set.birth_year = null;
+    delete after.birthYear;
+    const i = changed.indexOf('age');
+    if (i >= 0) changed.splice(i, 1);
   }
   return { set, after, changed };
 }
@@ -90,6 +117,6 @@ export function parseDetails(body: Partial<Record<Field, unknown>>, before?: Use
 export function presentDetails(u: UserDoc): EmployeeDetails {
   return {
     phone: u.phone ?? '', jobTitle: u.job_title ?? '', joinedOn: u.joined_on ?? null, dateOfBirth: u.date_of_birth ?? null,
-    address: u.address ?? '', emergencyName: u.emergency_name ?? '', emergencyPhone: u.emergency_phone ?? '', notes: u.notes ?? '',
+    birthYear: u.birth_year ?? null, gender: (u.gender ?? '') as Gender, address: u.address ?? '', emergencyName: u.emergency_name ?? '', emergencyPhone: u.emergency_phone ?? '', notes: u.notes ?? '',
   };
 }

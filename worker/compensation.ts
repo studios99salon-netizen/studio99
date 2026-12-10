@@ -11,7 +11,8 @@ import { getPolicy, getTimezone } from './settings';
 import { monthDays } from './calendar';
 import { awayDays, firstDay } from './calendar-data';
 import { DEMO_DATABASE } from './demo';
-import { database, nowSeconds, type Database, type PayDoc, type TargetDoc } from './db';
+import { database, nowSeconds, type Database, type PayDoc, type TargetDoc, type UserDoc } from './db';
+import { ageOf, type Gender } from '../src/employee-details';
 import type { AppEnv } from './types';
 
 const payId = (userId: number, month: string) => `${userId}:${month}`;
@@ -259,11 +260,9 @@ compensationAdmin.get('/payroll.csv', requireAuth, requireCap('compensation.mana
 });
 
 /** Whole years between a YYYY-MM-DD birth date and today's date (YYYY-MM-DD). */
-export function ageOn(dateOfBirth: string | null, today: string): number | null {
-  if (!dateOfBirth) return null;
-  const [by, bm, bd] = dateOfBirth.split('-').map(Number);
-  const [ty, tm, td] = today.split('-').map(Number);
-  return ty - by - (tm < bm || (tm === bm && td < bd) ? 1 : 0);
+/** A person's age on `today`, from their date of birth or, failing that, the age the owner typed. */
+export function ageOn(u: Pick<UserDoc, 'date_of_birth' | 'birth_year'>, today: string): number | null {
+  return ageOf(u.date_of_birth, u.birth_year, today);
 }
 
 /**
@@ -292,9 +291,9 @@ compensationAdmin.get('/employees', requireAuth, requireCap('compensation.manage
     const p = payBy.get(u.id);
     const comp = p ? fromDoc(p) : null;
     return {
-      id: u.id, name: u.name, email: u.email, phone: u.phone ?? '', role: u.role, active: !!u.active,
+      id: u.id, name: u.name, email: u.email, username: u.username ?? null, phone: u.phone ?? '', role: u.role, active: !!u.active,
       branch: u.site_id === null ? null : siteName.get(u.site_id) ?? null,
-      dateOfBirth: u.date_of_birth ?? null, age: ageOn(u.date_of_birth ?? null, today),
+      dateOfBirth: u.date_of_birth ?? null, age: ageOn(u, today), gender: (u.gender ?? '') as Gender,
       jobTitle: u.job_title ?? '', joinedOn: u.joined_on ?? null,
       daysPresent: daysBy.get(u.id) ?? 0,
       compensation: comp,

@@ -1,3 +1,5 @@
+import type { Gender } from './employee-details';
+
 /** Most targets one person can have in a month. */
 export const MAX_TARGETS = 10;
 
@@ -82,12 +84,15 @@ export interface EmployeeOverview {
   id: number;
   name: string;
   email: string;
+  /** Their sign-in name, or null for someone who still signs in with their email. */
+  username: string | null;
   phone: string;
   role: 'admin' | 'staff';
   active: boolean;
   branch: string | null;
   dateOfBirth: string | null;
   age: number | null;
+  gender: Gender;
   jobTitle: string;
   joinedOn: string | null;
   daysPresent: number;

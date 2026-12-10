@@ -50,11 +50,11 @@ employeeProfile.get('/employees/:id', requireAuth, requireCap('compensation.mana
   const profile = {
     month, today, timezone: policy.timezone,
     employee: {
-      id: u.id, name: u.name, email: u.email, phone: u.phone ?? '', role: u.role, access: accessLevel(u.role, managed),
+      id: u.id, name: u.name, email: u.email, username: u.username ?? null, phone: u.phone ?? '', role: u.role, access: accessLevel(u.role, managed),
       active: !!u.active, createdAt: u.created_at * 1000,
       branch: u.site_id === null ? null : siteName.get(u.site_id) ?? null,
       managedBranches: managed.map((s) => siteName.get(s)).filter((n): n is string => !!n),
-      dateOfBirth: u.date_of_birth ?? null, age: ageOn(u.date_of_birth ?? null, today),
+      dateOfBirth: u.date_of_birth ?? null, age: ageOn(u, today),
       faceEnrolled: face?.model === activeFaceModel(c.env), faceEnrolledAt: face?.enrolled_at ? face.enrolled_at * 1000 : null,
       consent: presentConsent(u.consent), mailbox: mailboxState(c.env, u),
       details: presentDetails(u),

@@ -13,7 +13,7 @@ export interface EmployeeProfile {
   today: string;
   timezone: string;
   employee: {
-    id: number; name: string; email: string; phone: string; role: 'admin' | 'staff'; access: 'admin' | 'manager' | 'staff';
+    id: number; name: string; email: string; username: string | null; phone: string; role: 'admin' | 'staff'; access: 'admin' | 'manager' | 'staff';
     active: boolean; createdAt: number; branch: string | null; managedBranches: string[];
     dateOfBirth: string | null; age: number | null; faceEnrolled: boolean; faceEnrolledAt: number | null;
     consent: Consent; mailbox: MailboxState;

@@ -38,5 +38,9 @@ export interface MailInfo {
 /** Whether mail to a person's address is forwarded. `null` when their login is not a company address. */
 export type MailboxState = 'forwarding' | 'none' | null;
 
-export interface BulkLoginInput { name: string; local: string; password: string }
-export interface BulkLoginResult { id: number; name: string; email: string; mailbox: MailboxState; mailError: string | null }
+export interface BulkLoginInput {
+  name: string; local: string; password: string;
+  /** From the spreadsheet import: their details, their own home branch (instead of the batch's) and this month's salary. */
+  jobTitle?: string; phone?: string; gender?: string; birthYear?: number | null; siteId?: number | null; salaryPaise?: number | null;
+}
+export interface BulkLoginResult { id: number; name: string; email: string; username: string | null; mailbox: MailboxState; mailError: string | null }

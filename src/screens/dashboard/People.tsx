@@ -1,14 +1,17 @@
 'use client';
 
 import { useMemo, useRef, useState, type FormEvent } from 'react';
-import useSWR from 'swr';
-import { ApiError, api, type AdminUser, type Site } from '../../api';
+import useSWR, { mutate as refresh } from 'swr';
+import { ApiError, api, shownEmail, signInName, type AdminUser, type Site } from '../../api';
 import { useTodayAttendance } from '../../attendance-data';
 import { useAuth } from '../../auth';
 import Dialog from '../../components/Dialog';
 import Icon from '../../components/Icon';
 import EmployeeFace from '../admin/EmployeeFace';
-import { DETAIL_LIMITS, JOB_TITLES } from '../../employee-details';
+import RolePicker from '../../components/RolePicker';
+import { localPartFor } from '../../company-email';
+import { todayLocal } from '../../format';
+import { AgeFields, GenderSelect, birthYearFor } from '../admin/EmployeeDetailsDialog';
 import { DashHeader, PersonCell, Section, StatRow } from './parts';
 
 export interface Account extends AdminUser { devices: number; lastActiveAt: number | null }
@@ -88,12 +91,15 @@ function PasswordField({ value, onChange, label }: { value: string; onChange: (v
   </label>;
 }
 
-/** Creates a login. The person signs in with this email and starting password, then changes it in Profile. */
+/** Creates a login. The person signs in with this username and starting password, then changes it in Profile. */
 export function AddPersonDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (message: string) => void }) {
   const { data: siteData } = useSWR<{ sites: Site[] }, Error>('/api/admin/sites');
   const sites = siteData?.sites ?? [];
-  const [form, setForm] = useState({ name: '', email: '', password: '', siteId: '', jobTitle: '', phone: '', joinedOn: '' });
+  const [form, setForm] = useState({ name: '', username: '', email: '', password: '', siteId: '', jobTitle: '', phone: '', joinedOn: '', gender: '', dateOfBirth: '', age: '' });
   const [level, setLevel] = useState<Level>('staff');
+  // The username follows the name ("Asha Verma" → asha.verma) until the owner types one of their own.
+  const [ownUsername, setOwnUsername] = useState(false);
+  const today = todayLocal();
   const [managed, setManaged] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -106,28 +112,35 @@ export function AddPersonDialog({ onClose, onCreated }: { onClose: () => void; o
     running.current = true; setBusy(true); setError(null);
     try {
       const { user } = await api<{ user: AdminUser }>('/api/admin/users', { method: 'POST', body: JSON.stringify({
-        name: form.name, email: form.email, password: form.password, role: level === 'admin' ? 'admin' : 'staff', siteId: form.siteId ? Number(form.siteId) : null,
+        name: form.name, username: form.username.trim().toLowerCase(), email: form.email.trim() || null, password: form.password, role: level === 'admin' ? 'admin' : 'staff', siteId: form.siteId ? Number(form.siteId) : null,
         jobTitle: form.jobTitle, phone: form.phone, joinedOn: form.joinedOn || null,
+        gender: form.gender, dateOfBirth: form.dateOfBirth || null, birthYear: birthYearFor(form.dateOfBirth, form.age, today),
       }) });
       if (level === 'manager') await api(`/api/admin/users/${user.id}`, { method: 'PATCH', body: JSON.stringify({ managedSiteIds: managed }) });
-      onCreated(`Login created for ${user.name}. Share their email (${user.email}) and starting password with them in person; they can change the password in Profile.`);
+      void refresh('/api/admin/job-titles'); // a new role is offered from now on
+      onCreated(`Login created for ${user.name}. Share their username (${signInName(user)}) and starting password with them in person; they can change the password in Profile.`);
     } catch (err) { setError((err as ApiError).message); running.current = false; setBusy(false); }
   };
 
   return <Dialog label="Add a person" onClose={onClose} dismissible={!busy}>
     <form className="dialog-form db-dialog-wide" onSubmit={submit}>
       <div className="section-heading"><h2>Add a person</h2><button type="button" className="icon-button" disabled={busy} onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
-      <p className="muted small">Use their real email address. It is their sign-in name.</p>
       <div className="when-fields two">
-        <label>Full name<input autoFocus autoComplete="off" required maxLength={100} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-        <label>Email<input type="email" autoComplete="off" required maxLength={254} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
+        <label>Full name<input autoFocus autoComplete="off" required maxLength={100} value={form.name}
+          onChange={(e) => setForm({ ...form, name: e.target.value, ...(ownUsername ? {} : { username: localPartFor(e.target.value).slice(0, 32) }) })} /></label>
+        <label>Username<input autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} required minLength={3} maxLength={32}
+          pattern="[A-Za-z0-9._\-]{3,32}" title="3 to 32 letters, numbers, dots, dashes or underscores" value={form.username}
+          onChange={(e) => { setOwnUsername(true); setForm({ ...form, username: e.target.value }); }} /></label>
       </div>
+      <label>Email (optional)<input type="email" autoComplete="off" maxLength={254} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+        <span className="small">They sign in with the username. Add an email only if they have one you want on record.</span></label>
       <PasswordField label="Starting password" value={form.password} onChange={(password) => setForm({ ...form, password })} />
+      <GenderSelect value={form.gender} disabled={busy} onChange={(gender) => setForm({ ...form, gender })} />
+      <AgeFields dateOfBirth={form.dateOfBirth} age={form.age} today={today} disabled={busy} onChange={(v) => setForm({ ...form, ...v })} />
       <div className="when-fields two">
-        <label>Job title<input list="new-job-titles" maxLength={DETAIL_LIMITS.jobTitle} placeholder="Hair stylist" value={form.jobTitle} onChange={(e) => setForm({ ...form, jobTitle: e.target.value })} /></label>
+        <RolePicker value={form.jobTitle} disabled={busy} onChange={(jobTitle) => setForm((f) => ({ ...f, jobTitle }))} />
         <label>Phone<input type="tel" inputMode="tel" autoComplete="off" maxLength={32} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
       </div>
-      <datalist id="new-job-titles">{JOB_TITLES.map((t) => <option key={t} value={t} />)}</datalist>
       <div className="when-fields two">
         <label>Home branch<select value={form.siteId} onChange={(e) => setForm({ ...form, siteId: e.target.value })}><option value="">Not set</option>{sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
         <label>Joining date<input type="date" min="1950-01-01" value={form.joinedOn} onChange={(e) => setForm({ ...form, joinedOn: e.target.value })} /></label>
@@ -160,7 +173,7 @@ function ConfirmDialog({ confirm, isMe, onClose, onDone }: { confirm: Confirm; i
       if (kind === 'signout') await api(`/api/admin/users/${user.id}/sessions`, { method: 'DELETE' });
       else await api(`/api/admin/users/${user.id}`, { method: 'PATCH', body: JSON.stringify(kind === 'password' ? { password } : kind === 'username' ? { username: username.trim().toLowerCase() } : { active: !user.active, reason: reason || undefined }) });
       onDone(kind === 'password' ? `Password reset for ${user.name}. They were signed out on every device.`
-        : kind === 'username' ? (username.trim() ? `${user.name} can now sign in as “${username.trim().toLowerCase()}” or with their email.` : `${user.name} now signs in with their email.`)
+        : kind === 'username' ? (username.trim() ? `${user.name} now signs in as “${username.trim().toLowerCase()}”.` : `${user.name} now signs in with their email.`)
         : kind === 'signout' ? `${user.name} was signed out on every device.`
         : user.active ? `${user.name} can no longer sign in. Their attendance and pay history is kept.` : `${user.name} can sign in again.`);
     } catch (err) { setError((err as ApiError).message); setBusy(false); }
@@ -168,11 +181,11 @@ function ConfirmDialog({ confirm, isMe, onClose, onDone }: { confirm: Confirm; i
   return <Dialog label={`${title}: ${user.name}`} onClose={onClose} dismissible={!busy}>
     <form className="dialog-form" onSubmit={submit}>
       <div className="section-heading"><h2>{title}</h2><button type="button" className="icon-button" disabled={busy} onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
-      <p>{user.name} · {user.email}</p>
+      <p>{user.name} · {signInName(user)}</p>
       {kind === 'password' && <><PasswordField label="New password" value={password} onChange={setPassword} /><p className="muted small">{isMe ? 'You will be signed out here too and need to sign in again.' : 'They will be signed out on every device. Tell them the new password in person.'}</p></>}
       {kind === 'username' && <label>Username
         <input autoFocus autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={32} value={username} onChange={(e) => setUsername(e.target.value)} placeholder="e.g. owner" />
-        <span className="small">A short name to sign in with instead of the email: 3 to 32 letters, numbers, dots, dashes or underscores. Leave it empty to remove it.</span>
+        <span className="small">The name they sign in with: 3 to 32 letters, numbers, dots, dashes or underscores. Leave it empty to remove it.</span>
       </label>}
       {kind === 'signout' && <p className="muted small">Ends every session, for example after a lost or shared phone. Their password stays the same.</p>}
       {kind === 'active' && <>
@@ -218,7 +231,7 @@ function AccountPanel({ user, sites, isMe, faceMode, onClose, onSaved, onConfirm
     <h3 className="db-subhead">Login</h3>
     <dl className="db-facts">
       <dt>Username</dt><dd>{user.username ?? <span className="muted">None</span>} · <button className="link inline" onClick={() => onConfirm({ kind: 'username', user })}>{user.username ? 'Change' : 'Set username'}</button></dd>
-      <dt>Sign-in email</dt><dd>{user.email}</dd>
+      {shownEmail(user.email) && <><dt>Email</dt><dd>{user.email}</dd></>}
       <dt>Last active</dt><dd>{ago(user.lastActiveAt, user.devices)}</dd>
       <dt>Signed in on</dt><dd>{user.devices === 0 ? 'No devices' : user.devices === 1 ? '1 device' : `${user.devices} devices`}</dd>
       <dt>Account made</dt><dd>{new Date(user.createdAt).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}</dd>
@@ -303,7 +316,7 @@ export default function People() {
       <div className="db-filters" role="group" aria-label="Show">
         {FILTERS.map((f) => <button key={f.value} className={filter === f.value ? 'active' : ''} aria-pressed={filter === f.value} onClick={() => setFilter(f.value)}>{f.label}</button>)}
       </div>
-      <label className="db-search"><span className="sr-only">Search people</span><input type="search" placeholder="Search name, email or phone" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
+      <label className="db-search"><span className="sr-only">Search people</span><input type="search" placeholder="Search name, username or phone" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
     </div>
 
     <div className={`db-split ${selected ? 'has-panel' : ''}`}>
@@ -317,7 +330,7 @@ export default function People() {
               const level = levelOf(u);
               return <tr key={u.id} className={`${u.active ? '' : 'inactive'} ${u.id === selectedId ? 'selected' : ''}`}>
                 <th scope="row"><button className="db-row-button" onClick={() => setSelectedId(u.id === selectedId ? null : u.id)} aria-expanded={u.id === selectedId}>
-                  <PersonCell person={u} meta={<>{u.email}{u.id === me?.id && ' · You'}</>} />
+                  <PersonCell person={u} meta={<>{signInName(u)}{u.id === me?.id && ' · You'}</>} />
                 </button></th>
                 <td>{!u.active ? <span className="pill red">Access removed</span>
                   : <span className="db-status"><span className={`pill ${level === 'staff' ? 'neutral' : 'accent'}`}>{LEVELS.find((l) => l.value === level)!.label}</span>

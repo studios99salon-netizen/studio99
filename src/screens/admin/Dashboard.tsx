@@ -5,7 +5,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { dateInTimezone } from '../../../worker/geo';
 import { zonedEpoch } from '../../../worker/rules';
 import useSWR from 'swr';
-import { ApiError, accessOf, api, apiFetch, type AttendanceRecord, type Rules } from '../../api';
+import { ApiError, accessOf, api, apiFetch, type AttendanceRecord, type Rules, signInName } from '../../api';
 import { canEditAttendance } from '../../attendance-actions';
 import { useAuth } from '../../auth';
 import AttendanceThumbnail from '../../components/AttendanceThumbnail';
@@ -18,7 +18,7 @@ import { formatClock, formatDate, formatDay, formatDuration, formatTime, todayLo
 
 const attendanceExport = registerPlugin<{ saveCsv(options: { filename: string; csv: string }): Promise<void> }>('AttendanceExport');
 
-export interface Person { id: number; name: string; email: string }
+export interface Person { id: number; name: string; email: string; username: string | null }
 export interface DayData {
   date: string; timezone: string; rules?: Rules; present: { user: Person; record: AttendanceRecord }[]; absent: Person[];
   /** Not checked in, with approved leave or work from home for the day. */
@@ -180,11 +180,11 @@ export default function Dashboard() {
         {canEdit(user) && <button className="link" onClick={() => setCorrecting({ user, record })} aria-label={`Correct ${user.name}’s attendance`}>Correct</button>}
       </li>)}{data.present.length === 0 && <li className="muted">No check-ins recorded for this date.</li>}</ul>
       <h3>Absent · {data.absent.length}</h3><ul className="list">{data.absent.map((p) => <li key={p.id} className="person">
-        <div className="grow"><div>{p.name}</div><div className="muted small">{p.email}</div></div>
+        <div className="grow"><div>{p.name}</div><div className="muted small">{signInName(p)}</div></div>
         {canEdit(p) && <button className="link" onClick={() => setAdding(p)} aria-label={`Add ${p.name}’s attendance`}>Add attendance</button>}
       </li>)}{data.absent.length === 0 && <li className="muted">{data.closed ? `Salon closed: ${data.closed}.` : data.onLeave?.length ? 'Everyone else has checked in.' : 'Everyone has checked in.'}</li>}</ul>
       {!!data.onLeave?.length && <><h3>On leave · {data.onLeave.length}</h3><ul className="list">{data.onLeave.map((p) => <li key={p.id} className="person">
-        <div className="grow"><div>{p.name}</div><div className="muted small">{p.email}</div></div>
+        <div className="grow"><div>{p.name}</div><div className="muted small">{signInName(p)}</div></div>
         <span className="pill small-pill neutral">{p.type === 'remote' ? 'Working from home' : 'Approved leave'}</span>
       </li>)}</ul></>}
     </>}

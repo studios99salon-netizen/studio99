@@ -19,7 +19,7 @@ export interface UserDoc {
   /** The HR record an admin keeps (worker/employee-details.ts). Missing on accounts made before it existed. */
   /** When access was last removed (seconds); cleared when it is restored. */
   deactivated_at?: number | null;
-  job_title?: string; joined_on?: string | null; address?: string; emergency_name?: string; emergency_phone?: string; notes?: string;
+  job_title?: string; joined_on?: string | null; birth_year?: number | null; gender?: string; address?: string; emergency_name?: string; emergency_phone?: string; notes?: string;
   /** The Cloudflare Email Routing rule that forwards this person's company address (worker/mail.ts), once made. */
   mail_rule_id?: string | null;
   /** What this person agreed to in onboarding (worker/consent.ts). Missing until they first go through it. */

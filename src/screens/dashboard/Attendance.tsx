@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import useSWR from 'swr';
 import { dateInTimezone } from '../../../worker/geo';
-import { ApiError, accessOf, apiFetch, type AttendanceRecord } from '../../api';
+import { ApiError, accessOf, apiFetch, signInName, type AttendanceRecord } from '../../api';
 import { attendanceForDate, canEditAttendance } from '../../attendance-actions';
 import { useAuth } from '../../auth';
 import AttendanceThumbnail from '../../components/AttendanceThumbnail';
@@ -95,7 +95,7 @@ export default function Attendance() {
     const q = query.trim().toLowerCase();
     return people
       .map((person) => ({ person, state: states.get(person.id)! }))
-      .filter((r) => matches(r.state, filter) && (!q || `${r.person.name} ${r.person.email}`.toLowerCase().includes(q)));
+      .filter((r) => matches(r.state, filter) && (!q || `${r.person.name} ${r.person.username ?? ''} ${r.person.email}`.toLowerCase().includes(q)));
   }, [data, filter, query]);
 
   const s = data?.summary;
@@ -134,7 +134,7 @@ export default function Attendance() {
       <div className="db-filters" role="group" aria-label="Show">
         {FILTERS.map((f) => <button key={f.value} className={filter === f.value ? 'active' : ''} aria-pressed={filter === f.value} onClick={() => setFilter(f.value)}>{f.label}</button>)}
       </div>
-      <label className="db-search"><span className="sr-only">Search people</span><input type="search" placeholder="Search by name or email" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
+      <label className="db-search"><span className="sr-only">Search people</span><input type="search" placeholder="Search by name or username" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
     </div>
 
     <div className="db-table-wrap" aria-busy={isLoading}>
@@ -149,7 +149,7 @@ export default function Attendance() {
           {data && rows.map(({ person, state }) => {
             const record = 'record' in state ? state.record : null;
             return <tr key={person.id}>
-              <th scope="row"><PersonCell person={person} meta={person.email} /></th>
+              <th scope="row"><PersonCell person={person} meta={signInName(person)} /></th>
               <td><span className="db-status"><StatePill state={state} />{record && <DayStatusTags record={record} compact />}</span></td>
               <td className="num">{record ? formatTime(record.checkedInAt, data.timezone) : <span className="muted">—</span>}</td>
               <td className="num">{record?.checkedOutAt ? formatTime(record.checkedOutAt, data.timezone) : <span className="muted">{record ? 'Still in' : '—'}</span>}</td>

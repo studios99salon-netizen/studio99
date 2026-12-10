@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import useSWR from 'swr';
 import useSWRInfinite from 'swr/infinite';
-import { ApiError, api, type AdminUser, type AuditEntry } from '../../api';
+import { ApiError, api, signInName, type AdminUser, type AuditEntry } from '../../api';
 import Dialog from '../../components/Dialog';
 import Icon from '../../components/Icon';
 import { formatJournalTime, todayLocal } from '../../format';
@@ -138,7 +138,7 @@ function FreezeDialog({ people, preset, onClose, onDone }: { people: AdminUser[]
       {(scope === 'person' || scope === 'month') && <label>{scope === 'month' ? 'Only for this person (optional)' : 'Person'}
         <select required={scope === 'person'} value={userId} onChange={(e) => setUserId(e.target.value)}>
           <option value="">{scope === 'month' ? 'Everyone' : 'Choose a person'}</option>
-          {people.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.email}</option>)}
+          {people.map((p) => <option key={p.id} value={p.id}>{p.name} · {signInName(p)}</option>)}
         </select></label>}
       {(scope === 'month' || scope === 'kind') && <div className="when-fields two">
         <label>Kind of record<select value={collection} onChange={(e) => setCollection(e.target.value)}>

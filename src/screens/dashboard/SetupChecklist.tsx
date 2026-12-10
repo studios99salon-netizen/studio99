@@ -49,7 +49,7 @@ export default function SetupChecklist({ month }: { month: EmployeesResponse | u
     { key: 'people', title: 'Add your employees', done: staff.length > 0, href: '/dashboard/employees/', action: 'Add employees',
       detail: staff.length ? `${staff.length} employee${staff.length === 1 ? '' : 's'} added.` : 'Create a login for each person and give them the starting password in person.' },
     { key: 'details', title: 'Fill in their details', done: staff.length > 0 && withJob === staff.length, href: '/dashboard/employees/', action: 'Open employees',
-      detail: staff.length ? `${of(withJob)} have a job title. Add joining date, phone and an emergency contact from each profile.` : 'Job title, joining date, phone, address and emergency contact.' },
+      detail: staff.length ? `${of(withJob)} have a role. Add joining date, phone and an emergency contact from each profile.` : 'Role, gender, age, joining date, phone, address and emergency contact.' },
     { key: 'pay', title: `Set salaries and targets for ${monthLabel(month.month)}`, done: staff.length > 0 && unpaid === 0, href: '/dashboard/employees/', action: 'Set pay',
       detail: unpaid ? `${unpaid === 1 ? '1 person has' : `${unpaid} people have`} no salary yet. Next month, copy it forward in one click.` : 'Base salary, sales targets with their bonus, and any deductions.' },
     { key: 'face', title: 'Set up face check', done: staff.length > 0 && faces === staff.length, href: '/dashboard/people/', action: 'Open People',
@@ -57,7 +57,7 @@ export default function SetupChecklist({ month }: { month: EmployeesResponse | u
         ? `${of(faces)} scanned. Each person scans their own face before their first clock-in.`
         : `${of(faces)} set up. Check each person in and take their reference photo in People & access.` },
     { key: 'signin', title: 'Get everyone signed in on their phone', done: staff.length > 0 && signedIn === staff.length, href: '/dashboard/people/', action: 'See who',
-      detail: `${of(signedIn)} have signed in. They open dashboard.salon99.studio or the Android app and sign in with the email and password you gave them.` },
+      detail: `${of(signedIn)} have signed in. They open dashboard.salon99.studio or the Android app and sign in with the username and password you gave them.` },
   ];
   const left = steps.filter((s) => !s.done).length;
   if (left === 0) return null;

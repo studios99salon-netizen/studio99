@@ -19,19 +19,19 @@ export const DASHBOARD = '/dashboard/';
 const OLD_DASHBOARD_LOGIN = '/dashboard/login/';
 const LOGIN = '/login/';
 
-const NAV: { href: string; label: string; adminOnly?: boolean }[] = [
+const NAV: { href: string; label: string }[] = [
   { href: '/dashboard/', label: 'Overview' },
   { href: '/dashboard/attendance/', label: 'Attendance' },
-  { href: '/dashboard/employees/', label: 'Employees', adminOnly: true },
-  { href: '/dashboard/people/', label: 'People & access', adminOnly: true },
-  { href: '/dashboard/history/', label: 'History & control', adminOnly: true },
+  { href: '/dashboard/employees/', label: 'Employees' },
+  { href: '/dashboard/people/', label: 'People & access' },
+  { href: '/dashboard/history/', label: 'History & control' },
 ];
 
-const TEAM_TOOLS: { href: string; label: string; icon: LucideIcon; adminOnly?: boolean }[] = [
+const TEAM_TOOLS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: '/dashboard/requests/', label: 'Requests', icon: Inbox },
   { href: '/dashboard/tasks/', label: 'Tasks', icon: ListChecks },
   { href: '/dashboard/messages/', label: 'Send a message', icon: MessageSquare },
-  { href: '/dashboard/branches/', label: 'Branches', icon: MapPin, adminOnly: true },
+  { href: '/dashboard/branches/', label: 'Branches', icon: MapPin },
   { href: '/dashboard/privacy/', label: 'Privacy & consent', icon: ShieldCheck },
 ];
 
@@ -42,7 +42,7 @@ const DASH_TOUR: TourStep[] = [
   { target: 'dash-punctuality', title: 'Punctuality', body: 'The share of arrivals on time this month, against last month.' },
   { target: 'dash-days', title: 'Days worked', body: 'Each month against the same month last year. Hover or tap a bar for hours, people and late arrivals.' },
   { target: 'dash-today', title: 'Today’s list', body: 'Everyone who has clocked in, with their times and any notes from the day.' },
-  { target: 'dash-nav', title: 'More pages', body: 'Attendance has the full register and the monthly export. Owners also manage employees, access and history here.' },
+  { target: 'dash-nav', title: 'More pages', body: 'Attendance has the full register and the monthly export; Employees, People & access and History hold everyone’s records.' },
   { target: 'dash-dock', title: 'Team tools', body: 'Requests and tasks waiting for you, plus privacy. The question mark replays this tour.' },
 ];
 
@@ -67,12 +67,14 @@ function ShellSkeleton() {
   </div>;
 }
 
-/** Staff accounts sign in fine but have nothing to manage here; point them back to the attendance app. */
-function StaffOnly({ name, onSignOut }: { name: string; onSignOut: () => void }) {
+/** Only the owner manages the salon here. Branch managers and staff sign in fine but work in the attendance app. */
+function OwnerOnly({ name, manager, onSignOut }: { name: string; manager: boolean; onSignOut: () => void }) {
   return <div className="db-login-screen"><div className="db-staff">
     <span className="eyebrow">Studio99 Dashboard</span>
-    <h1>This dashboard is for owners and managers</h1>
-    <p className="muted">{name}, your account is a staff account. Clock in, see your hours and your targets in the attendance app.</p>
+    <h1>This dashboard is for the owner</h1>
+    <p className="muted">{manager
+      ? `${name}, your branch’s attendance, requests, tasks and messages are in the attendance app, where you also clock in.`
+      : `${name}, your account is a staff account. Clock in, see your hours and your targets in the attendance app.`}</p>
     <div className="db-staff-actions"><Link className="btn primary compact" href="/">Open the attendance app</Link><button className="btn secondary compact" onClick={onSignOut}>Sign out</button></div>
   </div></div>;
 }
@@ -86,23 +88,18 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
   const onLogin = same(pathname, OLD_DASHBOARD_LOGIN);
   const access = accessOf(user);
   const onboarding = useOnboardingGate(user);
-  const activeTool = TEAM_TOOLS.find((tool) => same(pathname, tool.href));
-  const blockedTool = access === 'manager' && activeTool?.adminOnly;
 
   useEffect(() => {
     if (!onLogin && !loading && !user) router.replace(LOGIN);
-    if (!loading && blockedTool) router.replace(DASHBOARD);
-  }, [onLogin, loading, user, blockedTool, router]);
+  }, [onLogin, loading, user, router]);
 
   if (onLogin) return <Canvas>{children}</Canvas>;
   if (loading || !user) return <Canvas><ShellSkeleton /></Canvas>;
-  if (access === 'staff') return <Canvas><StaffOnly name={user.name} onSignOut={() => void logout()} /></Canvas>;
+  if (access !== 'admin') return <Canvas><OwnerOnly name={user.name} manager={access === 'manager'} onSignOut={() => void logout()} /></Canvas>;
   if (onboarding.active) return <Canvas><Onboarding surface="dashboard" onDone={onboarding.done} /></Canvas>;
 
-  const isAdmin = access === 'admin';
-  const nav = NAV.filter((item) => isAdmin || !item.adminOnly);
   // Pages below a tab (an employee's profile) keep that tab selected.
-  const current = (nav.find((item) => same(pathname, item.href)) ?? nav.find((item) => item.href !== DASHBOARD && pathname.startsWith(item.href)))?.href ?? null;
+  const current = (NAV.find((item) => same(pathname, item.href)) ?? NAV.find((item) => item.href !== DASHBOARD && pathname.startsWith(item.href)))?.href ?? null;
 
   return <MotionConfig reducedMotion="user">
     <div data-theme="light" className="cb relative isolate w-full min-w-0 overflow-x-clip lg:h-[100dvh] lg:overflow-hidden">
@@ -112,8 +109,8 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
           <m.nav aria-label="Team tools" data-tour="dash-dock"
             className="relative flex gap-1 rounded-full bg-[var(--cb-dock)] p-1.5 text-[var(--cb-on-dock)] shadow-[var(--cb-shadow-pop)] max-[375px]:gap-0 max-[375px]:px-1 lg:flex-col lg:p-2"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DUR.base, ease: EXPO }}>
-            {TEAM_TOOLS.filter((t) => isAdmin || !t.adminOnly).map((t) => <Link key={t.href} href={t.href}
-              aria-current={activeTool === t ? 'page' : undefined} aria-label={t.label} className="cb-dock-btn">
+            {TEAM_TOOLS.map((t) => <Link key={t.href} href={t.href}
+              aria-current={same(pathname, t.href) ? 'page' : undefined} aria-label={t.label} className="cb-dock-btn">
               <t.icon size={18} aria-hidden="true" /><span className="cb-tipr">{t.label}</span>
             </Link>)}
             <button type="button" className="cb-dock-btn" onClick={() => startTour('dashboard')} aria-label="Take the tour">
@@ -136,12 +133,12 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
             </span>
           </Link>
           <div data-tour="dash-nav" className="col-span-2 row-start-2 min-w-0 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:justify-self-center">
-            <PillTabs label="Dashboard" items={nav} value={current} />
+            <PillTabs label="Dashboard" items={NAV} value={current} />
           </div>
           <div className="flex items-center gap-2.5 justify-self-end lg:col-start-3">
             <span className="grid text-right leading-[1.2] max-xl:hidden">
               <b className="text-[13.5px] font-semibold">{user.name}</b>
-              <small className="cb-muted text-xs">{isAdmin ? 'Owner · admin' : 'Branch manager'}</small>
+              <small className="cb-muted text-xs">Owner · admin</small>
             </span>
             <span className="grid h-11 w-11 place-items-center rounded-full bg-[var(--cb-glass-2)] p-0.5 shadow-[inset_0_0_0_1px_var(--cb-rim)]" title={user.name}>
               <Avatar name={user.name} size={38} /><span className="sr-only">Signed in as {user.name}</span>
@@ -153,7 +150,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
             fades out and the new one fades in (corbel.css). A fresh <main> also starts scrolled to the top. */}
         <ViewTransition key={pathname} enter="dash-in" exit="dash-out" default="none">
           <main className="cb-scroll min-w-0 flex-1 px-4 pb-[120px] sm:px-6 lg:overflow-y-auto lg:pb-10 lg:pl-[104px] lg:pr-7">
-            {blockedTool ? null : children}
+            {children}
           </main>
         </ViewTransition>
       </div>

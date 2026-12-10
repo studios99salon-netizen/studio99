@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import useSWR from 'swr';
+import { signInName } from '../../api';
 import type { EmployeeOverview, EmployeesResponse } from '../../compensation';
 import { ListSkeleton } from '../../components/Skeleton';
 import EmployeeCompensation from './EmployeeCompensation';
@@ -57,7 +58,7 @@ export default function Employees() {
   const rows = useMemo(() => {
     if (!data) return [];
     const q = query.trim().toLowerCase();
-    const list = data.employees.filter((e) => (showInactive || e.active) && (!q || `${e.name} ${e.email} ${e.branch ?? ''}`.toLowerCase().includes(q)));
+    const list = data.employees.filter((e) => (showInactive || e.active) && (!q || `${e.name} ${e.username ?? ''} ${e.email} ${e.branch ?? ''}`.toLowerCase().includes(q)));
     return sortBy(list, sort);
   }, [data, query, sort, showInactive]);
   const inactive = data?.employees.filter((e) => !e.active).length ?? 0;
@@ -78,7 +79,7 @@ export default function Employees() {
       {t.withoutPay > 0 && <p className="muted small rules-line">{t.withoutPay === 1 ? '1 employee has' : `${t.withoutPay} employees have`} no pay set for {monthLabel(data.month)}. Use Pay &amp; targets to add it.</p>}
 
       <div className="employee-tools">
-        <label className="grow"><span className="sr-only">Search employees</span><input type="search" placeholder="Search by name, email or branch" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
+        <label className="grow"><span className="sr-only">Search employees</span><input type="search" placeholder="Search by name, username or branch" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
         <label><span className="sr-only">Sort by</span><select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>{SORTS.map((s) => <option key={s.value} value={s.value}>Sort: {s.label}</option>)}</select></label>
         {inactive > 0 && <label className="check"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />Show deactivated ({inactive})</label>}
       </div>
@@ -95,7 +96,7 @@ export default function Employees() {
           {rows.map((e) => <tr key={e.id} className={e.active ? '' : 'inactive'}>
             <th scope="row">
               <div className="employee-name">{e.name} {e.role === 'admin' && <span className="tag">Admin</span>} {!e.active && <span className="tag bad">Deactivated</span>}</div>
-              <div className="muted small">{[e.branch ?? 'No branch', e.phone || e.email].join(' · ')}</div>
+              <div className="muted small">{[e.branch ?? 'No branch', e.phone || signInName(e)].join(' · ')}</div>
             </th>
             <td className="num" data-label="Age">{e.age ?? <button className="link" onClick={() => setDetailsFor(e)} aria-label={`Add ${e.name}’s date of birth`}>Add</button>}</td>
             <td className="num" data-label="Salary">{e.compensation ? rupees(e.compensation.salaryPaise) : <span className="muted">—</span>}</td>
