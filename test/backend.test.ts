@@ -194,6 +194,18 @@ describe('approved leave on the attendance dashboard', () => {
   });
 });
 
+describe('work locations', () => {
+  it('renames a branch to a short name', async () => {
+    const res = await call('/api/admin/sites', { method: 'POST', body: JSON.stringify({ name: 'Sai Bliss Complex, Vidya Nagar Cross Rd', lat: 13.16, lng: 77.63, radiusM: 150 }) }, admin);
+    const { site } = (await res.json()) as { site: { id: number } };
+    const renamed = await call(`/api/admin/sites/${site.id}`, { method: 'PATCH', body: JSON.stringify({ name: ' Chikkajala ' }) }, admin);
+    expect(renamed.status).toBe(200);
+    expect(((await renamed.json()) as { site: { name: string } }).site.name).toBe('Chikkajala');
+    expect((await call(`/api/admin/sites/${site.id}`, { method: 'PATCH', body: JSON.stringify({ name: '' }) }, admin)).status).toBe(400);
+    expect((await call('/api/admin/sites/99999', { method: 'PATCH', body: JSON.stringify({ name: 'X' }) }, admin)).status).toBe(404);
+  });
+});
+
 describe('rejection logs', () => {
   it('logs why a request was turned down, without the request body', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
