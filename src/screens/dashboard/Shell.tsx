@@ -157,7 +157,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
           </main>
         </ViewTransition>
       </div>
-      <Tour id="dashboard" steps={DASH_TOUR} autoStart={current === DASHBOARD} />
+      <Tour id="dashboard" steps={DASH_TOUR} autoStart enabled={current === DASHBOARD} onNeedPage={() => router.push(DASHBOARD)} />
     </div>
   </MotionConfig>;
 }
