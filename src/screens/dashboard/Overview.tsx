@@ -86,7 +86,9 @@ export default function Overview() {
   const absent = d?.summary?.absent ?? d?.absent.length ?? 0;
   const onLeave = d?.summary?.onLeave ?? d?.onLeave?.length ?? 0;
   const dayOff = d?.summary?.dayOff ?? d?.dayOff?.length ?? 0;
-  const team = present + absent + onLeave + dayOff;
+  const notStarted = d?.summary?.notStarted ?? d?.notStarted?.length ?? 0;
+  const team = present + absent + onLeave + dayOff + notStarted;
+  const started = !d || (d.attendanceStart !== null && (d.attendanceStart === undefined || d.date >= d.attendanceStart));
   const stillIn = d?.present.filter((p) => !p.record.checkedOutAt) ?? [];
 
   const daily = tr?.daily ?? [];
@@ -179,7 +181,7 @@ export default function Overview() {
               <MiniRing share={team ? onLeave / team : 0} delay={0.1} />
             </KpiTile>}
           <KpiTile i={3} label="Not in yet" tip="Working today but not clocked in. Approved leave is not counted." value={absent} format={whole}
-            foot={<span>{onLeave ? `${onLeave} on leave` : d?.summary?.missedCheckout ? `${d.summary.missedCheckout} missed check-out` : 'Everyone else is in'}</span>}
+            foot={<span>{!started ? 'Attendance hasn’t started yet' : onLeave ? `${onLeave} on leave` : d?.summary?.missedCheckout ? `${d.summary.missedCheckout} missed check-out` : 'Everyone else is in'}</span>}
             more={{ href: '/dashboard/attendance/', label: 'See attendance' }}>
             <Equaliser values={(daily.length ? daily.slice(-10) : Array.from({ length: 10 }, () => ({ present: 0 }))).map((x) => (tr?.teamSize ? Math.min(1, x.present / tr.teamSize) : 0))} delay={0.1} />
           </KpiTile>

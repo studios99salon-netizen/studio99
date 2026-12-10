@@ -1,7 +1,10 @@
 'use client';
 
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { AttendanceRecord } from '../../api';
+import type { Compensation } from '../../compensation';
+import { formatDuration } from '../../format';
 import { RiseTitle } from './corbel';
 import type { DayData, Person } from '../admin/Dashboard';
 
@@ -54,7 +57,7 @@ export function Progress({ done, of, label }: { done: number; of: number; label:
 export type DayState =
   | { kind: 'in' | 'late' | 'done' | 'present'; record: AttendanceRecord }
   | { kind: 'absent' }
-  | { kind: 'leave' | 'remote' | 'off' };
+  | { kind: 'leave' | 'remote' | 'off' | 'not-started' };
 
 export function dayStates(day: DayData | undefined): Map<number, DayState> {
   const map = new Map<number, DayState>();
@@ -67,6 +70,7 @@ export function dayStates(day: DayData | undefined): Map<number, DayState> {
   for (const p of day.absent) map.set(p.id, { kind: 'absent' });
   for (const p of day.onLeave ?? []) map.set(p.id, { kind: p.type });
   for (const p of day.dayOff ?? []) map.set(p.id, { kind: 'off' });
+  for (const p of day.notStarted ?? []) map.set(p.id, { kind: 'not-started' });
   return map;
 }
 
@@ -79,6 +83,7 @@ const STATE_LABEL: Record<DayState['kind'], { label: string; tone: string }> = {
   leave: { label: 'On leave', tone: 'neutral' },
   remote: { label: 'Working from home', tone: 'neutral' },
   off: { label: 'Day off', tone: 'neutral' },
+  'not-started': { label: 'Not started', tone: 'neutral' },
 };
 
 export function StatePill({ state }: { state: DayState | undefined }) {
@@ -93,4 +98,25 @@ function Initial({ name }: { name: string }) {
 
 export function PersonCell({ person, meta }: { person: Pick<Person, 'name'>; meta?: ReactNode }) {
   return <span className="db-person"><Initial name={person.name} /><span><b>{person.name}</b>{meta && <span className="muted small">{meta}</span>}</span></span>;
+}
+
+/** The month's overtime, as a line in a pay breakdown (before gross). Nothing when there is none. */
+export function OvertimeFact({ comp }: { comp: Compensation }) {
+  if (!comp.overtimePaise) return null;
+  return <><dt>Overtime · {formatDuration(comp.overtimeMinutes)}</dt><dd className="db-num">+{rupees(comp.overtimePaise)}</dd></>;
+}
+
+/** Absent days taken off pay, as a line in a pay breakdown (after deductions). Nothing when none are. */
+export function AbsenceFact({ comp }: { comp: Compensation }) {
+  if (!comp.absencePaise) return null;
+  return <><dt>Absent · {comp.absentDays === 1 ? '1 day' : `${comp.absentDays} days`} at {rupees(comp.perDayPaise)}</dt><dd className="db-num">−{rupees(comp.absencePaise)}</dd></>;
+}
+
+/** Says attendance has not started on `date` (or at all), with where the owner starts it. Nothing once it counts. */
+export function NotStartedNotice({ start, date }: { start: string | null | undefined; date: string }) {
+  if (start === undefined || (start !== null && date >= start)) return null;
+  return <p className="notice" role="status">
+    {start === null ? 'Attendance hasn’t started yet, so nobody is marked absent and pay ignores attendance.' : `Attendance starts on ${new Date(`${start}T12:00:00`).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' })}. Days before it aren’t counted.`}{' '}
+    Set the start date in <Link className="link inline" href="/dashboard/branches/">Branches</Link>.
+  </p>;
 }

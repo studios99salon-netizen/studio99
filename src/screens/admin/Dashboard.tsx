@@ -27,7 +27,11 @@ export interface DayData {
   closed?: string | null;
   /** Not in on a closed day: off, not absent. */
   dayOff?: Person[];
-  summary?: { present: number; absent: number; onLeave?: number; dayOff?: number; late: number; missedCheckout: number };
+  /** Not in before attendance started: not absent, simply not counted yet. */
+  notStarted?: Person[];
+  /** The first day attendance counts, or null while it has not started. */
+  attendanceStart?: string | null;
+  summary?: { present: number; absent: number; onLeave?: number; dayOff?: number; notStarted?: number; late: number; missedCheckout: number };
 }
 
 const hhmm = (ms: number, timeZone: string) => new Intl.DateTimeFormat('en-GB', {
@@ -182,7 +186,7 @@ export default function Dashboard() {
       <h3>Absent · {data.absent.length}</h3><ul className="list">{data.absent.map((p) => <li key={p.id} className="person">
         <div className="grow"><div>{p.name}</div><div className="muted small">{signInName(p)}</div></div>
         {canEdit(p) && <button className="link" onClick={() => setAdding(p)} aria-label={`Add ${p.name}’s attendance`}>Add attendance</button>}
-      </li>)}{data.absent.length === 0 && <li className="muted">{data.closed ? `Salon closed: ${data.closed}.` : data.onLeave?.length ? 'Everyone else has checked in.' : 'Everyone has checked in.'}</li>}</ul>
+      </li>)}{data.absent.length === 0 && <li className="muted">{data.notStarted?.length ? 'Attendance hasn’t started yet.' : data.closed ? `Salon closed: ${data.closed}.` : data.onLeave?.length ? 'Everyone else has checked in.' : 'Everyone has checked in.'}</li>}</ul>
       {!!data.onLeave?.length && <><h3>On leave · {data.onLeave.length}</h3><ul className="list">{data.onLeave.map((p) => <li key={p.id} className="person">
         <div className="grow"><div>{p.name}</div><div className="muted small">{signInName(p)}</div></div>
         <span className="pill small-pill neutral">{p.type === 'remote' ? 'Working from home' : 'Approved leave'}</span>

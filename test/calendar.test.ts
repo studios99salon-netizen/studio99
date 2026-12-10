@@ -5,6 +5,8 @@ import { hashPassword } from '../worker/crypto';
 import { app } from '../worker/index';
 import { DEFAULT_RULES, zonedEpoch } from '../worker/rules';
 import { forgetPolicy } from '../worker/settings';
+import { DEFAULT_PAY_RULES, dayPay, overtimePay, paidOvertimeMinutes, validatePayRules } from '../src/pay-rules';
+import type { Compensation } from '../src/compensation';
 import { db, insertAttendance, insertUser, resetDb } from './db';
 
 const TZ = 'Asia/Kolkata';
@@ -163,5 +165,76 @@ describe('looking back at any date', () => {
     const changes = await json<{ changes: { collection: string }[] }>(call(`/api/admin/history?day=${today}`, {}, admin));
     expect(changes.changes.some((c) => c.collection === 'users')).toBe(true);
     expect((await json<{ changes: unknown[] }>(call('/api/admin/history?day=2026-11-02', {}, admin))).changes).toEqual([]);
+  });
+});
+
+describe('pay engine', () => {
+  it('works out a day’s pay and overtime from the salary', () => {
+    const rules = { ...DEFAULT_PAY_RULES };
+    expect(dayPay(3_000_000, '2026-11', rules)).toBe(100_000); // ₹30,000 ÷ 30
+    expect(dayPay(2_600_000, '2026-11', { ...rules, dayDivisor: 26 })).toBe(100_000);
+    expect(dayPay(3_100_000, '2026-12', { ...rules, dayDivisor: 'month' })).toBe(100_000); // 31 days
+    // ₹1,000 a day over an 8-hour day is ₹125 an hour; an hour of overtime at 2× is ₹250.
+    expect(overtimePay(60, 3_000_000, '2026-11', 480, rules)).toBe(25_000);
+    expect(overtimePay(90, 3_000_000, '2026-11', 480, { ...rules, overtimeRate: 1 })).toBe(18_750);
+    expect(paidOvertimeMinutes(20, rules)).toBe(0); // under the 30-minute minimum
+    expect(paidOvertimeMinutes(45, rules)).toBe(45);
+    expect(paidOvertimeMinutes(5, { ...rules, overtimeMinMinutes: 0 })).toBe(5);
+    expect(() => validatePayRules({ dayDivisor: 31 })).toThrow();
+    expect(() => validatePayRules({ overtimeRate: 7 })).toThrow();
+    expect(validatePayRules({ dayDivisor: 'month', overtimeRate: '1.5' })).toMatchObject({ dayDivisor: 'month', overtimeRate: 1.5 });
+  });
+});
+
+describe('attendance start, overtime and absent days in pay', () => {
+  let admin = '';
+  let asha = 0, ravi = 0;
+  beforeEach(async () => {
+    await resetDb();
+    const p = await hashPassword('pass-12345');
+    const adminId = await insertUser({ email: 'boss@studio99.test', hash: p.hash, salt: p.salt, role: 'admin', name: 'Boss' });
+    asha = await insertUser({ email: 'asha@studio99.test', hash: p.hash, salt: p.salt, name: 'Asha' });
+    ravi = await insertUser({ email: 'ravi@studio99.test', hash: p.hash, salt: p.salt, name: 'Ravi' });
+    await db().users.updateMany({ _id: { $in: [adminId, asha, ravi] } }, { $set: { created_at: at('2026-10-01', '09:00') } });
+    const res = await call('/api/auth/login', { method: 'POST', body: JSON.stringify({ email: 'boss@studio99.test', password: 'pass-12345' }) });
+    admin = ((await res.json()) as { token: string }).token;
+    // Asha earns ₹30,000 a month and worked 10:00–20:00 on 10 November: an hour past the 9-hour shift.
+    expect((await call(`/api/admin/users/${asha}/compensation?month=2026-11`, { method: 'PUT', body: JSON.stringify({ salaryPaise: 3_000_000, targets: [] }) }, admin)).status).toBe(200);
+    const id = await insertAttendance({ userId: asha, date: '2026-11-10', checkedInAt: at('2026-11-10', '10:00') });
+    await db().attendance.updateOne({ _id: id }, { $set: { checked_out_at: at('2026-11-10', '20:00') } });
+  });
+  const settings = (body: object) => call('/api/admin/settings', { method: 'PUT', body: JSON.stringify(body) }, admin);
+  const ashaPay = async () => (await json<{ employees: { id: number; compensation: Compensation | null }[] }>(call('/api/admin/employees?month=2026-11', {}, admin)))
+    .employees.find((e) => e.id === asha)!.compensation!;
+
+  it('pays overtime and takes absent days off once attendance has started', async () => {
+    expect((await settings({ attendanceStart: '2026-11-01', pay: { deductAbsentDays: true } })).status).toBe(200);
+    const pay = await ashaPay();
+    expect(pay).toMatchObject({ perDayPaise: 100_000, overtimeMinutes: 60, overtimePaise: 25_000, grossPaise: 3_025_000 });
+    // 30 working days in November, present on one: 29 absent at ₹1,000.
+    expect(pay).toMatchObject({ absentDays: 29, absencePaise: 2_900_000, netPaise: 125_000 });
+    // The payroll export carries the same numbers.
+    const csv = await (await call('/api/admin/payroll.csv?month=2026-11', {}, admin)).text();
+    expect(csv).toContain('Overtime pay');
+    expect(csv.split('\r\n').find((l) => l.includes('Asha'))).toContain(',250.00,');
+  });
+
+  it('counts nothing before attendance starts: nobody absent, no overtime', async () => {
+    expect((await settings({ attendanceStart: null, pay: { deductAbsentDays: true } })).status).toBe(200);
+    const pay = await ashaPay();
+    expect(pay).toMatchObject({ overtimeMinutes: 0, overtimePaise: 0, absentDays: 0, absencePaise: 0, netPaise: 3_000_000 });
+    const day = await json<{ absent: { id: number }[]; notStarted: { id: number }[]; attendanceStart: string | null }>(call('/api/admin/attendance?date=2026-11-10', {}, admin));
+    expect(day.absent).toEqual([]);
+    expect(day.notStarted.map((p) => p.id)).toContain(ravi);
+    expect(day.attendanceStart).toBeNull();
+    // A start date later in the month counts only from then: the 10th is still before it.
+    expect((await settings({ attendanceStart: '2026-11-20' })).status).toBe(200);
+    expect((await ashaPay()).overtimeMinutes).toBe(0);
+    expect((await json<{ absent: { id: number }[] }>(call('/api/admin/attendance?date=2026-11-25', {}, admin))).absent.map((p) => p.id)).toContain(ravi);
+  });
+
+  it('rejects bad pay rules and start days', async () => {
+    expect((await settings({ pay: { overtimeRate: 9 } })).status).toBe(400);
+    expect((await settings({ attendanceStart: '2026-13-01' })).status).toBe(400);
   });
 });

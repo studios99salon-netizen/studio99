@@ -15,7 +15,7 @@ import { requestTypeLabel, taskStatusLabel, taskStatusTone } from '../../work-da
 import EmployeeCompensation from '../admin/EmployeeCompensation';
 import { DetailsDialog } from '../admin/EmployeeDetailsDialog';
 import MarkPaid from '../admin/MarkPaid';
-import { DashHeader, Progress, Section, StatRow, monthLabel, quantity, rupees } from './parts';
+import { AbsenceFact, DashHeader, OvertimeFact, Progress, Section, StatRow, monthLabel, quantity, rupees } from './parts';
 
 const EMPLOYEES = '/dashboard/employees/';
 export const profileHref = (id: number) => `${EMPLOYEES}profile/?id=${id}`;
@@ -28,7 +28,7 @@ const when = (ms: number, timeZone: string) => new Date(ms).toLocaleString([], {
 const dash = <span className="muted">—</span>;
 const longDay = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
 const DAY_LABEL: Record<DayKind, string> = {
-  present: 'Present', absent: 'Absent', leave: 'On leave', remote: 'From home', off: 'Day off', 'not-started': 'Before joining', upcoming: 'Upcoming', pending: 'Not in yet',
+  present: 'Present', absent: 'Absent', leave: 'On leave', remote: 'From home', off: 'Day off', 'not-started': 'Not started', upcoming: 'Upcoming', pending: 'Not in yet',
 };
 const DAY_TONE: Record<DayKind, string> = { present: 'green', absent: 'red', leave: 'neutral', remote: 'neutral', off: 'neutral', 'not-started': 'neutral', upcoming: 'neutral', pending: 'neutral' };
 const answer = (v: boolean | null) => (v === null ? 'Not answered yet' : v ? 'Agreed' : 'Turned off');
@@ -83,7 +83,7 @@ export default function EmployeeProfile() {
       { label: 'Absent', value: att.absentDays ?? '—', tone: att.absentDays ? 'bad' : 'neutral',
         note: [att.lateDays && `${att.lateDays} late`, att.leaveDays && `${att.leaveDays} on leave`, att.remoteDays && `${att.remoteDays} from home`].filter(Boolean).join(' · ') || 'No late arrivals' },
       { label: 'Hours worked', value: formatDuration(att.workMinutes), tone: 'accent' },
-      { label: 'Take-home', value: comp ? rupees(comp.netPaise) : '—', tone: 'accent', note: comp ? `${rupees(comp.salaryPaise)} salary + ${rupees(comp.earnedBonusPaise)} bonus${comp.deductionsPaise ? ` − ${rupees(comp.deductionsPaise)}` : ''} · ${comp.paidAt ? 'paid' : 'not paid yet'}` : 'No salary set' },
+      { label: 'Take-home', value: comp ? rupees(comp.netPaise) : '—', tone: 'accent', note: comp ? `${rupees(comp.salaryPaise)} salary + ${rupees(comp.earnedBonusPaise)} bonus${comp.overtimePaise ? ` + ${rupees(comp.overtimePaise)} overtime` : ''}${comp.deductionsPaise + comp.absencePaise ? ` − ${rupees(comp.deductionsPaise + comp.absencePaise)}` : ''} · ${comp.paidAt ? 'paid' : 'not paid yet'}` : 'No salary set' },
     ]} />
 
     <Section label="Details" aside={<button className="cb-link" onClick={() => { setNotice(null); setEditing('details'); }}>Edit details</button>}>
@@ -119,8 +119,11 @@ export default function EmployeeProfile() {
       {comp ? <dl className="db-facts db-profile-facts">
         <dt>Base salary</dt><dd className="db-num">{rupees(comp.salaryPaise)}</dd>
         <dt>Bonus earned</dt><dd className="db-num">{rupees(comp.earnedBonusPaise)}</dd>
+        <OvertimeFact comp={comp} />
         <dt>Gross</dt><dd className="db-num">{rupees(comp.grossPaise)}</dd>
         {comp.deductions.map((d, i) => <Fragment key={i}><dt>{d.label}</dt><dd className="db-num">−{rupees(d.amountPaise)}</dd></Fragment>)}
+        <AbsenceFact comp={comp} />
+        <dt>Day’s pay</dt><dd className="db-num">{rupees(comp.perDayPaise)}</dd>
         <dt>Take-home</dt><dd className="db-num"><b>{rupees(comp.netPaise)}</b></dd>
         <dt>Paid</dt><dd>{comp.paidAt ? <>Yes · {day(comp.paidAt)}{comp.paidMethod && ` · ${comp.paidMethod}`}</> : 'Not yet'} · <button className="link inline" onClick={() => { setNotice(null); setEditing('paid'); }}>{comp.paidAt ? 'Undo' : 'Mark paid'}</button></dd>
       </dl> : <p className="muted">No salary set for this month. <button className="link inline" onClick={() => setEditing('pay')}>Set salary</button></p>}

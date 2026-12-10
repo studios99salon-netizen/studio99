@@ -4,10 +4,23 @@ import type { Database, UserDoc } from './db';
 import { dateInTimezone } from './geo';
 import type { Policy } from './settings';
 
+/** Far enough ahead that every real day falls before it: attendance that has not started counts no day. */
+const NEVER = '9999-12-31';
+
 /** The first day someone could have worked here: the later of their joining date and when their login was made. */
 export function firstDay(u: Pick<UserDoc, 'created_at' | 'joined_on'>, timezone: string): string {
   const made = dateInTimezone(new Date(u.created_at * 1000), timezone);
   return u.joined_on && u.joined_on > made ? u.joined_on : made;
+}
+
+/**
+ * The first day attendance counts for someone: the later of their first day and the day the owner started
+ * attendance. Days before it read as "not started", so nobody is absent before attendance begins.
+ */
+export function countsFrom(u: Pick<UserDoc, 'created_at' | 'joined_on'>, policy: Pick<Policy, 'timezone' | 'attendanceStart'>): string {
+  const first = firstDay(u, policy.timezone);
+  const start = policy.attendanceStart ?? NEVER;
+  return start > first ? start : first;
 }
 
 /** The days a person was away on approved leave or working from home, within [from, to]. Leave wins over remote. */
@@ -34,6 +47,6 @@ export async function personMonth(db: Database, u: UserDoc, month: string, today
     awayDays(db, [u.id], from, to),
   ]);
   return monthDays(month, today, policy.calendar, {
-    start: firstDay(u, policy.timezone), present: new Set(records.map((r) => r.date)), away: away.get(u.id) ?? new Map(),
+    start: countsFrom(u, policy), present: new Set(records.map((r) => r.date)), away: away.get(u.id) ?? new Map(),
   });
 }

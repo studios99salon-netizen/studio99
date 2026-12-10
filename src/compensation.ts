@@ -1,4 +1,5 @@
 import type { Gender } from './employee-details';
+import type { PayRules } from './pay-rules';
 
 /** Most targets one person can have in a month. */
 export const MAX_TARGETS = 10;
@@ -39,11 +40,19 @@ export interface Compensation {
   targets: Target[];
   targetsMet: number;
   earnedBonusPaise: number;
-  /** Base salary plus earned bonus. */
+  /** One day's pay: the salary ÷ the owner's divisor (src/pay-rules.ts). */
+  perDayPaise: number;
+  /** Paid overtime this month, from attendance, and what it earns. */
+  overtimeMinutes: number;
+  overtimePaise: number;
+  /** Absent working days this month, and what they take off pay (zero unless the owner takes absent days off pay). */
+  absentDays: number;
+  absencePaise: number;
+  /** Base salary plus earned bonus plus overtime pay. */
   grossPaise: number;
   deductions: Deduction[];
   deductionsPaise: number;
-  /** What the employee takes home: gross less deductions, never below zero. */
+  /** What the employee takes home: gross less deductions and absent days, never below zero. */
   netPaise: number;
   /** When an admin marked this month paid (ms), with how; null while unpaid. */
   paidAt: number | null;
@@ -107,8 +116,12 @@ export interface EmployeesResponse {
   month: string;
   today: string;
   employees: EmployeeOverview[];
+  /** The first day attendance counts, or null while it has not started. */
+  attendanceStart: string | null;
+  pay: PayRules;
+  fullDayMinutes: number;
   totals: {
     people: number; payrollPaise: number; bonusPaise: number; targetQuantity: number; completedQuantity: number; withoutPay: number;
-    deductionsPaise: number; netPaise: number; paid: number; withPay: number;
+    deductionsPaise: number; netPaise: number; paid: number; withPay: number; overtimePaise: number; absencePaise: number;
   };
 }

@@ -4,11 +4,15 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import useSWR from 'swr';
 import { ApiError, api, type Rules } from '../../api';
 import { formatClock, todayLocal } from '../../format';
+import type { PayRules } from '../../pay-rules';
 
 /** GET /api/admin/settings. */
 export interface Settings {
   timezone: string; rules: Rules;
   calendar?: { weeklyOff: number[]; holidays: { date: string; name: string }[] };
+  /** The first day attendance counts, or null while it has not started. */
+  attendanceStart?: string | null;
+  pay?: PayRules;
   /** Newest first: the day each set of rules took effect. */
   rulesHistory?: { from: string; rules: Rules }[];
 }

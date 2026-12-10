@@ -5,7 +5,7 @@ import { HTTPException } from 'hono/http-exception';
 import { accessLevel, requireCap } from './access';
 import { idParam, presentRecord, withSiteNames } from './attendance';
 import { requireAuth } from './auth';
-import { ageOn, fromDoc } from './compensation';
+import { ageOn, onePay } from './compensation';
 import { database, nowSeconds, presentConsent } from './db';
 import { activeFaceModel } from './face-scan';
 import { dateInTimezone } from './geo';
@@ -59,7 +59,7 @@ employeeProfile.get('/employees/:id', requireAuth, requireCap('compensation.mana
       consent: presentConsent(u.consent), mailbox: mailboxState(c.env, u),
       details: presentDetails(u),
     },
-    compensation: pay ? fromDoc(pay) : null,
+    compensation: await onePay(db, policy, u, pay),
     attendance: {
       records: attendance,
       daysPresent: attendance.length,
