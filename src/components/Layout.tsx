@@ -4,6 +4,7 @@ import { animate, useMotionValue, useMotionValueEvent } from 'motion/react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { dockSlots, type DockSlot } from '../adaptive/dock-slots';
 import { DECELERATION, VelocityTracker, applyRubberBand, nearest, project, springFromResponse } from '../motion/physics';
 import { useMotionPreference } from '../motion/use-motion-preference';
 import { useInbox } from '../messages-data';
@@ -35,8 +36,6 @@ const PILL = springFromResponse(0.28, 0.86);
 const LOCK = 10;
 /** The furthest the pill can be pulled past the first or last tab. */
 const OVERSCRUB = 16;
-
-type Slot = { center: number; width: number };
 
 function isActive(path: string, activePath: string) {
   if (path === '') return activePath === '/' || activePath === '/messages';
@@ -70,14 +69,12 @@ export default function Layout({ children }: { children: ReactNode }) {
   // The pill is one full-width shape clipped to the current tab, so moving it only repaints: no layout per frame.
   const center = useMotionValue(0);
   const width = useMotionValue(0);
-  const geometry = useRef({ slots: [] as Slot[], trackWidth: 0, radius: 24, grow: 2.35 });
+  const geometry = useRef({ slots: [] as DockSlot[], trackWidth: 0, radius: 24, grow: 2.35, minimum: 44 });
   // The open tab is wider than the others, so where each tab sits depends on which one is open. Worked out from the
   // track width instead of read from the page, because the columns are still easing over when the capsule sets off.
-  const slotsFor = (open: number): Slot[] => {
-    const { trackWidth, grow } = geometry.current;
-    const unit = trackWidth / (open < 0 ? tabs.length : tabs.length - 1 + grow);
-    let left = 0;
-    return tabs.map((_, i) => { const w = i === open ? unit * grow : unit; left += w; return { center: left - w / 2, width: w }; });
+  const slotsFor = (open: number) => {
+    const { trackWidth, grow, minimum } = geometry.current;
+    return dockSlots(tabs.length, open, trackWidth, grow, minimum);
   };
   const layout = useRef(activeIndex);
   layout.current = activeIndex;
@@ -102,7 +99,9 @@ export default function Layout({ children }: { children: ReactNode }) {
     const origin = rail.getBoundingClientRect();
     geometry.current.trackWidth = origin.width;
     geometry.current.radius = origin.height / 2 || 24;
-    geometry.current.grow = parseFloat(getComputedStyle(nav).getPropertyValue('--tab-open')) || 2.35;
+    const style = getComputedStyle(nav);
+    geometry.current.grow = parseFloat(style.getPropertyValue('--tab-open')) || 2.35;
+    geometry.current.minimum = parseFloat(style.getPropertyValue('--hit')) || 44;
     geometry.current.slots = slotsFor(layout.current);
   };
 
