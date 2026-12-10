@@ -14,7 +14,7 @@ To put a new logo live (web icons plus an Android release) without shipping unfi
 
 ## Working from the cloud
 
-Cloud sessions and fresh clones have everything they need. [docs/cloud.md](docs/cloud.md) explains how a change ships through GitHub Actions and lists the secrets and the owner's standing decisions that every agent keeps. In short: work on your own branch and open a pull request into `live`. Merging it deploys (`.github/workflows/deploy.yml`). Native Android changes ship with the **Release Android** workflow. Never deploy directly from a session, and never touch the live `studio99` database.
+Cloud sessions and fresh clones have everything they need. [docs/cloud.md](docs/cloud.md) explains how a change ships through GitHub Actions and lists the secrets and the owner's standing decisions that every agent keeps. In short: work on your own branch, open a pull request into `live` and merge it as soon as typecheck, build and the tests pass. Every added or removed feature goes live straight away; don't leave the pull request for the owner. Merging deploys (`.github/workflows/deploy.yml`); check that the deploy run passed. Native Android changes ship with the **Release Android** workflow. Never deploy directly from a session, and never touch the live `studio99` database.
 
 ## Checking a change
 

@@ -15,9 +15,11 @@ Phones load the live site, so a web deploy reaches the Android app on its next o
 
 Branches:
 - `live` is the default branch and what is deployed. Every push to it deploys, and cloud sessions start from it.
-- Work happens on feature branches (such as `fluid-interactions`). Cloud agents work on their own branch and open a pull request into `live`.
+- Work happens on feature branches (such as `fluid-interactions`). Agents work on their own branch, open a pull request into `live` and merge it.
 - `main` is no longer used.
-- Merging to `live` is the owner's decision. Agents open the pull request and do not merge it.
+- Every added or removed feature goes live straight away (the owner's decision, 2026-12-10). Once typecheck, build and
+  the tests pass, the agent merges its own pull request into `live` without waiting, then checks that the deploy run
+  passed. Never merge a pull request whose checks are failing.
 
 ## One-time setup (the owner)
 
@@ -70,7 +72,7 @@ reads `AGENTS.md`.
    changes apply on their own. Otherwise press **Sync** after changing the file.
 
 Devin runs `bash scripts/cloud-setup.sh --force` at the start of a session to write `.dev.vars`. It ships by
-opening a pull request into `live`.
+opening a pull request into `live` and merging it.
 
 ### Any other agent
 
@@ -80,7 +82,7 @@ to the test-only connection string, and use `bash scripts/cloud-setup.sh --force
 ### Never give a cloud agent production keys
 
 Do not give any cloud environment `CLOUDFLARE_API_TOKEN` or the live connection string. Cloud sessions ship by
-opening pull requests. GitHub Actions holds the production keys.
+opening pull requests and merging them. GitHub Actions holds the production keys.
 
 ## What a cloud session can and cannot do
 
@@ -88,7 +90,7 @@ Can:
 - `npm run typecheck`, `npm run build`, `npm test` (with `MONGODB_URI`), `npx vitest run test/<file>.test.ts`.
 - `npm run preview` serves the built site and the local Worker on port 5173. `/preview/` shows the employee screens without signing in.
 - `npm run seed:dev` and `npm run sandbox` against the dev and sandbox databases.
-- Push a branch and open a pull request into `live`. Merging it deploys.
+- Push a branch, open a pull request into `live` and merge it once its checks pass. Merging it deploys.
 
 Cannot, by design:
 - Deploy directly, touch the live database or read live backups. Use the workflows, or ask the owner.
@@ -99,6 +101,8 @@ Cannot, by design:
 
 These are the owner's standing decisions:
 
+- Ship at once: merge each feature's pull request into `live` as soon as its checks pass. Don't leave it open for
+  the owner.
 - One address and one sign-in: `dashboard.salon99.studio` with `/login/`. Do not add a second address or a second
   sign-in. Do not redirect `/` on the dashboard host, because the Android app loads `/`. `app.salon99.studio` stays until
   every phone runs 1.25 or later (Team management → App control).
