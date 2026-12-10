@@ -13,7 +13,7 @@ import Icon from '../../components/Icon';
 import PhotoMorph from '../../components/PhotoMorph';
 import { formatClock, formatDate, formatDuration, formatTime, todayLocal } from '../../format';
 import { AddAttendanceDialog, CorrectDialog, type DayData, type Person } from '../admin/Dashboard';
-import { DashHeader, PersonCell, StatePill, StatRow, dayStates, longDate, type DayState } from './parts';
+import { DashHeader, NotStartedNotice, PersonCell, StatePill, StatRow, dayStates, longDate, type DayState } from './parts';
 
 type Filter = 'all' | 'in' | 'late' | 'absent' | 'leave';
 const FILTERS: { value: Filter; label: string }[] = [
@@ -91,7 +91,7 @@ export default function Attendance() {
   const rows = useMemo<Row[]>(() => {
     if (!data) return [];
     const states = dayStates(data);
-    const people: Person[] = [...data.present.map((p) => p.user), ...data.absent, ...(data.onLeave ?? []), ...(data.dayOff ?? [])];
+    const people: Person[] = [...data.present.map((p) => p.user), ...data.absent, ...(data.onLeave ?? []), ...(data.dayOff ?? []), ...(data.notStarted ?? [])];
     const q = query.trim().toLowerCase();
     return people
       .map((person) => ({ person, state: states.get(person.id)! }))
@@ -126,6 +126,7 @@ export default function Attendance() {
         { label: 'On leave', value: s?.onLeave ?? data.onLeave?.length ?? 0 },
         { label: 'No check-out', value: s?.missedCheckout ?? 0, tone: 'bad' },
       ]} />
+      <NotStartedNotice start={data.attendanceStart} date={date} />
       {data.closed && <p className="notice" role="status">Salon closed: {data.closed}. Nobody is counted absent; anyone who came in is still listed with their times.</p>}
       {data.rules && <p className="small muted db-hint">Shift {formatClock(data.rules.shiftStart)}–{formatClock(data.rules.shiftEnd)} · {data.rules.graceMinutes} min grace · times in {data.timezone}{date !== today && ' · the rules that applied on this day'}</p>}
     </>}

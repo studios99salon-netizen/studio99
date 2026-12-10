@@ -9,7 +9,10 @@ import { dateInTimezone } from './geo';
 import { csvCell, jsonBody, text } from './protect';
 import { getPolicy, getTimezone } from './settings';
 import { monthDays } from './calendar';
-import { awayDays, firstDay } from './calendar-data';
+import { awayDays, countsFrom } from './calendar-data';
+import { attendancePay, NO_ATTENDANCE_PAY, type AttendancePay } from './attendance-pay';
+import { dayPay, DEFAULT_PAY_RULES } from '../src/pay-rules';
+import type { Policy } from './settings';
 import { DEMO_DATABASE } from './demo';
 import { database, nowSeconds, type Database, type PayDoc, type TargetDoc, type UserDoc } from './db';
 import { ageOf, type Gender } from '../src/employee-details';
@@ -22,28 +25,45 @@ const toInput = (t: TargetDoc): TargetInput => ({
   label: t.label, targetQuantity: t.target_quantity, completedQuantity: t.completed_quantity, bonusPaise: t.bonus_paise,
 });
 
-export function calculate(month: string, salaryPaise: number, rows: TargetInput[], extra: { deductions?: Deduction[]; paidAt?: number | null; paidMethod?: string | null } = {}): Compensation {
+export function calculate(month: string, salaryPaise: number, rows: TargetInput[], extra: { deductions?: Deduction[]; paidAt?: number | null; paidMethod?: string | null; attendance?: AttendancePay } = {}): Compensation {
   const targets = rows.map((row) => {
     const targetMet = row.completedQuantity >= row.targetQuantity;
     return { ...row, targetMet, earnedBonusPaise: targetMet ? row.bonusPaise : 0 };
   });
   const earnedBonusPaise = targets.reduce((sum, t) => sum + t.earnedBonusPaise, 0);
-  const grossPaise = salaryPaise + earnedBonusPaise;
+  const att = extra.attendance ?? { perDayPaise: Math.round(dayPay(salaryPaise, month, DEFAULT_PAY_RULES)), ...NO_ATTENDANCE_PAY };
+  const grossPaise = salaryPaise + earnedBonusPaise + att.overtimePaise;
   const deductions = extra.deductions ?? [];
   const deductionsPaise = deductions.reduce((sum, d) => sum + d.amountPaise, 0);
   return {
-    month, salaryPaise, targets, targetsMet: targets.filter((t) => t.targetMet).length, earnedBonusPaise, grossPaise,
-    deductions, deductionsPaise, netPaise: Math.max(0, grossPaise - deductionsPaise),
+    month, salaryPaise, targets, targetsMet: targets.filter((t) => t.targetMet).length, earnedBonusPaise,
+    perDayPaise: att.perDayPaise, overtimeMinutes: att.overtimeMinutes, overtimePaise: att.overtimePaise,
+    absentDays: att.absentDays, absencePaise: att.absencePaise, grossPaise,
+    deductions, deductionsPaise, netPaise: Math.max(0, grossPaise - deductionsPaise - att.absencePaise),
     paidAt: extra.paidAt ?? null, paidMethod: extra.paidMethod ?? null,
   };
 }
 
 /** A stored month of pay as the app reads it. */
-export function fromDoc(pay: PayDoc): Compensation {
+export function fromDoc(pay: PayDoc, attendance?: AttendancePay): Compensation {
   return calculate(pay.month, pay.salary_paise, (pay.targets ?? []).map(toInput), {
+    attendance,
     deductions: (pay.deductions ?? []).map((d) => ({ label: d.label, amountPaise: d.amount_paise })),
     paidAt: pay.paid_at ? pay.paid_at * 1000 : null, paidMethod: pay.paid_method ?? null,
   });
+}
+
+/** Stored months of pay with what attendance adds or takes off (overtime, absent days), keyed by person. */
+export async function payWithAttendance(db: Database, policy: Policy, people: Pick<UserDoc, 'id' | 'created_at' | 'joined_on'>[], pays: PayDoc[], month: string) {
+  const today = dateInTimezone(new Date(), policy.timezone);
+  const att = await attendancePay(db, policy, people, month, today, new Map(pays.map((p) => [p.user_id, p.salary_paise])));
+  return new Map(pays.map((p) => [p.user_id, fromDoc(p, att.get(p.user_id))]));
+}
+
+/** One person's stored month of pay with attendance included, or null when it has none. */
+export async function onePay(db: Database, policy: Policy, user: Pick<UserDoc, 'id' | 'created_at' | 'joined_on'> | null, pay: PayDoc | null) {
+  if (!pay || !user) return pay ? fromDoc(pay) : null;
+  return (await payWithAttendance(db, policy, [user], [pay], pay.month)).get(user.id) ?? null;
 }
 
 /** The latest month before `month` that has pay saved for this person, to carry its salary and targets forward. */
@@ -107,10 +127,11 @@ function parseDeductions(value: unknown): Deduction[] {
 async function readCompensation(c: Context<AppEnv>, id: number, withPrevious = false) {
   const month = await selectedMonth(c);
   const db = database(c.env);
-  const pay = await db.employee_pay.findOne({ _id: payId(id, month) });
+  const [user, pay] = await db.batch([db.users.findOne({ _id: id }), db.employee_pay.findOne({ _id: payId(id, month) })]);
   const last = !pay && withPrevious ? await previousPay(db, id, month) : null;
+  const compensation = await onePay(db, await getPolicy(c.env), user, pay);
   c.header('Cache-Control', 'no-store');
-  return c.json({ month, compensation: pay ? fromDoc(pay) : null, ...(withPrevious ? { previous: last ? fromDoc(last) : null } : {}) });
+  return c.json({ month, compensation, ...(withPrevious ? { previous: last ? fromDoc(last) : null } : {}) });
 }
 
 export const compensation = new Hono<AppEnv>();
@@ -167,7 +188,8 @@ compensationAdmin.post('/users/:id/compensation/paid', requireAuth, requireCap('
   const [person, pay] = await db.batch([db.users.findOne({ _id: id }), db.employee_pay.findOne({ _id: payId(id, month) })]);
   if (!person) throw new HTTPException(404, { message: 'Employee not found' });
   if (!pay) throw new HTTPException(409, { message: `Set ${person.name}’s salary for this month before marking it paid.` });
-  const net = fromDoc(pay).netPaise;
+  // The take-home recorded with the payment includes the month's overtime and any absent days taken off.
+  const net = (await onePay(db, await getPolicy(c.env), person, pay))!.netPaise;
   const rupees = `₹${(net / 100).toLocaleString('en-IN')}`;
   await db.batch([
     db.employee_pay.updateOne({ _id: payId(id, month) }, { $set: body.paid
@@ -180,7 +202,7 @@ compensationAdmin.post('/users/:id/compensation/paid', requireAuth, requireCap('
     }),
   ]);
   c.header('Cache-Control', 'no-store');
-  return c.json({ compensation: fromDoc((await db.employee_pay.findOne({ _id: payId(id, month) }))!) });
+  return c.json({ compensation: await onePay(db, await getPolicy(c.env), person, await db.employee_pay.findOne({ _id: payId(id, month) })) });
 });
 
 /**
@@ -225,21 +247,22 @@ compensationAdmin.get('/payroll.csv', requireAuth, requireCap('compensation.mana
   const presentBy = new Map<number, Set<string>>();
   for (const r of records) presentBy.set(r.user_id, (presentBy.get(r.user_id) ?? new Set()).add(r.date));
   const daysOf = (u: (typeof people)[number]) => monthDays(month, today, policy.calendar, {
-    start: firstDay(u, policy.timezone), present: presentBy.get(u.id) ?? new Set(), away: away.get(u.id) ?? new Map(),
+    start: countsFrom(u, policy), present: presentBy.get(u.id) ?? new Set(), away: away.get(u.id) ?? new Map(),
   });
-  const payBy = new Map(pay.map((p) => [p.user_id, fromDoc(p)]));
+  const payBy = await payWithAttendance(db, policy, people, pay, month);
   const siteName = new Map(sites.map((s) => [s.id, s.name]));
   const money = (paise: number | undefined) => (paise === undefined ? '' : (paise / 100).toFixed(2));
   const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
   const lines = [
-    ['Month', 'Name', 'Email', 'Job title', 'Branch', 'Working days', 'Days present', 'Absent days', 'Leave days', 'Work from home days', 'Base salary', 'Bonus earned', 'Gross', 'Deductions', 'Net pay', 'Targets met', 'Targets', 'Deduction details', 'Paid', 'Paid on', 'Payment method'].join(','),
+    ['Month', 'Name', 'Email', 'Job title', 'Branch', 'Working days', 'Days present', 'Absent days', 'Leave days', 'Work from home days', 'Base salary', 'Day’s pay', 'Bonus earned', 'Overtime (h)', 'Overtime pay', 'Gross', 'Deductions', 'Absent days off pay', 'Net pay', 'Targets met', 'Targets', 'Deduction details', 'Paid', 'Paid on', 'Payment method'].join(','),
     ...people.map((u) => {
       const comp = payBy.get(u.id);
       const d = daysOf(u);
       return [
         month, u.name, u.email, u.job_title ?? '', u.site_id === null ? '' : siteName.get(u.site_id) ?? '',
         d.workingDays, d.presentDays, d.absentDays, d.leaveDays, d.remoteDays,
-        money(comp?.salaryPaise), money(comp?.earnedBonusPaise), money(comp?.grossPaise), money(comp?.deductionsPaise), money(comp?.netPaise),
+        money(comp?.salaryPaise), money(comp?.perDayPaise), money(comp?.earnedBonusPaise), comp ? (comp.overtimeMinutes / 60).toFixed(2) : '', money(comp?.overtimePaise),
+        money(comp?.grossPaise), money(comp?.deductionsPaise), money(comp?.absencePaise), money(comp?.netPaise),
         comp ? `${comp.targetsMet} of ${comp.targets.length}` : '',
         comp?.targets.map((t) => `${t.label}: ${t.completedQuantity}/${t.targetQuantity}`).join('; ') ?? '',
         comp?.deductions.map((d) => `${d.label}: ${money(d.amountPaise)}`).join('; ') ?? '',
@@ -271,8 +294,8 @@ export function ageOn(u: Pick<UserDoc, 'date_of_birth' | 'birth_year'>, today: s
  */
 compensationAdmin.get('/employees', requireAuth, requireCap('compensation.manage'), async (c) => {
   const month = await selectedMonth(c);
-  const timezone = await getTimezone(c.env);
-  const today = dateInTimezone(new Date(), timezone);
+  const policy = await getPolicy(c.env);
+  const today = dateInTimezone(new Date(), policy.timezone);
   const db = database(c.env);
   const [people, pay, sites, days] = await db.batch([
     db.users.find({}, { sort: { active: -1, name: 1 }, nocase: true }),
@@ -283,13 +306,12 @@ compensationAdmin.get('/employees', requireAuth, requireCap('compensation.manage
       { $group: { _id: '$user_id', n: { $sum: 1 } } },
     ]),
   ]);
-  const payBy = new Map(pay.map((p) => [p.user_id, p]));
+  const payBy = await payWithAttendance(db, policy, people, pay, month);
   const siteName = new Map(sites.map((s) => [s.id, s.name]));
   const daysBy = new Map(days.map((d) => [d._id, d.n]));
 
   const employees = people.map((u) => {
-    const p = payBy.get(u.id);
-    const comp = p ? fromDoc(p) : null;
+    const comp = payBy.get(u.id) ?? null;
     return {
       id: u.id, name: u.name, email: u.email, username: u.username ?? null, phone: u.phone ?? '', role: u.role, active: !!u.active,
       branch: u.site_id === null ? null : siteName.get(u.site_id) ?? null,
@@ -304,7 +326,7 @@ compensationAdmin.get('/employees', requireAuth, requireCap('compensation.manage
   const active = employees.filter((e) => e.active);
   c.header('Cache-Control', 'no-store');
   return c.json({
-    month, today, employees,
+    month, today, employees, attendanceStart: policy.attendanceStart, pay: policy.pay, fullDayMinutes: policy.rules.fullDayMinutes,
     totals: {
       people: active.length,
       payrollPaise: active.reduce((n, e) => n + (e.compensation?.grossPaise ?? 0), 0),
@@ -314,6 +336,8 @@ compensationAdmin.get('/employees', requireAuth, requireCap('compensation.manage
       withoutPay: active.filter((e) => !e.compensation).length,
       deductionsPaise: active.reduce((n, e) => n + (e.compensation?.deductionsPaise ?? 0), 0),
       netPaise: active.reduce((n, e) => n + (e.compensation?.netPaise ?? 0), 0),
+      overtimePaise: active.reduce((n, e) => n + (e.compensation?.overtimePaise ?? 0), 0),
+      absencePaise: active.reduce((n, e) => n + (e.compensation?.absencePaise ?? 0), 0),
       paid: active.filter((e) => e.compensation?.paidAt).length,
       withPay: active.filter((e) => e.compensation).length,
     },

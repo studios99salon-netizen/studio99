@@ -2,12 +2,20 @@
 import { env } from 'cloudflare:test';
 import { database, newUser } from '../worker/db';
 import { AUTO } from '../worker/mongo';
+import { forgetPolicy } from '../worker/settings';
 import type { Role } from '../worker/types';
 
 export const db = () => database(env);
 
-/** Empties every collection; each test starts from nothing. */
-export const resetDb = () => db().reset();
+/**
+ * Empties every collection; each test starts from nothing, except that attendance has started (long ago), as on a
+ * running salon. A test of the "not started" state clears it through the settings API.
+ */
+export async function resetDb() {
+  await db().reset();
+  await db().settings.replaceOne({ _id: 'attendance_start' }, { value: '2000-01-01' }, { upsert: true });
+  forgetPolicy();
+}
 
 export async function insertUser(f: { email: string; hash: string; salt: string; role?: Role; siteId?: number | null; name?: string }) {
   const { insertedId } = await db().users.insertOne(newUser({

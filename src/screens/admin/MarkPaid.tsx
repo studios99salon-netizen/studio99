@@ -33,8 +33,10 @@ export default function MarkPaid({ person, comp, onClose, onSaved }: {
       <div className="section-heading"><h2>{paid ? 'Mark as not paid' : 'Mark as paid'}</h2><button type="button" className="icon-button" disabled={busy} onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
       <p>{person.name} · {monthName(comp.month)}</p>
       <dl className="db-facts">
+        {comp.overtimePaise > 0 && <><dt>Overtime</dt><dd className="db-num">+{inr.format(comp.overtimePaise / 100)}</dd></>}
         <dt>Gross</dt><dd className="db-num">{inr.format(comp.grossPaise / 100)}</dd>
         {comp.deductionsPaise > 0 && <><dt>Deductions</dt><dd className="db-num">−{inr.format(comp.deductionsPaise / 100)}</dd></>}
+        {comp.absencePaise > 0 && <><dt>Absent · {comp.absentDays === 1 ? '1 day' : `${comp.absentDays} days`}</dt><dd className="db-num">−{inr.format(comp.absencePaise / 100)}</dd></>}
         <dt>Take-home</dt><dd className="db-num"><b>{inr.format(comp.netPaise / 100)}</b></dd>
       </dl>
       {paid ? <p className="muted small">Marked paid on {new Date(comp.paidAt!).toLocaleDateString([], { day: 'numeric', month: 'long' })}{comp.paidMethod && ` by ${comp.paidMethod.toLowerCase()}`}. Take the mark off if it was recorded by mistake.</p>

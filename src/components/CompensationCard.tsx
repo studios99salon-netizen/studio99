@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import useSWR from 'swr';
 import type { CompensationResponse } from '../compensation';
+import { formatDuration } from '../format';
 
 const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
 const quantity = new Intl.NumberFormat('en-IN');
@@ -12,6 +13,7 @@ const sample: CompensationResponse = {
   month: '2026-01',
   compensation: {
     month: '2026-01', salaryPaise: 2_800_000, targetsMet: 1, earnedBonusPaise: 50_000, grossPaise: 2_850_000,
+    perDayPaise: 93_333, overtimeMinutes: 0, overtimePaise: 0, absentDays: 0, absencePaise: 0,
     deductions: [{ label: 'Salary advance', amountPaise: 200_000 }], deductionsPaise: 200_000, netPaise: 2_650_000, paidAt: null, paidMethod: null,
     targets: [
       { label: 'Client appointments', targetQuantity: 40, completedQuantity: 32, bonusPaise: 300_000, targetMet: false, earnedBonusPaise: 0 },
@@ -41,9 +43,11 @@ export default function CompensationCard({ preview }: { preview: boolean }) {
         <dl className="pay-figures">
           <div><dt>Base salary</dt><dd>{rupees(record.salaryPaise)}</dd></div>
           <div><dt>Bonus earned</dt><dd>{rupees(record.earnedBonusPaise)}</dd></div>
+          {record.overtimePaise > 0 && <div><dt>Overtime · {formatDuration(record.overtimeMinutes)}</dt><dd>{rupees(record.overtimePaise)}</dd></div>}
           <div><dt>Gross total</dt><dd>{rupees(record.grossPaise)}</dd></div>
           {record.deductionsPaise > 0 && <div><dt>Deductions</dt><dd>−{rupees(record.deductionsPaise)}</dd></div>}
-          {record.deductionsPaise > 0 && <div><dt>Take-home</dt><dd>{rupees(record.netPaise)}</dd></div>}
+          {record.absencePaise > 0 && <div><dt>Absent · {record.absentDays === 1 ? '1 day' : `${record.absentDays} days`}</dt><dd>−{rupees(record.absencePaise)}</dd></div>}
+          {(record.deductionsPaise > 0 || record.absencePaise > 0) && <div><dt>Take-home</dt><dd>{rupees(record.netPaise)}</dd></div>}
         </dl>
         {record.deductions.length > 0 && <p className="muted small">Taken off: {record.deductions.map((d) => `${d.label} ${rupees(d.amountPaise)}`).join(' · ')}</p>}
         <p className="small">{record.paidAt

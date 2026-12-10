@@ -15,7 +15,8 @@ import { createForward, isCompanyAddress, mailboxState, mailDomain, mailInfo } f
 import { csvCell, jsonBody, positiveId, text } from './protect';
 import { wholeNumber } from './compensation';
 import { evaluateDay, shiftDate, validateRules, zonedEpoch } from './rules';
-import { forgetPolicy, getPolicy, rulesFor } from './settings';
+import { attendanceCounts, forgetPolicy, getPolicy, rulesFor } from './settings';
+import { validatePayRules } from '../src/pay-rules';
 import { addDays, closedReason, dayBounds, validateCalendar, withPeriod } from './calendar';
 import { byId, database, newUser, nowSeconds, presentConsent, type Database, type FaceDoc, type UserDoc } from './db';
 import { isDuplicate, type Doc, type Op } from './mongo';
@@ -442,13 +443,14 @@ admin.delete('/sites/:id', requireCap('sites.manage'), async (c) => {
 // ---- Settings: timezone and attendance rules ----
 const presentSettings = (policy: Awaited<ReturnType<typeof getPolicy>>) => ({
   timezone: policy.timezone, rules: policy.rules, calendar: policy.calendar,
+  attendanceStart: policy.attendanceStart, pay: policy.pay,
   // When each set of rules took effect, newest first, so the owner can see why an old day reads as it does.
   rulesHistory: [...policy.history].reverse(),
 });
 admin.get('/settings', requireCap('team.view'), async (c) => c.json(presentSettings(await getPolicy(c.env))));
 
 admin.put('/settings', requireCap('settings.manage'), async (c) => {
-  const b = await jsonBody<{ timezone: string; rules: Record<string, unknown>; effectiveFrom: string; calendar: unknown }>(c);
+  const b = await jsonBody<{ timezone: string; rules: Record<string, unknown>; effectiveFrom: string; calendar: unknown; attendanceStart: string | null; pay: unknown }>(c);
   const before = await getPolicy(c.env);
   const db = database(c.env);
   const stmts: Op<unknown>[] = [];
@@ -479,11 +481,28 @@ admin.put('/settings', requireCap('settings.manage'), async (c) => {
     stmts.push(db.settings.replaceOne({ _id: 'calendar' }, { value: JSON.stringify(calendar) }, { upsert: true }));
     after.calendar = calendar;
   }
+  if (b.attendanceStart !== undefined) {
+    // null (or '') means attendance has not started: nobody is absent and pay ignores attendance until it does.
+    const start = b.attendanceStart === null || b.attendanceStart === '' ? null : String(b.attendanceStart);
+    const today = dateInTimezone(new Date(), before.timezone);
+    if (start !== null && !isValidDate(start)) bad('Choose the day attendance starts');
+    if (start !== null && (start < addDays(today, -400) || start > addDays(today, 365))) bad('Attendance can start at most a year before or after today');
+    stmts.push(db.settings.replaceOne({ _id: 'attendance_start' }, { value: start ?? '' }, { upsert: true }));
+    after.attendanceStart = start;
+  }
+  if (b.pay !== undefined) {
+    let pay;
+    try { pay = validatePayRules(b.pay, before.pay); } catch (e) { bad((e as Error).message); }
+    stmts.push(db.settings.replaceOne({ _id: 'pay_rules' }, { value: JSON.stringify(pay) }, { upsert: true }));
+    after.pay = pay;
+  }
   if (!stmts.length) bad('Nothing to save');
   stmts.push(audit(db, c.get('user'), {
     action: 'settings.update', entity: 'settings',
-    summary: [after.timezone && `Timezone set to ${after.timezone}`, after.rules && `Attendance rules updated from ${after.effectiveFrom}`, after.calendar && 'Days off and holidays updated'].filter(Boolean).join('; '),
-    before: { timezone: before.timezone, rules: before.rules, calendar: before.calendar }, after,
+    summary: [after.timezone && `Timezone set to ${after.timezone}`, after.rules && `Attendance rules updated from ${after.effectiveFrom}`, after.calendar && 'Days off and holidays updated',
+      after.attendanceStart !== undefined && (after.attendanceStart ? `Attendance counts from ${after.attendanceStart}` : 'Attendance marked as not started'),
+      after.pay && 'Pay and overtime rules updated'].filter(Boolean).join('; '),
+    before: { timezone: before.timezone, rules: before.rules, calendar: before.calendar, attendanceStart: before.attendanceStart, pay: before.pay }, after,
   }));
   await db.batch(stmts);
   forgetPolicy();
@@ -524,15 +543,18 @@ admin.get('/attendance', requireCap('team.view'), async (c) => {
   const away = new Map<number, 'leave' | 'remote'>();
   for (const r of leave) if (away.get(r.user_id) !== 'leave') away.set(r.user_id, r.type as 'leave' | 'remote'); // leave wins over remote
   const closed = closedReason(date, policy.calendar);
+  // Before attendance starts nobody is absent or off: everyone not in has simply not started.
+  const started = attendanceCounts(policy, date);
   const notIn = users.filter((u) => !presentIds.has(u.id)).map((u) => ({ id: u.id, name: u.name, email: u.email, username: u.username ?? null }));
   // On a weekly day off or a holiday nobody is absent: everyone not in is simply off.
-  const absent = closed ? [] : notIn.filter((u) => !away.has(u.id));
-  const dayOff = closed ? notIn.filter((u) => !away.has(u.id)) : [];
+  const absent = closed || !started ? [] : notIn.filter((u) => !away.has(u.id));
+  const dayOff = closed && started ? notIn.filter((u) => !away.has(u.id)) : [];
+  const notStarted = started ? [] : notIn.filter((u) => !away.has(u.id));
   const onLeave = notIn.filter((u) => away.has(u.id)).map((u) => ({ ...u, type: away.get(u.id)! }));
   return c.json({
-    date, timezone: policy.timezone, rules: rulesFor(policy, date), closed, present, absent, onLeave, dayOff,
+    date, timezone: policy.timezone, rules: rulesFor(policy, date), closed, present, absent, onLeave, dayOff, notStarted, attendanceStart: policy.attendanceStart,
     summary: {
-      present: present.length, absent: absent.length, onLeave: onLeave.length, dayOff: dayOff.length,
+      present: present.length, absent: absent.length, onLeave: onLeave.length, dayOff: dayOff.length, notStarted: notStarted.length,
       late: present.filter((p) => p.record.status.late).length,
       missedCheckout: present.filter((p) => p.record.status.missedCheckout).length,
     },

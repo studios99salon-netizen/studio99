@@ -15,7 +15,7 @@ import MarkPaid from '../admin/MarkPaid';
 import AddEmployeesDialog from './AddEmployees';
 import { profileHref } from './EmployeeProfile';
 import { AddPersonDialog } from './People';
-import { DashHeader, PersonCell, Progress, StatePill, StatRow, dayStates, monthLabel, percent, quantity, rupees, type DayState } from './parts';
+import { AbsenceFact, DashHeader, NotStartedNotice, OvertimeFact, PersonCell, Progress, StatePill, StatRow, dayStates, monthLabel, percent, quantity, rupees, type DayState } from './parts';
 
 type Sort = 'name' | 'salary' | 'progress' | 'present';
 const SORTS: { value: Sort; label: string }[] = [
@@ -73,8 +73,11 @@ function EmployeePanel({ e, state, timezone, onPay, onPaid, onDetails, onClose }
     {comp ? <dl className="db-facts">
       <dt>Base salary</dt><dd className="db-num">{rupees(comp.salaryPaise)}</dd>
       <dt>Bonus earned</dt><dd className="db-num">{rupees(comp.earnedBonusPaise)}</dd>
+      <OvertimeFact comp={comp} />
       <dt>Gross</dt><dd className="db-num">{rupees(comp.grossPaise)}</dd>
       {comp.deductions.map((d, i) => <Fragment key={i}><dt>{d.label}</dt><dd className="db-num">−{rupees(d.amountPaise)}</dd></Fragment>)}
+      <AbsenceFact comp={comp} />
+      <dt>Day’s pay</dt><dd className="db-num">{rupees(comp.perDayPaise)}</dd>
       <dt>Take-home</dt><dd className="db-num"><b>{rupees(comp.netPaise)}</b></dd>
       <dt>Paid</dt><dd>{comp.paidAt ? <>Yes · {new Date(comp.paidAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}{comp.paidMethod && ` · ${comp.paidMethod}`}</> : 'Not yet'} · <button className="link inline" onClick={onPaid}>{comp.paidAt ? 'Undo' : 'Mark paid'}</button></dd>
     </dl> : <p className="muted small">No salary set for this month.</p>}
@@ -168,9 +171,10 @@ export default function Employees() {
       <button className="cb-link" disabled={working === 'carry'} onClick={() => void carryForward()}>{working === 'carry' ? 'Copying…' : 'Copy last month’s pay and targets'}</button>
     </p>}
     {error && <div className="error" role="alert">{error.message}<button className="link" onClick={() => void mutate()}>Try again</button></div>}
+    {data && <NotStartedNotice start={data.attendanceStart} date={data.today} />}
     {t && <StatRow label="Team totals" stats={[
       { label: 'Employees', value: t.people },
-      { label: 'Take-home payroll', value: rupees(t.netPaise), tone: 'accent', note: `${rupees(t.payrollPaise)} with bonus${t.deductionsPaise ? ` − ${rupees(t.deductionsPaise)} deductions` : ''}` },
+      { label: 'Take-home payroll', value: rupees(t.netPaise), tone: 'accent', note: `${rupees(t.payrollPaise)} with bonus${t.overtimePaise ? ' and overtime' : ''}${t.deductionsPaise + t.absencePaise ? ` − ${rupees(t.deductionsPaise + t.absencePaise)} deductions` : ''}` },
       { label: 'Paid', value: `${t.paid} of ${t.withPay}`, tone: t.withPay && t.paid === t.withPay ? 'ok' : 'neutral', note: t.withPay ? (t.paid === t.withPay ? 'Everyone with pay is paid' : `${t.withPay - t.paid} still to pay`) : 'No pay set yet' },
       { label: 'Sales target', value: `${percent(t.completedQuantity, t.targetQuantity)}%`, tone: 'accent', note: `${quantity.format(t.completedQuantity)} of ${quantity.format(t.targetQuantity)} done` },
     ]} />}
