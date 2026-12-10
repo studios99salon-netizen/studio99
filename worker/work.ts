@@ -151,9 +151,21 @@ work.patch('/tasks/:id', async (c) => {
   const b = await jsonBody<{ status: string }>(c);
   if (!oneOf(TASK_STATUSES, b.status)) bad('Unknown task status');
   const id = idParam(c.req.param('id'));
+  const me = c.get('user');
   const db = database(c.env);
-  const res = await db.tasks.updateOne({ _id: id, assignee_id: c.get('user').id }, { $set: { status: b.status, updated_at: nowSeconds() } });
-  const task = res.changes ? await oneTask(db, { _id: id, assignee_id: c.get('user').id }) : null;
+  const assigned = { _id: id, assignee_id: me.id };
+  const before = await db.tasks.findOne(assigned);
+  if (!before) throw new HTTPException(404, { message: 'Task not found' });
+  try {
+    await db.batch([
+      db.tasks.updateOne(assigned, { $set: { status: b.status, updated_at: nowSeconds() } }).require(),
+      audit(db, me, { action: 'task.update', entity: 'task', entityId: id, summary: `Updated status of task “${before.title}”`, after: { status: b.status } }),
+    ]);
+  } catch (err) {
+    if (err instanceof BatchAborted) throw new HTTPException(404, { message: 'Task not found' });
+    throw err;
+  }
+  const task = await oneTask(db, assigned);
   if (!task) throw new HTTPException(404, { message: 'Task not found' });
   return c.json({ task: presentTask(task) });
 });

@@ -9,7 +9,7 @@ import { database, nowSeconds, type ChangeDoc, type Database, type FreezeDoc } f
 import { isSecretMark, JOURNALED, redact, SECRET_FIELDS } from './journal';
 import { AUTO, type Doc, type Filter, type Op } from './mongo';
 import { jsonBody } from './protect';
-import { forgetPolicy } from './settings';
+import { forgetPolicy, getTimezone } from './settings';
 import type { AppEnv } from './types';
 
 export const history = new Hono<AppEnv>();
@@ -53,10 +53,13 @@ history.get('/history', requireCap('audit.view'), async (c) => {
   if (Number.isSafeInteger(actorId) && actorId > 0) filter.actor_id = actorId;
   if (q.batch && /^[0-9a-f-]{36}$/.test(q.batch)) filter.batch = q.batch;
   if (q.before && /^\d{13}-\d{4}-[0-9a-f]{6}$/.test(q.before)) filter._id = { $lt: q.before };
-  const rows = await database(c.env).change_log.find(filter, { sort: { _id: -1 }, limit: PAGE + 1 });
+  const [rows, timezone] = await Promise.all([
+    database(c.env).change_log.find(filter, { sort: { _id: -1 }, limit: PAGE + 1 }),
+    getTimezone(c.env),
+  ]);
   const page = rows.slice(0, PAGE);
   c.header('Cache-Control', 'no-store');
-  return c.json({ changes: page.map(presentChange), next: rows.length > PAGE ? page[page.length - 1]._id : null });
+  return c.json({ changes: page.map(presentChange), timezone, next: rows.length > PAGE ? page[page.length - 1]._id : null });
 });
 
 // ---------------------------------------------------------------------------------------------------------------

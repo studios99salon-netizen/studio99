@@ -6,6 +6,7 @@ import useSWRInfinite from 'swr/infinite';
 import { ApiError, api, type AdminUser, type AuditEntry } from '../../api';
 import Dialog from '../../components/Dialog';
 import Icon from '../../components/Icon';
+import { formatJournalTime } from '../../format';
 import { DashHeader, Section, StatRow } from './parts';
 
 /** One record change from the journal (worker/journal.ts): the whole record before and after. */
@@ -35,10 +36,10 @@ const when = (ms: number) => new Date(ms).toLocaleString([], { day: 'numeric', m
 const humanize = (field: string) => (field.charAt(0).toUpperCase() + field.slice(1)).replace(/_/g, ' ').replace(/\bid\b/, 'ID');
 
 /** A field value as a person reads it: times as dates, hidden secrets as words, nothing as a dash. */
-function value(field: string, v: unknown): string {
+function value(field: string, v: unknown, timezone: string): string {
   if (v === null || v === undefined || v === '') return '—';
   if (typeof v === 'string' && v.startsWith('secret:')) return `Hidden · ${v.slice(7, 11)}`;
-  if (typeof v === 'number' && /_at$/.test(field) && v > 1e9) return when(v > 1e12 ? v : v * 1000);
+  if (typeof v === 'number' && /_at$/.test(field) && v > 1e9) return formatJournalTime(v > 1e12 ? v : v * 1000, timezone);
   if (typeof v === 'boolean') return v ? 'Yes' : 'No';
   if (typeof v === 'object') return JSON.stringify(v);
   return String(v);
@@ -47,7 +48,7 @@ function value(field: string, v: unknown): string {
 const OP_LABEL: Record<Change['op'], string> = { insert: 'Created', update: 'Changed', delete: 'Deleted' };
 const OP_TONE: Record<Change['op'], string> = { insert: 'green', update: 'accent', delete: 'red' };
 
-function Diff({ change, all }: { change: Change; all?: boolean }) {
+function Diff({ change, timezone, all }: { change: Change; timezone: string; all?: boolean }) {
   const fields = all ? [...new Set([...Object.keys(change.before ?? {}), ...Object.keys(change.after ?? {})])].filter((f) => f !== '_id') : change.fields;
   if (!fields.length) return <p className="muted small">No field values changed.</p>;
   return <dl className="db-diff">
@@ -55,8 +56,8 @@ function Diff({ change, all }: { change: Change; all?: boolean }) {
       const changed = change.fields.includes(f);
       return <div key={f} className={changed ? 'changed' : ''}>
         <dt>{humanize(f)}</dt>
-        {change.op !== 'insert' && <dd className="before"><span className="sr-only">Before: </span>{value(f, change.before?.[f])}</dd>}
-        {change.op !== 'delete' && <dd className="after"><span className="sr-only">After: </span>{value(f, change.after?.[f])}</dd>}
+        {change.op !== 'insert' && <dd className="before"><span className="sr-only">Before: </span>{value(f, change.before?.[f], timezone)}</dd>}
+        {change.op !== 'delete' && <dd className="after"><span className="sr-only">After: </span>{value(f, change.after?.[f], timezone)}</dd>}
       </div>;
     })}
   </dl>;
@@ -194,7 +195,7 @@ function FreezeList({ freezes, onDone }: { freezes: Freeze[] | undefined; onDone
 /** Side panel for an activity entry: the record changes it saved, with undo for the lot. */
 function ActivityPanel({ entry, onClose, onUndo }: { entry: AuditEntry; onClose: () => void; onUndo: (title: string, path: string) => void }) {
   const batch = entry.batch;
-  const { data, error } = useSWR<{ changes: Change[] }, Error>(batch ? `/api/admin/history?batch=${batch}` : null);
+  const { data, error } = useSWR<ChangePage, Error>(batch ? `/api/admin/history?batch=${batch}` : null);
   const changes = data?.changes ?? [];
   return <aside className="db-panel" aria-label="Activity details">
     <div className="db-panel-head"><span><b>{entry.summary}</b><span className="muted small" style={{ display: 'block' }}>{entry.actor} · {when(entry.at)}</span></span>
@@ -206,24 +207,24 @@ function ActivityPanel({ entry, onClose, onUndo }: { entry: AuditEntry; onClose:
       : !changes.length ? <p className="muted small">This action did not change any stored record{entry.action.startsWith('auth.') ? ' (sign-ins are kept here, in the activity log)' : ''}.</p>
       : changes.map((c) => <div key={c.id} className="db-change">
           <p><span className={`pill ${OP_TONE[c.op]}`}>{OP_LABEL[c.op]}</span> {c.label} #{c.docId}</p>
-          <Diff change={c} />
+          <Diff change={c} timezone={data.timezone} />
         </div>)}
     {changes.length > 0 && <button className="btn secondary compact" onClick={() => onUndo('Undo this action', `/api/admin/history/batch/${batch}/undo`)}><Icon name="history" size={16} />Undo this action</button>}
     <p className="muted small db-panel-note">{entry.action} · #{entry.id}</p>
   </aside>;
 }
 
-function ChangePanel({ change, onClose, onUndo, onFreeze, onRecord }: {
-  change: Change; onClose: () => void; onUndo: (title: string, path: string) => void; onFreeze: (p: FreezePreset) => void; onRecord: () => void;
+function ChangePanel({ change, timezone, onClose, onUndo, onFreeze, onRecord }: {
+  change: Change; timezone: string; onClose: () => void; onUndo: (title: string, path: string) => void; onFreeze: (p: FreezePreset) => void; onRecord: () => void;
 }) {
   const [all, setAll] = useState(false);
   return <aside className="db-panel" aria-label="Record change details">
     <div className="db-panel-head"><span><b><span className={`pill ${OP_TONE[change.op]}`}>{OP_LABEL[change.op]}</span> {change.label} #{change.docId}</b>
-      <span className="muted small" style={{ display: 'block' }}>{change.actor} · {when(change.at)}</span></span>
+      <span className="muted small" style={{ display: 'block' }}>{change.actor} · {formatJournalTime(change.at, timezone)}</span></span>
       <button className="icon-button" onClick={onClose} aria-label="Close"><Icon name="close" size={18} /></button></div>
     <div className="db-diff-head"><h3 className="db-subhead">{change.op === 'update' ? 'Before → after' : change.op === 'insert' ? 'Created with' : 'Held before deletion'}</h3>
       <button className="link" onClick={() => setAll((v) => !v)} aria-pressed={all}>{all ? 'Changed fields only' : 'All fields'}</button></div>
-    <Diff change={change} all={all} />
+    <Diff change={change} timezone={timezone} all={all} />
     <div className="db-panel-actions">
       <button className="btn secondary compact" onClick={() => onUndo('Undo this change', `/api/admin/history/${change.id}/undo`)}><Icon name="history" size={16} />Undo</button>
       <button className="btn secondary compact" onClick={onRecord}><Icon name="clipboard" size={16} />Record history</button>
@@ -238,7 +239,7 @@ function ChangePanel({ change, onClose, onUndo, onFreeze, onRecord }: {
 }
 
 interface AuditPage { entries: AuditEntry[]; next: number | null }
-interface ChangePage { changes: Change[]; next: string | null }
+interface ChangePage { changes: Change[]; timezone: string; next: string | null }
 
 export default function History() {
   const [view, setView] = useState<View>('activity');
@@ -275,6 +276,7 @@ export default function History() {
   const list = view === 'changes' ? changes : audit;
   const auditRows = audit.data?.flatMap((p) => p.entries) ?? [];
   const changeRows = changes.data?.flatMap((p) => p.changes) ?? [];
+  const journalTimezone = changes.data?.[0]?.timezone;
   const more = view === 'changes' ? changes.data?.[changes.data.length - 1]?.next != null : audit.data?.[audit.data.length - 1]?.next != null;
   const loading = !list.data && !list.error;
   const panelOpen = (view === 'changes' && openChange) || (view !== 'changes' && openAudit);
@@ -334,7 +336,7 @@ export default function History() {
               </button></th>
               <td><span className="db-status"><span className={`pill ${OP_TONE[c.op]}`}>{OP_LABEL[c.op]}</span>{c.op === 'update' && <span className="muted small">{c.fields.map(humanize).join(', ')}</span>}</span></td>
               <td>{c.actor}</td>
-              <td>{when(c.at)}</td>
+              <td>{journalTimezone ? formatJournalTime(c.at, journalTimezone) : '—'}</td>
             </tr>) : auditRows.map((e) => <tr key={e.id} className={openAudit?.id === e.id ? 'selected' : ''}>
               <th scope="row"><button className="db-row-button" aria-expanded={openAudit?.id === e.id} onClick={() => setOpenAudit(openAudit?.id === e.id ? null : e)}>
                 <span className="db-history-what">{e.action === 'auth.failed' && <span className="pill red">Failed</span>}<span>{e.summary}{e.reason && <span className="muted small"> · “{e.reason}”</span>}</span></span>
@@ -348,7 +350,7 @@ export default function History() {
         {more && <button className="btn secondary compact load-more" disabled={list.isValidating} onClick={() => void list.setSize(list.size + 1)}>{list.isValidating ? 'Loading…' : 'Show older'}</button>}
       </div>
       {view !== 'changes' && openAudit && <ActivityPanel key={openAudit.id} entry={openAudit} onClose={() => setOpenAudit(null)} onUndo={(title, path) => { setNotice(null); setUndo({ title, path }); }} />}
-      {view === 'changes' && openChange && <ChangePanel key={openChange.id} change={openChange} onClose={() => setOpenChange(null)}
+      {view === 'changes' && openChange && journalTimezone && <ChangePanel key={openChange.id} change={openChange} timezone={journalTimezone} onClose={() => setOpenChange(null)}
         onUndo={(title, path) => { setNotice(null); setUndo({ title, path }); }}
         onFreeze={(p) => { setNotice(null); setFreezing(p); }}
         onRecord={() => { setRecord({ collection: openChange.collection, docId: openChange.docId, label: `${openChange.label} #${openChange.docId}` }); setOpenChange(null); }} />}
