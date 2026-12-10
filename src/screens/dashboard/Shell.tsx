@@ -53,7 +53,7 @@ function Canvas({ children }: { children: ReactNode }) {
 
 /** The shell's own outline while the session loads: the header row, a title and the four figure tiles. */
 function ShellSkeleton() {
-  return <div className="mx-auto w-full max-w-[100rem] px-4 pt-[calc(16px+env(safe-area-inset-top))] sm:px-6 lg:pl-[104px] lg:pr-7 lg:pt-[22px]" role="status" aria-label="Loading the dashboard">
+  return <div className="mx-auto w-full max-w-[100rem] pl-[var(--page-start)] pr-[var(--page-end)] pt-[calc(16px+var(--safe-top))] lg:pl-[104px] lg:pr-7 lg:pt-[22px]" role="status" aria-label="Loading the dashboard">
     <div className="grid gap-4" aria-hidden="true">
       <div className="flex items-center gap-5">
         <Skeleton className="sk-line" style={{ width: 110, height: 24 }} />
@@ -105,9 +105,9 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
     <div data-theme="light" className="cb relative isolate w-full min-w-0 overflow-x-clip lg:h-[100dvh] lg:overflow-hidden">
       <div className="relative mx-auto flex w-full max-w-[100rem] flex-col lg:h-full">
         {/* The dock: a white pill at the left edge on wide screens, a bar at the bottom on phones. */}
-        <div className="fixed inset-x-0 bottom-[max(12px,env(safe-area-inset-bottom))] z-40 flex justify-center lg:absolute lg:inset-x-auto lg:bottom-0 lg:left-5 lg:top-0 lg:items-center">
+        <div className="cb-floating-dock pointer-events-none fixed right-[var(--safe-right)] bottom-[calc(12px+var(--safe-bottom))] left-[var(--safe-left)] z-40 flex justify-center px-2 lg:absolute lg:right-auto lg:bottom-0 lg:left-5 lg:top-0 lg:items-center lg:px-0">
           <m.nav aria-label="Team tools" data-tour="dash-dock"
-            className="relative flex gap-1 rounded-full bg-[var(--cb-dock)] p-1.5 text-[var(--cb-on-dock)] shadow-[var(--cb-shadow-pop)] max-[375px]:gap-0 max-[375px]:px-1 lg:flex-col lg:p-2"
+            className="cb-noscroll pointer-events-auto relative flex max-w-full gap-1 rounded-full bg-[var(--cb-dock)] p-1.5 text-[var(--cb-on-dock)] shadow-[var(--cb-shadow-pop)] max-[375px]:gap-0 max-[375px]:px-1 max-lg:overflow-x-auto max-lg:overscroll-x-contain lg:flex-col lg:p-2"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DUR.base, ease: EXPO }}>
             {TEAM_TOOLS.map((t) => <Link key={t.href} href={t.href}
               aria-current={same(pathname, t.href) ? 'page' : undefined} aria-label={t.label} className="cb-dock-btn">
@@ -116,7 +116,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
             <button type="button" className="cb-dock-btn" onClick={() => startTour('dashboard')} aria-label="Take the tour">
               <CircleHelp size={18} aria-hidden="true" /><span className="cb-tipr">Take the tour</span>
             </button>
-            <span className="mx-1 my-2.5 w-px bg-[var(--cb-line-2)] max-[375px]:mx-0 lg:mx-2.5 lg:my-1 lg:h-px lg:w-auto" aria-hidden="true" />
+            <span className="mx-1 my-2.5 w-px shrink-0 bg-[var(--cb-line-2)] max-[375px]:mx-0 lg:mx-2.5 lg:my-1 lg:h-px lg:w-auto" aria-hidden="true" />
             <button type="button" className="cb-dock-btn" onClick={() => void logout()} aria-label="Sign out">
               <LogOut size={18} aria-hidden="true" /><span className="cb-tipr">Sign out</span>
             </button>
@@ -124,7 +124,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
         </div>
 
         {/* Top bar: the mark, the pages and who is signed in. */}
-        <m.header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-3 px-4 pb-3 pt-[calc(16px+env(safe-area-inset-top))] sm:px-6 lg:grid-cols-[auto_1fr_auto] lg:gap-5 lg:pb-5 lg:pl-[104px] lg:pr-7 lg:pt-[22px]"
+        <m.header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-3 pb-3 pl-[var(--page-start)] pr-[var(--page-end)] pt-[calc(16px+var(--safe-top))] lg:grid-cols-[auto_1fr_auto] lg:gap-5 lg:pb-5 lg:pl-[104px] lg:pr-7 lg:pt-[22px]"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DUR.base, ease: EXPO }}>
           <Link href={DASHBOARD} className="inline-flex min-w-0 items-center gap-3 rounded-[14px]" aria-label="Studio 99 dashboard">
             <span className="grid min-w-0 leading-[1.2]">
@@ -149,7 +149,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
         {/* Keyed by page, so a navigation swaps the whole <main>: the header and dock stay still while the old page
             fades out and the new one fades in (corbel.css). A fresh <main> also starts scrolled to the top. */}
         <ViewTransition key={pathname} enter="dash-in" exit="dash-out" default="none">
-          <main className="cb-scroll min-w-0 flex-1 px-4 pb-[120px] sm:px-6 lg:overflow-y-auto lg:pb-10 lg:pl-[104px] lg:pr-7">
+          <main className="cb-scroll min-w-0 flex-1 pb-[calc(120px+var(--safe-bottom))] pl-[var(--page-start)] pr-[var(--page-end)] lg:overflow-y-auto lg:pb-10 lg:pl-[104px] lg:pr-7">
             {children}
           </main>
         </ViewTransition>

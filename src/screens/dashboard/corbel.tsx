@@ -14,6 +14,7 @@ import {
 import { AnimatePresence, animate, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform } from 'motion/react';
 import * as m from 'motion/react-m';
 import { ArrowRight, ArrowUp, Info } from 'lucide-react';
+import { tabScrollTarget } from './tab-scroll';
 
 /*
  * Motion vocabulary, the same as corbel.css: one expo-out curve (starts fast, settles slowly, no overshoot) and short
@@ -109,6 +110,14 @@ export function PillTabs({ items, value, label }: { items: PillItem[]; value: st
     t.set(el.offsetTop); b.set(H - (el.offsetTop + el.offsetHeight));
     const p = prev.current;
     prev.current = [L0, R0];
+    const scroller = box.parentElement;
+    if (scroller) {
+      const padding = box.clientLeft + parseFloat(getComputedStyle(box).paddingLeft);
+      const left = tabScrollTarget(L0 - padding, L0 + el.offsetWidth + padding, scroller.scrollLeft, scroller.clientWidth);
+      if (left !== scroller.scrollLeft) {
+        scroller.scrollTo({ left, behavior: animated && p && !reduce ? 'smooth' : 'instant' });
+      }
+    }
     if (!animated || reduce || !p) { l.set(L0); r.set(R0); animate(op, 1, { duration: p || !animated ? 0 : DUR.base }); return; }
     animate(op, 1, { duration: DUR.fast });
     // The leading edge goes first and the trailing edge follows a beat later, so the pill stretches toward the tab.
@@ -116,7 +125,6 @@ export function PillTabs({ items, value, label }: { items: PillItem[]; value: st
     const lead = { duration: DUR.base, ease: EXPO }, trail = { duration: DUR.base + 0.1, ease: EXPO };
     animate(l, L0, right ? trail : lead);
     animate(r, R0, right ? lead : trail);
-    el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
   }, [value, reduce, l, r, t, b, op]);
   useLayoutEffect(() => { place(true); }, [place]);
   useEffect(() => {
@@ -124,9 +132,10 @@ export function PillTabs({ items, value, label }: { items: PillItem[]; value: st
     if (!box) return;
     const ro = new ResizeObserver(() => place(false));
     ro.observe(box);
+    if (box.parentElement) ro.observe(box.parentElement);
     return () => ro.disconnect();
   }, [place]);
-  const cls = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2.5 text-[13.5px] font-medium';
+  const cls = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2.5 text-[13.5px] font-medium max-lg:min-h-[var(--hit)]';
   const inner = (it: PillItem) => <>
     {it.label}
     {it.count ? <span className="cb-well min-w-5 rounded-full px-1.5 text-center text-[12px] font-medium leading-4">{it.count}</span> : null}
