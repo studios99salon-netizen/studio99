@@ -224,7 +224,7 @@ export default function Employees() {
 
     {adding === 'one' && <AddPersonDialog onClose={() => setAdding(null)} onCreated={(message) => { setAdding(null); setNotice(message); void mutate(); }} />}
     {adding === 'several' && <AddEmployeesDialog takenEmails={data?.employees.map((e) => e.email) ?? []} takenUsernames={data?.employees.flatMap((e) => (e.username ? [e.username] : [])) ?? []} existingNames={data?.employees.map((e) => e.name) ?? []} onClose={() => setAdding(null)}
-      onCreated={(count) => { setNotice(count === 1 ? '1 login created.' : `${count} logins created.`); void mutate(); }} />}
+      onCreated={(count) => { setNotice(count === 1 ? '1 person added.' : `${count} people added.`); void mutate(); }} />}
     {payFor && <EmployeeCompensation person={payFor} onClose={() => setPayFor(null)} onSaved={() => {
       setNotice(`Pay and targets saved for ${payFor.name}.`);
       setPayFor(null);

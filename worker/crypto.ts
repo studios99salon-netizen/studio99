@@ -30,6 +30,7 @@ export async function hashPassword(password: string): Promise<{ hash: string; sa
 }
 
 export async function verifyPassword(password: string, hash: string, salt: string): Promise<boolean> {
+  if (!hash || !salt) return false; // an account the owner hasn't given a password yet
   const candidate = fromHex(await pbkdf2(password, fromHex(salt)));
   const expected = fromHex(hash);
   if (candidate.length !== expected.length) return false;
