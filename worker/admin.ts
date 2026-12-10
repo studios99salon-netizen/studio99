@@ -42,7 +42,7 @@ const presentUser = (env: Env) => ({ user: u, face }: { user: UserDoc; face: Fac
   return {
     id: u.id, email: u.email, username: u.username ?? null, name: u.name, role: u.role, active: !!u.active, createdAt: u.created_at * 1000,
     siteId: u.site_id, managedSiteIds: u.managed_site_ids ?? [], faceEnrolled,
-    facePhoto: faceEnrolled && !!face?.photo_key, phone: u.phone ?? '', dateOfBirth: u.date_of_birth ?? null, jobTitle: u.job_title ?? '',
+    facePhoto: faceEnrolled && !!face?.photo_key, hasPassword: !!u.password_hash, phone: u.phone ?? '', dateOfBirth: u.date_of_birth ?? null, jobTitle: u.job_title ?? '',
     // So managers know who said no to face check or location and needs attendance added by hand.
     consent: presentConsent(u.consent),
     mailbox: mailboxState(env, u),
@@ -237,7 +237,8 @@ admin.get('/mail', requireCap('users.manage'), (c) => c.json(mailInfo(c.env)));
  * Creates up to MAX_BULK_LOGINS staff logins in one go, all or none. Each person signs in with their company address
  * and the starting password the dashboard generated; mail to the address is forwarded once the logins are saved.
  * Each person may also bring a role, their own home branch and this month's salary (the spreadsheet import).
- * Passwords arrive in the request and are never sent back, so they are not kept anywhere in readable form.
+ * Passwords arrive in the request and are never sent back, so they are not kept anywhere in readable form. A person
+ * sent without one gets no password: they can't sign in until the owner sets one in People & access.
  */
 admin.post('/users/bulk', requireCap('users.manage'), async (c) => {
   const domain = mailDomain(c.env);
@@ -258,7 +259,9 @@ admin.post('/users/bulk', requireCap('users.manage'), async (c) => {
     // undefined: the batch's branch; null: no branch.
     const ownSite = p?.siteId === undefined ? undefined : p.siteId === null ? null : positiveId(p.siteId) ?? bad(`Choose a branch from the list for ${name}`);
     // The address name doubles as their username when it fits the username rule (3 to 32 characters).
-    return { name, email: `${local}@${domain}`, username: USERNAME_RE.test(local) ? local : null, password: password(p?.password), details, salaryPaise, ownSite };
+    // No password: the person can't sign in until the owner sets one in People & access.
+    const pw = p?.password === undefined || p.password === null || p.password === '' ? null : password(p.password);
+    return { name, email: `${local}@${domain}`, username: USERNAME_RE.test(local) ? local : null, password: pw, details, salaryPaise, ownSite };
   });
   const db = database(c.env);
   const siteId = b.siteId === undefined || b.siteId === null ? null : (await validSiteIds(db, [b.siteId]))[0];
@@ -272,7 +275,7 @@ admin.post('/users/bulk', requireCap('users.manage'), async (c) => {
   }
 
   const rows: (typeof people[number] & { id: number; site: number | null; hash: string; salt: string })[] = [];
-  for (const p of people) rows.push({ ...p, id: await db.nextId('users'), site: p.ownSite === undefined ? siteId : p.ownSite, ...await hashPassword(p.password) });
+  for (const p of people) rows.push({ ...p, id: await db.nextId('users'), site: p.ownSite === undefined ? siteId : p.ownSite, ...(p.password ? await hashPassword(p.password) : { hash: '', salt: '' }) });
   try {
     await db.batch([
       ...rows.map((r) => db.users.insertOne({ ...newUser({ _id: r.id, email: r.email, name: r.name, password_hash: r.hash, salt: r.salt, role: 'staff', site_id: r.site, ...r.details.set }), username: r.username })),

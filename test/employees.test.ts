@@ -142,6 +142,21 @@ describe('company addresses', () => {
     expect(await db().users.count({ username: 'xavier' })).toBe(0);
   });
 
+  it('adds people without a password, who cannot sign in until the owner sets one', async () => {
+    const res = await bulk([{ name: 'Sunita', local: 'sunita', jobTitle: 'Beautician', salaryPaise: 2_500_000 }, { name: 'Riya', local: 'riya', password: '' }], admin);
+    expect(res.status).toBe(201);
+    const { users } = (await res.json()) as { users: BulkLoginResult[] };
+    const tryLogin = (password: string) => call('/api/auth/login', { method: 'POST', body: JSON.stringify({ login: 'sunita', password }) });
+    expect((await tryLogin('anything-at-all')).status).toBe(401);
+    expect((await tryLogin('')).status).toBe(400);
+    const list = (await (await call('/api/admin/users', {}, admin)).json()) as { users: { id: number; hasPassword: boolean }[] };
+    expect(list.users.find((u) => u.id === users[0].id)?.hasPassword).toBe(false);
+
+    // Setting a password lets them in.
+    expect((await call(`/api/admin/users/${users[0].id}`, { method: 'PATCH', body: JSON.stringify({ password: 'sunita-start-1' }) }, admin)).status).toBe(200);
+    expect((await tryLogin('sunita-start-1')).status).toBe(200);
+  });
+
   it('treats every address as forwarded when the zone has a catch-all rule', async () => {
     const cloudflare = vi.spyOn(globalThis, 'fetch');
     const res = await bulk([{ name: 'Ravi Kumar', local: 'ravi', password: 'ravi-start-1' }], admin, env);

@@ -39,7 +39,8 @@ export interface MailInfo {
 export type MailboxState = 'forwarding' | 'none' | null;
 
 export interface BulkLoginInput {
-  name: string; local: string; password: string;
+  /** Left out (or '') for someone who gets no password yet: they can't sign in until the owner sets one. */
+  name: string; local: string; password?: string | null;
   /** From the spreadsheet import: their details, their own home branch (instead of the batch's) and this month's salary. */
   jobTitle?: string; phone?: string; gender?: string; birthYear?: number | null; siteId?: number | null; salaryPaise?: number | null;
 }

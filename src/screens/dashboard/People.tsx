@@ -164,7 +164,8 @@ function ConfirmDialog({ confirm, isMe, onClose, onDone }: { confirm: Confirm; i
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const title = kind === 'password' ? 'Reset password' : kind === 'username' ? (user.username ? 'Change username' : 'Set username') : kind === 'signout' ? 'Sign out everywhere' : user.active ? 'Remove access' : 'Restore access';
+  const noPassword = user.hasPassword === false;
+  const title = kind === 'password' ? (noPassword ? 'Set password' : 'Reset password') : kind === 'username' ? (user.username ? 'Change username' : 'Set username') : kind === 'signout' ? 'Sign out everywhere' : user.active ? 'Remove access' : 'Restore access';
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
@@ -172,7 +173,7 @@ function ConfirmDialog({ confirm, isMe, onClose, onDone }: { confirm: Confirm; i
     try {
       if (kind === 'signout') await api(`/api/admin/users/${user.id}/sessions`, { method: 'DELETE' });
       else await api(`/api/admin/users/${user.id}`, { method: 'PATCH', body: JSON.stringify(kind === 'password' ? { password } : kind === 'username' ? { username: username.trim().toLowerCase() } : { active: !user.active, reason: reason || undefined }) });
-      onDone(kind === 'password' ? `Password reset for ${user.name}. They were signed out on every device.`
+      onDone(kind === 'password' ? (noPassword ? `${user.name} can now sign in with this password. Tell them in person.` : `Password reset for ${user.name}. They were signed out on every device.`)
         : kind === 'username' ? (username.trim() ? `${user.name} now signs in as “${username.trim().toLowerCase()}”.` : `${user.name} now signs in with their email.`)
         : kind === 'signout' ? `${user.name} was signed out on every device.`
         : user.active ? `${user.name} can no longer sign in. Their attendance and pay history is kept.` : `${user.name} can sign in again.`);
@@ -182,7 +183,7 @@ function ConfirmDialog({ confirm, isMe, onClose, onDone }: { confirm: Confirm; i
     <form className="dialog-form" onSubmit={submit}>
       <div className="section-heading"><h2>{title}</h2><button type="button" className="icon-button" disabled={busy} onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
       <p>{user.name} · {signInName(user)}</p>
-      {kind === 'password' && <><PasswordField label="New password" value={password} onChange={setPassword} /><p className="muted small">{isMe ? 'You will be signed out here too and need to sign in again.' : 'They will be signed out on every device. Tell them the new password in person.'}</p></>}
+      {kind === 'password' && <><PasswordField label="New password" value={password} onChange={setPassword} /><p className="muted small">{isMe ? 'You will be signed out here too and need to sign in again.' : noPassword ? 'Tell them the password in person. They can change it in Profile.' : 'They will be signed out on every device. Tell them the new password in person.'}</p></>}
       {kind === 'username' && <label>Username
         <input autoFocus autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={32} value={username} onChange={(e) => setUsername(e.target.value)} placeholder="e.g. owner" />
         <span className="small">The name they sign in with: 3 to 32 letters, numbers, dots, dashes or underscores. Leave it empty to remove it.</span>
@@ -232,12 +233,13 @@ function AccountPanel({ user, sites, isMe, faceMode, onClose, onSaved, onConfirm
     <dl className="db-facts">
       <dt>Username</dt><dd>{user.username ?? <span className="muted">None</span>} · <button className="link inline" onClick={() => onConfirm({ kind: 'username', user })}>{user.username ? 'Change' : 'Set username'}</button></dd>
       {shownEmail(user.email) && <><dt>Email</dt><dd>{user.email}</dd></>}
+      <dt>Password</dt><dd>{user.hasPassword === false ? <>No password yet, so they can’t sign in · <button className="link inline" onClick={() => onConfirm({ kind: 'password', user })}>Set password</button></> : 'Set'}</dd>
       <dt>Last active</dt><dd>{ago(user.lastActiveAt, user.devices)}</dd>
       <dt>Signed in on</dt><dd>{user.devices === 0 ? 'No devices' : user.devices === 1 ? '1 device' : `${user.devices} devices`}</dd>
       <dt>Account made</dt><dd>{new Date(user.createdAt).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}</dd>
     </dl>
     <div className="db-panel-actions">
-      <button className="btn secondary compact" onClick={() => onConfirm({ kind: 'password', user })}><Icon name="lock" size={16} />Reset password</button>
+      <button className="btn secondary compact" onClick={() => onConfirm({ kind: 'password', user })}><Icon name="lock" size={16} />{user.hasPassword === false ? 'Set password' : 'Reset password'}</button>
       {user.devices > 0 && <button className="btn secondary compact" onClick={() => onConfirm({ kind: 'signout', user })}><Icon name="logout" size={16} />Sign out everywhere</button>}
       {user.active && faceMode && (faceMode === 'verified' || user.faceEnrolled) && <button className="btn secondary compact" onClick={onFace}><Icon name="scan" size={16} />{faceMode === 'verified' && !user.faceEnrolled ? 'Set up face' : 'Face scan'}</button>}
     </div>
@@ -330,7 +332,7 @@ export default function People() {
               const level = levelOf(u);
               return <tr key={u.id} className={`${u.active ? '' : 'inactive'} ${u.id === selectedId ? 'selected' : ''}`}>
                 <th scope="row"><button className="db-row-button" onClick={() => setSelectedId(u.id === selectedId ? null : u.id)} aria-expanded={u.id === selectedId}>
-                  <PersonCell person={u} meta={<>{signInName(u)}{u.id === me?.id && ' · You'}</>} />
+                  <PersonCell person={u} meta={<>{signInName(u)}{u.hasPassword === false && ' · No password yet'}{u.id === me?.id && ' · You'}</>} />
                 </button></th>
                 <td>{!u.active ? <span className="pill red">Access removed</span>
                   : <span className="db-status"><span className={`pill ${level === 'staff' ? 'neutral' : 'accent'}`}>{LEVELS.find((l) => l.value === level)!.label}</span>

@@ -17,7 +17,8 @@ import { rupees } from './parts';
 
 /** One login to make. Rows from a spreadsheet carry its details and can be left out (`include`). */
 interface Row { name: string; local: string; password: string; include: boolean; existing?: boolean; from?: ImportedPerson }
-type Made = BulkLoginResult & { password: string };
+/** A login that was made, with its starting password, or null when it was made without one. */
+type Made = BulkLoginResult & { password: string | null };
 
 /** The branch a sheet called "Koramangala staff" belongs to: one whose name it contains, or that contains it. */
 function branchFor(sheet: string, sites: Site[]): string {
@@ -60,6 +61,8 @@ export default function AddEmployeesDialog({ takenEmails, takenUsernames: takenN
   const [rows, setRows] = useState<Row[] | null>(null);
   /** For an imported file: each sheet's home branch (site id, '' for none). */
   const [sheetSites, setSheetSites] = useState<Record<string, string>>({});
+  /** Whether each person gets a starting password now. Imports start without: the owner sets each later in People & access. */
+  const [withPasswords, setWithPasswords] = useState(true);
   const [made, setMade] = useState<Made[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -73,6 +76,7 @@ export default function AddEmployeesDialog({ takenEmails, takenUsernames: takenN
     if (!list.length) { setError('Enter at least one name.'); return; }
     if (list.length > MAX_BULK_LOGINS) { setError(`Add up to ${MAX_BULK_LOGINS} people at a time. You entered ${list.length}.`); return; }
     setRows(toRows(list.map((name) => ({ name }))));
+    setWithPasswords(true);
     setError(null);
   };
 
@@ -96,6 +100,7 @@ export default function AddEmployeesDialog({ takenEmails, takenUsernames: takenN
       if (!people.length) { setError('No one found in that file. Put the names in a column headed “Name”.'); return; }
       setSheetSites(Object.fromEntries([...new Set(people.map((p) => p.sheet))].map((sheet) => [sheet, branchFor(sheet, sites)])));
       setRows(toRows(people.map((from) => ({ name: from.name, from }))));
+      setWithPasswords(false);
     } catch (err) { setError(err instanceof Error ? err.message : 'That file could not be read.'); }
   };
 
@@ -109,9 +114,10 @@ export default function AddEmployeesDialog({ takenEmails, takenUsernames: takenN
     const year = new Date().getFullYear();
     const people = chosen.map((r): BulkLoginInput => {
       const f = r.from;
-      if (!f) return { name: r.name, local: r.local, password: r.password };
+      const password = withPasswords ? r.password : null;
+      if (!f) return { name: r.name, local: r.local, password };
       return {
-        name: r.name, local: r.local, password: r.password, siteId: sheetSites[f.sheet] ? Number(sheetSites[f.sheet]) : null,
+        name: r.name, local: r.local, password, siteId: sheetSites[f.sheet] ? Number(sheetSites[f.sheet]) : null,
         jobTitle: f.jobTitle, salaryPaise: f.salaryPaise, phone: PHONE_RE.test(f.phone) ? f.phone : '', gender: f.gender, birthYear: f.age ? year - f.age : null,
       };
     });
@@ -121,7 +127,7 @@ export default function AddEmployeesDialog({ takenEmails, takenUsernames: takenN
       for (let i = 0; i < people.length; i += MAX_BULK_LOGINS) {
         const batch = people.slice(i, i + MAX_BULK_LOGINS);
         const { users } = await api<{ users: BulkLoginResult[] }>('/api/admin/users/bulk', { method: 'POST', body: JSON.stringify({ people: batch, siteId: siteId ? Number(siteId) : null }) });
-        done.push(...users.map((u, j) => ({ ...u, password: batch[j].password })));
+        done.push(...users.map((u, j) => ({ ...u, password: batch[j].password ?? null })));
       }
     } catch (err) {
       setError(done.length ? `${(err as ApiError).message} The ${done.length} logins listed were made; add the rest again.` : (err as ApiError).message);
@@ -129,7 +135,7 @@ export default function AddEmployeesDialog({ takenEmails, takenUsernames: takenN
     if (done.length) { setMade(done); onCreated(done.length); }
   };
 
-  const line = (u: Made) => `${u.name}\n${u.username ? `Username: ${u.username}` : `Sign in with: ${u.email}`}\nPassword: ${u.password}`;
+  const line = (u: Made) => `${u.name}\n${u.username ? `Username: ${u.username}` : `Sign in with: ${u.email}`}${u.password ? `\nPassword: ${u.password}` : ''}`;
   const doCopy = async (key: string, text: string) => {
     const ok = await copy(text);
     setCopied(ok ? key : null);
@@ -140,22 +146,24 @@ export default function AddEmployeesDialog({ takenEmails, takenUsernames: takenN
 
   if (made) {
     const unforwarded = made.filter((u) => u.mailbox !== 'forwarding');
-    return <Dialog label="New logins" onClose={onClose} dismissible={false}>
+    const passwords = made.some((u) => u.password);
+    return <Dialog label="New logins" onClose={onClose} dismissible={!passwords}>
       <div className="dialog-form db-dialog-wide">
-        <div className="section-heading"><h2>{made.length === 1 ? '1 login created' : `${made.length} logins created`}</h2></div>
-        <p className="notice" role="status">Save these now. The passwords are shown only this once; after you close this list, you can only reset them.</p>
+        <div className="section-heading"><h2>{made.length === 1 ? '1 person added' : `${made.length} people added`}</h2></div>
+        {passwords ? <p className="notice" role="status">Save these now. The passwords are shown only this once; after you close this list, you can only reset them.</p>
+          : <p className="notice" role="status">They have no password yet, so nobody can sign in as them. When someone needs to sign in, set their password in People &amp; access.</p>}
         <ul className="db-credentials" aria-label="New usernames and starting passwords">{made.map((u) => <li key={u.id}>
           <div><b>{u.name}</b><button type="button" className="link" onClick={() => void doCopy(String(u.id), line(u))} aria-label={`Copy ${u.name}’s login`}>{copied === String(u.id) ? 'Copied' : 'Copy'}</button></div>
-          <dl>{u.username ? <><dt>Username</dt><dd>{u.username}</dd></> : <><dt>Sign in with</dt><dd>{u.email}</dd></>}<dt>Password</dt><dd><code>{u.password}</code></dd></dl>
+          <dl>{u.username ? <><dt>Username</dt><dd>{u.username}</dd></> : <><dt>Sign in with</dt><dd>{u.email}</dd></>}{u.password && <><dt>Password</dt><dd><code>{u.password}</code></dd></>}</dl>
         </li>)}</ul>
-        <p className="muted small">Give each person their username and password in person. They sign in to the app with them and can change the password in Profile.
+        <p className="muted small">{passwords ? 'Give each person their username and password in person. They sign in to the app with them and can change the password in Profile.' : 'Their usernames are kept on their profiles.'}
           {unforwarded.length === 0 && mail?.forwardTo && <> Mail sent to these addresses is forwarded to {mail.forwardTo}.</>}</p>
         {unforwarded.length > 0 && <p className="error" role="alert">
           The logins work, but mail forwarding was not turned on for {unforwarded.length === made.length ? 'these addresses' : unforwarded.map((u) => u.email).join(', ')}. {unforwarded[0].mailError} You can turn it on later from each employee’s profile.
         </p>}
         {error && <p className="error" role="alert">{error}</p>}
-        <button type="button" className="btn secondary" onClick={() => void doCopy('all', made.map(line).join('\n\n'))}>{copied === 'all' ? 'Copied the whole list' : 'Copy the whole list'}</button>
-        <button type="button" className="btn primary" onClick={onClose}>I’ve saved them</button>
+        {passwords && <button type="button" className="btn secondary" onClick={() => void doCopy('all', made.map(line).join('\n\n'))}>{copied === 'all' ? 'Copied the whole list' : 'Copy the whole list'}</button>}
+        <button type="button" className="btn primary" onClick={onClose}>{passwords ? 'I’ve saved them' : 'Done'}</button>
       </div>
     </Dialog>;
   }
@@ -187,9 +195,12 @@ export default function AddEmployeesDialog({ takenEmails, takenUsernames: takenN
         </li>;
       })}</ul>
       {error && <p className="error" role="alert">{error}</p>}
+      <label className="check"><input type="checkbox" checked={withPasswords} disabled={busy} onChange={(e) => setWithPasswords(e.target.checked)} />
+        Give each person a starting password now</label>
+      {!withPasswords && <p className="muted small">Without a password nobody can sign in as them. Set each person’s password in People &amp; access when they need to sign in.</p>}
       {(() => {
         const n = rows.filter((r) => r.include).length;
-        return <button className="btn primary" disabled={busy || !n}>{busy ? 'Creating…' : n === 1 ? 'Create 1 login' : `Create ${n} logins`}</button>;
+        return <button className="btn primary" disabled={busy || !n}>{busy ? 'Adding…' : n === 1 ? 'Add 1 person' : `Add ${n} people`}</button>;
       })()}
       <button type="button" className="btn secondary" disabled={busy} onClick={() => { setRows(null); setSheetSites({}); setError(null); }}>Back</button>
     </form>

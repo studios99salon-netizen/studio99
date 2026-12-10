@@ -86,7 +86,7 @@ export type Role = 'admin' | 'staff';
 /** Owners/admins see everything, managers see their branches, staff see themselves. */
 export type AccessLevel = 'admin' | 'manager' | 'staff';
 export interface User { id: number; email: string; username?: string | null; name: string; role: Role; siteId?: number | null; managedSiteIds?: number[]; access?: AccessLevel; consent?: Consent }
-export interface AdminUser extends User { mailbox?: MailboxState; active: boolean; createdAt: number; siteId: number | null; managedSiteIds: number[]; faceEnrolled: boolean; facePhoto?: boolean; phone?: string; dateOfBirth?: string | null; jobTitle?: string; consent?: Consent }
+export interface AdminUser extends User { mailbox?: MailboxState; active: boolean; createdAt: number; siteId: number | null; managedSiteIds: number[]; faceEnrolled: boolean; facePhoto?: boolean; /** False until the owner sets a password; they can't sign in before then. */ hasPassword?: boolean; phone?: string; dateOfBirth?: string | null; jobTitle?: string; consent?: Consent }
 /** What a person signs in with, as the dashboard shows them: their username, or their email if they have none. */
 export const signInName = (u: { username?: string | null; email: string }) => u.username || shownEmail(u.email) || '';
 /** An email worth showing, or null for the stand-in an account made without one gets (worker/admin.ts). */
