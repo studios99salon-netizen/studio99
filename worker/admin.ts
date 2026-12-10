@@ -422,6 +422,21 @@ admin.post('/sites', requireCap('sites.manage'), async (c) => {
   return c.json({ site }, 201);
 });
 
+/** Renames a work location, so a branch can go by a short name (it appears beside every employee). */
+admin.patch('/sites/:id', requireCap('sites.manage'), async (c) => {
+  const id = idParam(c.req.param('id'));
+  const b = await jsonBody<{ name: string }>(c);
+  const name = text(b.name, 'Name', { max: 120 });
+  const db = database(c.env);
+  const found = await db.sites.findOne({ _id: id });
+  if (!found) throw new HTTPException(404, { message: 'Location not found' });
+  await db.batch([
+    db.sites.updateOne({ _id: id }, { $set: { name } }),
+    audit(db, c.get('user'), { action: 'site.update', entity: 'site', entityId: id, summary: `Renamed work location ${found.name} to ${name}`, before: { name: found.name }, after: { name } }),
+  ]);
+  return c.json({ site: presentSite({ ...found, id, name }) });
+});
+
 admin.delete('/sites/:id', requireCap('sites.manage'), async (c) => {
   const id = idParam(c.req.param('id'));
   const db = database(c.env);
