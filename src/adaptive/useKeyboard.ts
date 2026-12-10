@@ -18,6 +18,7 @@ export function useKeyboard() {
     const viewport = () => ({
       width: window.innerWidth,
       height: visual ? visual.height * visual.scale : window.innerHeight,
+      screenHeight: window.screen.height,
     });
     let resting = viewport();
     const update = () => {
