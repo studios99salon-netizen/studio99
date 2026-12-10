@@ -545,6 +545,10 @@ textarea { display: block; min-height: 96px; resize: vertical; line-height: 1.45
   .sheet-grip { display: flex; justify-content: center; margin-inline: calc(-1 * var(--sheet-start)) calc(-1 * var(--sheet-end)); padding: 12px 0 14px; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
   .sheet-grip::before { content: ''; width: 40px; height: 4px; border-radius: 2px; background: var(--line-strong); }
   .sheet-grip + .section-heading, .sheet-grip + * > .section-heading:first-child { touch-action: none; user-select: none; -webkit-user-select: none; }
+  :root[data-keyboard] .request-sheet[data-sheet][open] { display: flex; flex-direction: column; overflow: hidden; max-height: calc(100dvh - 16px - var(--safe-top) + var(--sheet-overhang)); }
+  :root[data-keyboard] .request-sheet > form { min-height: 0; gap: 12px; }
+  :root[data-keyboard] .request-sheet-fields { overflow-y: auto; overscroll-behavior: contain; }
+  :root[data-keyboard] .request-sheet > form > .btn { flex-shrink: 0; }
 }
 .dialog-form { display: flex; flex-direction: column; gap: 14px; }
 .dialog-form .section-heading { margin-bottom: 0; }
