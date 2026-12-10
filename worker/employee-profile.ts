@@ -5,13 +5,15 @@ import { HTTPException } from 'hono/http-exception';
 import { accessLevel, requireCap } from './access';
 import { idParam, presentRecord, withSiteNames } from './attendance';
 import { requireAuth } from './auth';
-import { ageOn, calculate, targetInput } from './compensation';
+import { ageOn, fromDoc } from './compensation';
 import { database, nowSeconds, presentConsent } from './db';
 import { activeFaceModel } from './face-scan';
 import { dateInTimezone } from './geo';
 import { listGoals } from './goals';
+import { presentDetails } from './employee-details';
 import { mailboxState } from './mail';
 import { getPolicy } from './settings';
+import { personMonth } from './calendar-data';
 import { listTasks, presentRequest, presentTask } from './work';
 import type { AppEnv } from './types';
 
@@ -36,8 +38,9 @@ employeeProfile.get('/employees/:id', requireAuth, requireCap('compensation.mana
     db.requests.find({ user_id: id }, { sort: { created_at: -1, _id: -1 }, limit: 50 }),
     db.sessions.find({ user_id: id, expires_at: { $gt: now } }, { limit: 100 }),
   ]);
-  const [{ goals }, tasks, records] = await Promise.all([
+  const [{ goals }, tasks, records, calendarMonth] = await Promise.all([
     listGoals(db, id), listTasks(db, { assignee_id: id }, 100), withSiteNames(db, days),
+    personMonth(db, u, month, today, policy),
   ]);
   const siteName = new Map(sites.map((s) => [s.id, s.name]));
   const attendance = records.map((r) => presentRecord(r, policy, now));
@@ -54,14 +57,19 @@ employeeProfile.get('/employees/:id', requireAuth, requireCap('compensation.mana
       dateOfBirth: u.date_of_birth ?? null, age: ageOn(u.date_of_birth ?? null, today),
       faceEnrolled: face?.model === activeFaceModel(c.env), faceEnrolledAt: face?.enrolled_at ? face.enrolled_at * 1000 : null,
       consent: presentConsent(u.consent), mailbox: mailboxState(c.env, u),
+      details: presentDetails(u),
     },
-    compensation: pay ? calculate(month, pay.salary_paise, (pay.targets ?? []).map(targetInput)) : null,
+    compensation: pay ? fromDoc(pay) : null,
     attendance: {
       records: attendance,
       daysPresent: attendance.length,
       lateDays: attendance.filter((r) => r.status.late).length,
       workMinutes: attendance.reduce((n, r) => n + (r.workMinutes ?? 0), 0),
       manualDays: attendance.filter((r) => r.manual).length,
+      // Every day of the month: present, absent, on leave, working from home, day off, before they joined, or ahead.
+      days: calendarMonth.days,
+      workingDays: calendarMonth.workingDays, absentDays: calendarMonth.absentDays, leaveDays: calendarMonth.leaveDays,
+      remoteDays: calendarMonth.remoteDays, offDays: calendarMonth.offDays,
     },
     goals,
     requests: requests.map(presentRequest),

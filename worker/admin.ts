@@ -9,14 +9,17 @@ import { DEMO_DATABASE } from './demo';
 import { activeFaceModel } from './face-scan';
 import { basicFaceCheck, isEmbedding, unavailable, verifyFace } from './face-verifier';
 import { dateInTimezone, isValidDate, isValidTimezone } from './geo';
+import { parseDetails } from './employee-details';
 import { healthReport } from './observe';
 import { createForward, isCompanyAddress, mailboxState, mailDomain, mailInfo } from './mail';
-import { jsonBody, positiveId, text } from './protect';
+import { csvCell, jsonBody, positiveId, text } from './protect';
 import { evaluateDay, shiftDate, validateRules, zonedEpoch } from './rules';
-import { forgetPolicy, getPolicy } from './settings';
+import { forgetPolicy, getPolicy, rulesFor } from './settings';
+import { addDays, closedReason, dayBounds, validateCalendar, withPeriod } from './calendar';
 import { byId, database, newUser, nowSeconds, presentConsent, type Database, type FaceDoc, type UserDoc } from './db';
 import { isDuplicate, type Doc, type Op } from './mongo';
 import type { AppEnv, Role } from './types';
+import type { EmployeeDetails } from '../src/employee-details';
 import { LOCAL_PART_RE, MAX_BULK_LOGINS, MAX_LOCAL_PART, RESERVED_LOCAL_PARTS, type BulkLoginInput, type BulkLoginResult } from '../src/company-email';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -25,7 +28,6 @@ const USERNAME_RE = /^[a-z0-9._-]{3,32}$/;
 const MIN_PASSWORD = 8;
 const MAX_PASSWORD = 128;
 
-const DOB_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** People with their face-scan status (what the old LEFT JOIN attendance_faces did). */
 async function withFaces(db: Database, users: UserDoc[]) {
@@ -39,7 +41,7 @@ const presentUser = (env: Env) => ({ user: u, face }: { user: UserDoc; face: Fac
   return {
     id: u.id, email: u.email, username: u.username ?? null, name: u.name, role: u.role, active: !!u.active, createdAt: u.created_at * 1000,
     siteId: u.site_id, managedSiteIds: u.managed_site_ids ?? [], faceEnrolled,
-    facePhoto: faceEnrolled && !!face?.photo_key, phone: u.phone ?? '', dateOfBirth: u.date_of_birth ?? null,
+    facePhoto: faceEnrolled && !!face?.photo_key, phone: u.phone ?? '', dateOfBirth: u.date_of_birth ?? null, jobTitle: u.job_title ?? '',
     // So managers know who said no to face check or location and needs attendance added by hand.
     consent: presentConsent(u.consent),
     mailbox: mailboxState(env, u),
@@ -49,14 +51,6 @@ const presentUser = (env: Env) => ({ user: u, face }: { user: UserDoc; face: Fac
 async function loadUser(db: Database, id: number) {
   const user = await db.users.findOne({ _id: id });
   return user ? (await withFaces(db, [user]))[0] : null;
-}
-
-/** YYYY-MM-DD between 1900 and today, or null to clear it. */
-function dateOfBirth(value: unknown): string | null {
-  if (value === null || value === '') return null;
-  if (typeof value !== 'string' || !DOB_RE.test(value) || !isValidDate(value)) bad('Enter a valid date of birth');
-  if (value < '1900-01-01' || value > new Date().toISOString().slice(0, 10)) bad('Enter a valid date of birth');
-  return value;
 }
 
 /** A username to save, or null to clear it ('' or null). */
@@ -175,24 +169,24 @@ admin.delete('/users/:id/face', requireCap('users.manage'), async (c) => {
 });
 
 admin.post('/users', requireCap('users.manage'), async (c) => {
-  const b = await jsonBody<{ email: string; username?: string | null; name: string; password: string; role: Role; siteId: number | null; phone: string; dateOfBirth: string | null }>(c);
+  const b = await jsonBody<{ email: string; username?: string | null; name: string; password: string; role: Role; siteId: number | null } & Partial<Record<keyof EmployeeDetails, unknown>>>(c);
   const email = text(b.email, 'Email', { max: 254 }).toLowerCase();
   const login = b.username === undefined ? null : username(b.username);
   const name = text(b.name, 'Name', { max: 100 });
   const pw = password(b.password);
   const role: Role = b.role === 'admin' ? 'admin' : 'staff';
   if (!EMAIL_RE.test(email)) bad('Enter a valid email');
-  const dob = b.dateOfBirth === undefined ? null : dateOfBirth(b.dateOfBirth);
+  const details = parseDetails(b);
   const db = database(c.env);
   const siteId = b.siteId === undefined || b.siteId === null ? null : (await validSiteIds(db, [b.siteId]))[0];
   const { hash, salt } = await hashPassword(pw);
   const id = await db.nextId('users');
   try {
     await db.batch([
-      db.users.insertOne({ ...newUser({ _id: id, email, name, password_hash: hash, salt, role, site_id: siteId, date_of_birth: dob }), username: login }),
+      db.users.insertOne({ ...newUser({ _id: id, email, name, password_hash: hash, salt, role, site_id: siteId, ...details.set }), username: login }),
       audit(db, c.get('user'), {
         action: 'user.create', entity: 'user', entityId: id,
-        summary: `Created ${role === 'admin' ? 'admin' : 'staff'} account for ${name} (${email})`, after: { email, name, role, siteId },
+        summary: `Created ${role === 'admin' ? 'admin' : 'staff'} account for ${name} (${email})`, after: { email, name, role, siteId, ...details.after },
       }),
     ]);
   } catch (err) {
@@ -278,7 +272,7 @@ admin.post('/users/:id/mailbox', requireCap('users.manage'), async (c) => {
 admin.patch('/users/:id', requireCap('users.manage'), async (c) => {
   const id = idParam(c.req.param('id'));
   const me = c.get('user');
-  const b = await jsonBody<{ name: string; username: string | null; role: Role; active: boolean; password: string; siteId: number | null; managedSiteIds: number[]; dateOfBirth: string | null; reason: string }>(c);
+  const b = await jsonBody<{ name: string; username: string | null; role: Role; active: boolean; password: string; siteId: number | null; managedSiteIds: number[]; reason: string } & Partial<Record<keyof EmployeeDetails, unknown>>>(c);
   const db = database(c.env);
   const before = await loadUser(db, id);
   if (!before) throw new HTTPException(404, { message: 'User not found' });
@@ -305,6 +299,9 @@ admin.patch('/users/:id', requireCap('users.manage'), async (c) => {
   }
   if (b.active !== undefined) {
     set.active = !!b.active;
+    // Remembered so past days still list them as on the team until the day they left.
+    if (!b.active && before.user.active) set.deactivated_at = nowSeconds();
+    if (b.active) set.deactivated_at = null;
     if (!b.active) extra.push(db.sessions.deleteMany({ user_id: id }));
     changes.push(b.active ? 'reactivated' : 'deactivated'); after.active = !!b.active;
   }
@@ -324,10 +321,11 @@ admin.patch('/users/:id', requireCap('users.manage'), async (c) => {
     set.managed_site_ids = ids;
     changes.push(ids.length ? `manages ${ids.length} branch${ids.length === 1 ? '' : 'es'}` : 'no longer a manager'); after.managedSiteIds = ids;
   }
-  if (b.dateOfBirth !== undefined) {
-    const dob = dateOfBirth(b.dateOfBirth);
-    set.date_of_birth = dob;
-    changes.push(dob ? 'date of birth set' : 'date of birth cleared'); after.dateOfBirth = dob;
+  const details = parseDetails(b, before.user);
+  if (details.changed.length) {
+    Object.assign(set, details.set);
+    Object.assign(after, details.after);
+    changes.push(`updated ${details.changed.join(', ')}`);
   }
   if (changes.length) {
     try {
@@ -389,13 +387,15 @@ admin.delete('/sites/:id', requireCap('sites.manage'), async (c) => {
 });
 
 // ---- Settings: timezone and attendance rules ----
-admin.get('/settings', requireCap('team.view'), async (c) => {
-  const policy = await getPolicy(c.env);
-  return c.json({ timezone: policy.timezone, rules: policy.rules });
+const presentSettings = (policy: Awaited<ReturnType<typeof getPolicy>>) => ({
+  timezone: policy.timezone, rules: policy.rules, calendar: policy.calendar,
+  // When each set of rules took effect, newest first, so the owner can see why an old day reads as it does.
+  rulesHistory: [...policy.history].reverse(),
 });
+admin.get('/settings', requireCap('team.view'), async (c) => c.json(presentSettings(await getPolicy(c.env))));
 
 admin.put('/settings', requireCap('settings.manage'), async (c) => {
-  const b = await jsonBody<{ timezone: string; rules: Record<string, unknown> }>(c);
+  const b = await jsonBody<{ timezone: string; rules: Record<string, unknown>; effectiveFrom: string; calendar: unknown }>(c);
   const before = await getPolicy(c.env);
   const db = database(c.env);
   const stmts: Op<unknown>[] = [];
@@ -410,34 +410,58 @@ admin.put('/settings', requireCap('settings.manage'), async (c) => {
     if (typeof b.rules !== 'object' || b.rules === null) bad('Invalid rules');
     let rules;
     try { rules = validateRules(b.rules, before.rules); } catch (e) { bad((e as Error).message); }
+    // New rules apply from today (or an earlier day the owner names, to fix a mistake); days before keep the rules
+    // they were worked under, so a past day's lateness and overtime never change behind anyone's back.
+    const today = dateInTimezone(new Date(), before.timezone);
+    const from = b.effectiveFrom === undefined || b.effectiveFrom === null || b.effectiveFrom === '' ? today : String(b.effectiveFrom);
+    if (!isValidDate(from) || from > today) bad('Choose a start date for the new rules that is today or earlier');
+    if (from < addDays(today, -400)) bad('New rules can go back at most about a year');
     stmts.push(db.settings.replaceOne({ _id: 'rules' }, { value: JSON.stringify(rules) }, { upsert: true }));
-    after.rules = rules;
+    stmts.push(db.settings.replaceOne({ _id: 'rules_history' }, { value: JSON.stringify(withPeriod(before.history, before.rules, from, rules)) }, { upsert: true }));
+    after.rules = rules; after.effectiveFrom = from;
+  }
+  if (b.calendar !== undefined) {
+    let calendar;
+    try { calendar = validateCalendar(b.calendar); } catch (e) { bad((e as Error).message); }
+    stmts.push(db.settings.replaceOne({ _id: 'calendar' }, { value: JSON.stringify(calendar) }, { upsert: true }));
+    after.calendar = calendar;
   }
   if (!stmts.length) bad('Nothing to save');
   stmts.push(audit(db, c.get('user'), {
     action: 'settings.update', entity: 'settings',
-    summary: [after.timezone && `Timezone set to ${after.timezone}`, after.rules && 'Attendance rules updated'].filter(Boolean).join('; '),
-    before: { timezone: before.timezone, rules: before.rules }, after,
+    summary: [after.timezone && `Timezone set to ${after.timezone}`, after.rules && `Attendance rules updated from ${after.effectiveFrom}`, after.calendar && 'Days off and holidays updated'].filter(Boolean).join('; '),
+    before: { timezone: before.timezone, rules: before.rules, calendar: before.calendar }, after,
   }));
   await db.batch(stmts);
   forgetPolicy();
-  const policy = await getPolicy(c.env);
-  return c.json({ timezone: policy.timezone, rules: policy.rules });
+  return c.json(presentSettings(await getPolicy(c.env)));
 });
 
 // ---- Attendance ----
+/** Whether someone was on the team on `date`: their login existed by then, they had joined, and they had not left. */
+function onTeam(u: UserDoc, date: string, dayEnd: number, timezone: string) {
+  if (u.created_at >= dayEnd) return false;
+  if (u.joined_on && u.joined_on > date) return false;
+  if (!u.active) return !!u.deactivated_at && dateInTimezone(new Date(u.deactivated_at * 1000), timezone) > date;
+  return true;
+}
+
 admin.get('/attendance', requireCap('team.view'), async (c) => {
   const policy = await getPolicy(c.env);
   const q = c.req.query('date');
   const date = isValidDate(q) ? q : dateInTimezone(new Date(), policy.timezone);
   const db = database(c.env);
   const team = await teamUserIds(db, c.get('user'));
-  const [records, users, leave] = await db.batch([
+  const [records, everyone, leave] = await db.batch([
     db.attendance.find({ date, ...forUsers(team) }, { sort: { checked_in_at: 1 } }),
-    db.users.find({ active: true, ...forUsers(team, '_id') }, { sort: { name: 1 }, nocase: true }),
+    db.users.find({ ...forUsers(team, '_id') }, { sort: { name: 1 }, nocase: true }),
     // Approved leave or work-from-home covering this day, so those people are not counted as absent.
     db.requests.find({ status: 'approved', type: { $in: ['leave', 'remote'] }, start_date: { $lte: date }, end_date: { $gte: date }, ...forUsers(team) }),
   ]);
+  // Who was on the team that day: their login existed and they had joined, and they had not yet left. Today this is
+  // everyone active; on a past date it leaves out people who joined later and keeps people who have left since.
+  const dayEnd = zonedEpoch(addDays(date, 1), '00:00', policy.timezone);
+  const users = everyone.filter((u) => onTeam(u, date, dayEnd, policy.timezone));
   const people = await byId(db.users, records.map((r) => r.user_id));
   const rows = (await withSiteNames(db, records)).filter((r) => people.has(r.user_id))
     .map((r) => ({ ...r, user_name: people.get(r.user_id)!.name, user_email: people.get(r.user_id)!.email }));
@@ -446,13 +470,16 @@ admin.get('/attendance', requireCap('team.view'), async (c) => {
   const presentIds = new Set(rows.map((r) => r.user_id));
   const away = new Map<number, 'leave' | 'remote'>();
   for (const r of leave) if (away.get(r.user_id) !== 'leave') away.set(r.user_id, r.type as 'leave' | 'remote'); // leave wins over remote
+  const closed = closedReason(date, policy.calendar);
   const notIn = users.filter((u) => !presentIds.has(u.id)).map((u) => ({ id: u.id, name: u.name, email: u.email }));
-  const absent = notIn.filter((u) => !away.has(u.id));
+  // On a weekly day off or a holiday nobody is absent: everyone not in is simply off.
+  const absent = closed ? [] : notIn.filter((u) => !away.has(u.id));
+  const dayOff = closed ? notIn.filter((u) => !away.has(u.id)) : [];
   const onLeave = notIn.filter((u) => away.has(u.id)).map((u) => ({ ...u, type: away.get(u.id)! }));
   return c.json({
-    date, timezone: policy.timezone, rules: policy.rules, present, absent, onLeave,
+    date, timezone: policy.timezone, rules: rulesFor(policy, date), closed, present, absent, onLeave, dayOff,
     summary: {
-      present: present.length, absent: absent.length, onLeave: onLeave.length,
+      present: present.length, absent: absent.length, onLeave: onLeave.length, dayOff: dayOff.length,
       late: present.filter((p) => p.record.status.late).length,
       missedCheckout: present.filter((p) => p.record.status.missedCheckout).length,
     },
@@ -483,7 +510,8 @@ admin.get('/trends', requireCap('team.view'), async (c) => {
   // Four arrival bands × Mon..Sun: well early, on time, up to 30 minutes late, later than that.
   const heat = Array.from({ length: 4 }, () => Array<number>(7).fill(0));
   for (const r of records as AttendanceRow[]) {
-    const day = evaluateDay({ date: r.date, checkedIn: r.checked_in_at, checkedOut: r.checked_out_at }, rules, timezone, now);
+    const dayRules = rulesFor(policy, r.date);
+    const day = evaluateDay({ date: r.date, checkedIn: r.checked_in_at, checkedOut: r.checked_out_at }, dayRules, timezone, now);
     const m = months.get(r.date.slice(0, 7)) ?? { days: 0, late: 0, minutes: 0, people: new Set<number>() };
     m.days++; if (day.late) m.late++; m.minutes += day.workMinutes ?? 0; m.people.add(r.user_id);
     months.set(r.date.slice(0, 7), m);
@@ -494,7 +522,7 @@ admin.get('/trends', requireCap('team.view'), async (c) => {
       daily.set(r.date, d);
     }
     if (ago < 28) {
-      const early = zonedEpoch(r.date, rules.shiftStart, timezone) - r.checked_in_at >= 15 * 60;
+      const early = zonedEpoch(r.date, dayRules.shiftStart, timezone) - r.checked_in_at >= 15 * 60;
       const band = !day.late ? (early ? 0 : 1) : day.lateMinutes <= 30 ? 2 : 3;
       heat[band][(new Date(`${r.date}T12:00:00Z`).getUTCDay() + 6) % 7]++;
     }
@@ -638,12 +666,6 @@ admin.get('/photo/:id', requireCap('team.view'), async (c) => {
   return attendancePhoto(c, row);
 });
 
-function csvCell(v: unknown): string {
-  let s = v === null || v === undefined ? '' : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // stop spreadsheet formula injection
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-
 admin.get('/export.csv', requireCap('attendance.export'), async (c) => {
   const from = c.req.query('from'), to = c.req.query('to');
   if (!isValidDate(from) || !isValidDate(to) || from > to) bad('Choose a valid date range');
@@ -702,6 +724,12 @@ admin.get('/audit', requireCap('audit.view'), async (c) => {
   // "auth." lists sign-ins, sign-outs and failed attempts; "history." undo and freezes.
   const action = c.req.query('action');
   if (action && /^[a-z]+\.$/.test(action)) filter.action = { $regex: `^${action.replace('.', '\\.')}` };
+  // Everything that happened on one local day, for checking a date after the fact.
+  const day = c.req.query('day');
+  if (isValidDate(day)) {
+    const [from, to] = dayBounds(day, (await getPolicy(c.env)).timezone, zonedEpoch);
+    filter.at = { $gte: from, $lt: to };
+  }
   const results = await database(c.env).audit_log.find(filter, { sort: { _id: -1 }, limit: 51 });
   const page = results.slice(0, 50);
   return c.json({ entries: page.map(presentAudit), next: results.length > 50 ? page[page.length - 1].id : null });

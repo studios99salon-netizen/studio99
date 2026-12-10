@@ -21,7 +21,7 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: 'in', label: 'Present' },
   { value: 'late', label: 'Late' },
   { value: 'absent', label: 'Absent' },
-  { value: 'leave', label: 'On leave' },
+  { value: 'leave', label: 'On leave or off' },
 ];
 
 const shiftDate = (ymd: string, days: number) => {
@@ -34,7 +34,7 @@ function matches(state: DayState, filter: Filter) {
   if (filter === 'all') return true;
   if (filter === 'in') return state.kind === 'in' || state.kind === 'late' || state.kind === 'done' || state.kind === 'present';
   if (filter === 'late') return 'record' in state && !!state.record.status?.late;
-  if (filter === 'leave') return state.kind === 'leave' || state.kind === 'remote';
+  if (filter === 'leave') return state.kind === 'leave' || state.kind === 'remote' || state.kind === 'off';
   return state.kind === 'absent';
 }
 
@@ -91,7 +91,7 @@ export default function Attendance() {
   const rows = useMemo<Row[]>(() => {
     if (!data) return [];
     const states = dayStates(data);
-    const people: Person[] = [...data.present.map((p) => p.user), ...data.absent, ...(data.onLeave ?? [])];
+    const people: Person[] = [...data.present.map((p) => p.user), ...data.absent, ...(data.onLeave ?? []), ...(data.dayOff ?? [])];
     const q = query.trim().toLowerCase();
     return people
       .map((person) => ({ person, state: states.get(person.id)! }))
@@ -126,7 +126,8 @@ export default function Attendance() {
         { label: 'On leave', value: s?.onLeave ?? data.onLeave?.length ?? 0 },
         { label: 'No check-out', value: s?.missedCheckout ?? 0, tone: 'bad' },
       ]} />
-      {data.rules && <p className="small muted db-hint">Shift {formatClock(data.rules.shiftStart)}–{formatClock(data.rules.shiftEnd)} · {data.rules.graceMinutes} min grace · times in {data.timezone}</p>}
+      {data.closed && <p className="notice" role="status">Salon closed: {data.closed}. Nobody is counted absent; anyone who came in is still listed with their times.</p>}
+      {data.rules && <p className="small muted db-hint">Shift {formatClock(data.rules.shiftStart)}–{formatClock(data.rules.shiftEnd)} · {data.rules.graceMinutes} min grace · times in {data.timezone}{date !== today && ' · the rules that applied on this day'}</p>}
     </>}
 
     <div className="db-toolbar">
@@ -166,7 +167,7 @@ export default function Attendance() {
           })}
         </tbody>
       </table>
-      {data && rows.length === 0 && <p className="muted db-empty">{query || filter !== 'all' ? 'No one matches this filter.' : 'No team members for this date.'}</p>}
+      {data && rows.length === 0 && <p className="muted db-empty">{query || filter !== 'all' ? 'No one matches this filter.' : 'Nobody was on the team on this date.'}</p>}
     </div>
 
     {viewing && <PhotoMorph key={viewing.url} url={viewing.url} label={viewing.label} from={viewing.from} onClose={() => setViewing(null)} />}

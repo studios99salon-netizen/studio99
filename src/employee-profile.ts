@@ -2,6 +2,10 @@ import type { AttendanceRecord, Task, WorkRequest } from './api';
 import type { MailboxState } from './company-email';
 import type { Compensation, Goal } from './compensation';
 import type { Consent } from './consent';
+import type { EmployeeDetails } from './employee-details';
+
+export type DayKind = 'present' | 'absent' | 'leave' | 'remote' | 'off' | 'not-started' | 'upcoming' | 'pending';
+export interface PersonDay { date: string; kind: DayKind; note: string | null }
 
 /** Everything the owner can see about one employee (GET /api/admin/employees/:id). */
 export interface EmployeeProfile {
@@ -13,9 +17,15 @@ export interface EmployeeProfile {
     active: boolean; createdAt: number; branch: string | null; managedBranches: string[];
     dateOfBirth: string | null; age: number | null; faceEnrolled: boolean; faceEnrolledAt: number | null;
     consent: Consent; mailbox: MailboxState;
+    details: EmployeeDetails;
   };
   compensation: Compensation | null;
-  attendance: { records: AttendanceRecord[]; daysPresent: number; lateDays: number; workMinutes: number; manualDays: number };
+  attendance: {
+    records: AttendanceRecord[]; daysPresent: number; lateDays: number; workMinutes: number; manualDays: number;
+    /** Every day of the month (worker/calendar.ts). Optional so older responses still read. */
+    days?: PersonDay[];
+    workingDays?: number; absentDays?: number; leaveDays?: number; remoteDays?: number; offDays?: number;
+  };
   goals: Goal[];
   requests: WorkRequest[];
   tasks: Task[];

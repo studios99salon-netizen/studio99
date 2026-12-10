@@ -8,6 +8,7 @@ import { useAuth } from '../../auth';
 import Dialog from '../../components/Dialog';
 import Icon from '../../components/Icon';
 import EmployeeFace from '../admin/EmployeeFace';
+import { DETAIL_LIMITS, JOB_TITLES } from '../../employee-details';
 import { DashHeader, PersonCell, Section, StatRow } from './parts';
 
 export interface Account extends AdminUser { devices: number; lastActiveAt: number | null }
@@ -91,7 +92,7 @@ function PasswordField({ value, onChange, label }: { value: string; onChange: (v
 export function AddPersonDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (message: string) => void }) {
   const { data: siteData } = useSWR<{ sites: Site[] }, Error>('/api/admin/sites');
   const sites = siteData?.sites ?? [];
-  const [form, setForm] = useState({ name: '', email: '', password: '', siteId: '' });
+  const [form, setForm] = useState({ name: '', email: '', password: '', siteId: '', jobTitle: '', phone: '', joinedOn: '' });
   const [level, setLevel] = useState<Level>('staff');
   const [managed, setManaged] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -106,6 +107,7 @@ export function AddPersonDialog({ onClose, onCreated }: { onClose: () => void; o
     try {
       const { user } = await api<{ user: AdminUser }>('/api/admin/users', { method: 'POST', body: JSON.stringify({
         name: form.name, email: form.email, password: form.password, role: level === 'admin' ? 'admin' : 'staff', siteId: form.siteId ? Number(form.siteId) : null,
+        jobTitle: form.jobTitle, phone: form.phone, joinedOn: form.joinedOn || null,
       }) });
       if (level === 'manager') await api(`/api/admin/users/${user.id}`, { method: 'PATCH', body: JSON.stringify({ managedSiteIds: managed }) });
       onCreated(`Login created for ${user.name}. Share their email (${user.email}) and starting password with them in person; they can change the password in Profile.`);
@@ -121,7 +123,16 @@ export function AddPersonDialog({ onClose, onCreated }: { onClose: () => void; o
         <label>Email<input type="email" autoComplete="off" required maxLength={254} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
       </div>
       <PasswordField label="Starting password" value={form.password} onChange={(password) => setForm({ ...form, password })} />
-      <label>Home branch<select value={form.siteId} onChange={(e) => setForm({ ...form, siteId: e.target.value })}><option value="">Not set</option>{sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+      <div className="when-fields two">
+        <label>Job title<input list="new-job-titles" maxLength={DETAIL_LIMITS.jobTitle} placeholder="Hair stylist" value={form.jobTitle} onChange={(e) => setForm({ ...form, jobTitle: e.target.value })} /></label>
+        <label>Phone<input type="tel" inputMode="tel" autoComplete="off" maxLength={32} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
+      </div>
+      <datalist id="new-job-titles">{JOB_TITLES.map((t) => <option key={t} value={t} />)}</datalist>
+      <div className="when-fields two">
+        <label>Home branch<select value={form.siteId} onChange={(e) => setForm({ ...form, siteId: e.target.value })}><option value="">Not set</option>{sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+        <label>Joining date<input type="date" min="1950-01-01" value={form.joinedOn} onChange={(e) => setForm({ ...form, joinedOn: e.target.value })} /></label>
+      </div>
+      <p className="muted small">Address, emergency contact and notes can be added from their profile afterwards.</p>
       <span className="db-field-label">Access</span>
       <LevelPicker name="new-level" value={level} onChange={setLevel} disabled={busy} />
       {level === 'manager' && <BranchChecks sites={sites} value={managed} onChange={setManaged} disabled={busy} />}

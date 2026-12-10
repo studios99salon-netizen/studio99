@@ -1,13 +1,11 @@
 'use client';
 
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState } from 'react';
 import useSWR from 'swr';
-import { api, type ApiError } from '../../api';
 import type { EmployeeOverview, EmployeesResponse } from '../../compensation';
-import Dialog from '../../components/Dialog';
-import Icon from '../../components/Icon';
 import { ListSkeleton } from '../../components/Skeleton';
 import EmployeeCompensation from './EmployeeCompensation';
+import { DetailsDialog } from './EmployeeDetailsDialog';
 
 const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 const quantity = new Intl.NumberFormat('en-IN');
@@ -32,31 +30,6 @@ function sortBy(list: EmployeeOverview[], sort: Sort) {
     age: (e) => e.age ?? Number.MAX_SAFE_INTEGER,
   };
   return [...list].sort((a, b) => Number(b.active) - Number(a.active) || key[sort](a) - key[sort](b) || byName(a, b));
-}
-
-/** Sets or clears someone's date of birth; age on this screen is worked out from it. */
-export function DetailsDialog({ person, today, onClose, onSaved }: { person: Pick<EmployeeOverview, 'id' | 'name' | 'dateOfBirth'>; today: string; onClose: () => void; onSaved: () => void }) {
-  const [dob, setDob] = useState(person.dateOfBirth ?? '');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
-    if (busy) return;
-    setBusy(true); setError(null);
-    try {
-      await api(`/api/admin/users/${person.id}`, { method: 'PATCH', body: JSON.stringify({ dateOfBirth: dob || null }) });
-      onSaved();
-    } catch (err) { setError((err as ApiError).message); setBusy(false); }
-  };
-  return <Dialog label={`${person.name}’s details`} onClose={onClose} dismissible={!busy}>
-    <form className="dialog-form" onSubmit={save}>
-      <div className="section-heading"><h2>Employee details</h2><button type="button" className="icon-button" disabled={busy} onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
-      <p>{person.name}</p>
-      <label>Date of birth<input autoFocus type="date" min="1900-01-01" max={today} value={dob} disabled={busy} onChange={(e) => setDob(e.target.value)} /><span className="small">Used to show their age. Only administrators can see it. Leave it empty to remove it.</span></label>
-      {error && <p className="error" role="alert">{error}</p>}
-      <button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save details'}</button>
-    </form>
-  </Dialog>;
 }
 
 function TargetCell({ e }: { e: EmployeeOverview }) {

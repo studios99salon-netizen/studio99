@@ -23,7 +23,11 @@ export interface DayData {
   date: string; timezone: string; rules?: Rules; present: { user: Person; record: AttendanceRecord }[]; absent: Person[];
   /** Not checked in, with approved leave or work from home for the day. */
   onLeave?: (Person & { type: 'leave' | 'remote' })[];
-  summary?: { present: number; absent: number; onLeave?: number; late: number; missedCheckout: number };
+  /** Why the salon was closed that day (a holiday or weekly day off), or null when it was open. */
+  closed?: string | null;
+  /** Not in on a closed day: off, not absent. */
+  dayOff?: Person[];
+  summary?: { present: number; absent: number; onLeave?: number; dayOff?: number; late: number; missedCheckout: number };
 }
 
 const hhmm = (ms: number, timeZone: string) => new Intl.DateTimeFormat('en-GB', {
@@ -178,7 +182,7 @@ export default function Dashboard() {
       <h3>Absent · {data.absent.length}</h3><ul className="list">{data.absent.map((p) => <li key={p.id} className="person">
         <div className="grow"><div>{p.name}</div><div className="muted small">{p.email}</div></div>
         {canEdit(p) && <button className="link" onClick={() => setAdding(p)} aria-label={`Add ${p.name}’s attendance`}>Add attendance</button>}
-      </li>)}{data.absent.length === 0 && <li className="muted">{data.onLeave?.length ? 'Everyone else has checked in.' : 'Everyone has checked in.'}</li>}</ul>
+      </li>)}{data.absent.length === 0 && <li className="muted">{data.closed ? `Salon closed: ${data.closed}.` : data.onLeave?.length ? 'Everyone else has checked in.' : 'Everyone has checked in.'}</li>}</ul>
       {!!data.onLeave?.length && <><h3>On leave · {data.onLeave.length}</h3><ul className="list">{data.onLeave.map((p) => <li key={p.id} className="person">
         <div className="grow"><div>{p.name}</div><div className="muted small">{p.email}</div></div>
         <span className="pill small-pill neutral">{p.type === 'remote' ? 'Working from home' : 'Approved leave'}</span>

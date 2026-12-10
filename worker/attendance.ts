@@ -4,7 +4,7 @@ import { requireAuth } from './auth';
 import { dateInTimezone, distanceMeters } from './geo';
 import { sensitiveRateLimit } from './protect';
 import { evaluateDay, shiftDate } from './rules';
-import { getPolicy, type Policy } from './settings';
+import { getPolicy, rulesFor, type Policy } from './settings';
 import { audit } from './audit';
 import { basicFaceCheck } from './face-verifier';
 import { requireConsent } from './consent';
@@ -39,7 +39,7 @@ export interface AttendanceRow {
 
 /** Public shape of a record with the rules engine's verdict (never exposes the storage key). */
 export function presentRecord(r: AttendanceRow & { site_name?: string | null }, policy: Policy, now = Math.floor(Date.now() / 1000)) {
-  const day = evaluateDay({ date: r.date, checkedIn: r.checked_in_at, checkedOut: r.checked_out_at }, policy.rules, policy.timezone, now);
+  const day = evaluateDay({ date: r.date, checkedIn: r.checked_in_at, checkedOut: r.checked_out_at }, rulesFor(policy, r.date), policy.timezone, now);
   return {
     id: r.id,
     date: r.date,

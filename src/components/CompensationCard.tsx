@@ -12,6 +12,7 @@ const sample: CompensationResponse = {
   month: '2026-01',
   compensation: {
     month: '2026-01', salaryPaise: 2_800_000, targetsMet: 1, earnedBonusPaise: 50_000, grossPaise: 2_850_000,
+    deductions: [{ label: 'Salary advance', amountPaise: 200_000 }], deductionsPaise: 200_000, netPaise: 2_650_000, paidAt: null, paidMethod: null,
     targets: [
       { label: 'Client appointments', targetQuantity: 40, completedQuantity: 32, bonusPaise: 300_000, targetMet: false, earnedBonusPaise: 0 },
       { label: 'Product sales', targetQuantity: 10, completedQuantity: 12, bonusPaise: 50_000, targetMet: true, earnedBonusPaise: 50_000 },
@@ -41,7 +42,13 @@ export default function CompensationCard({ preview }: { preview: boolean }) {
           <div><dt>Base salary</dt><dd>{rupees(record.salaryPaise)}</dd></div>
           <div><dt>Bonus earned</dt><dd>{rupees(record.earnedBonusPaise)}</dd></div>
           <div><dt>Gross total</dt><dd>{rupees(record.grossPaise)}</dd></div>
+          {record.deductionsPaise > 0 && <div><dt>Deductions</dt><dd>−{rupees(record.deductionsPaise)}</dd></div>}
+          {record.deductionsPaise > 0 && <div><dt>Take-home</dt><dd>{rupees(record.netPaise)}</dd></div>}
         </dl>
+        {record.deductions.length > 0 && <p className="muted small">Taken off: {record.deductions.map((d) => `${d.label} ${rupees(d.amountPaise)}`).join(' · ')}</p>}
+        <p className="small">{record.paidAt
+          ? <><span className="pill green">Paid</span> {new Date(record.paidAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}{record.paidMethod && ` · ${record.paidMethod}`}</>
+          : <span className="muted">Not paid yet</span>}</p>
         {record.targets.length === 0 ? <p className="muted small">No targets set for this month.</p> : <>
           {record.targets.length > 1 && <p className="small targets-summary">{record.targetsMet} of {record.targets.length} targets met</p>}
           <ul className="target-list">{record.targets.map((t) => <li key={t.label} className={`target-block ${t.targetMet ? 'is-met' : ''}`}>

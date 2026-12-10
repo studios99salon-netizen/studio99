@@ -2,17 +2,19 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import useSWR from 'swr';
 import { ApiError, api } from '../../api';
 import DayStatusTags from '../../components/DayStatusTags';
 import { GoalList } from '../../components/GoalsCard';
 import Icon from '../../components/Icon';
-import type { EmployeeProfile as Profile } from '../../employee-profile';
+import { tenure } from '../../employee-details';
+import type { DayKind, EmployeeProfile as Profile } from '../../employee-profile';
 import { formatDay, formatDuration, formatTime } from '../../format';
 import { requestTypeLabel, taskStatusLabel, taskStatusTone } from '../../work-data';
 import EmployeeCompensation from '../admin/EmployeeCompensation';
-import { DetailsDialog } from '../admin/Employees';
+import { DetailsDialog } from '../admin/EmployeeDetailsDialog';
+import MarkPaid from '../admin/MarkPaid';
 import { DashHeader, Progress, Section, StatRow, monthLabel, quantity, rupees } from './parts';
 
 const EMPLOYEES = '/dashboard/employees/';
@@ -24,6 +26,11 @@ const REQUEST_LABEL = { pending: 'Pending', approved: 'Approved', declined: 'Dec
 const day = (ms: number) => new Date(ms).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
 const when = (ms: number, timeZone: string) => new Date(ms).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone });
 const dash = <span className="muted">—</span>;
+const longDay = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
+const DAY_LABEL: Record<DayKind, string> = {
+  present: 'Present', absent: 'Absent', leave: 'On leave', remote: 'From home', off: 'Day off', 'not-started': 'Before joining', upcoming: 'Upcoming', pending: 'Not in yet',
+};
+const DAY_TONE: Record<DayKind, string> = { present: 'green', absent: 'red', leave: 'neutral', remote: 'neutral', off: 'neutral', 'not-started': 'neutral', upcoming: 'neutral', pending: 'neutral' };
 const answer = (v: boolean | null) => (v === null ? 'Not answered yet' : v ? 'Agreed' : 'Turned off');
 
 /** Everything the owner can see about one employee, for the chosen month. Opened from the Employees table. */
@@ -31,7 +38,7 @@ export default function EmployeeProfile() {
   const id = Number(useSearchParams().get('id'));
   const valid = Number.isSafeInteger(id) && id > 0;
   const [month, setMonth] = useState('');
-  const [editing, setEditing] = useState<'pay' | 'details' | null>(null);
+  const [editing, setEditing] = useState<'pay' | 'details' | 'paid' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -45,6 +52,7 @@ export default function EmployeeProfile() {
   </div>;
 
   const { employee: e, compensation: comp, attendance: att, timezone } = data;
+  const byDate = new Map(att.records.map((r) => [r.date, r]));
   const open = data.goals.filter((g) => !g.done);
   const done = data.goals.filter((g) => g.done);
   const saved = (message: string) => { setEditing(null); setFailure(null); setNotice(message); void mutate(); };
@@ -59,7 +67,7 @@ export default function EmployeeProfile() {
 
   return <div className="db-page">
     {back}
-    <DashHeader eyebrow={`${ACCESS[e.access]} · ${e.branch ?? 'No branch'}${e.active ? '' : ' · Access removed'}`} title={e.name}>
+    <DashHeader eyebrow={`${e.details.jobTitle || ACCESS[e.access]} · ${e.branch ?? 'No branch'}${e.active ? '' : ' · Access removed'}`} title={e.name}>
       <label><span className="sr-only">Month</span><input className="db-month" type="month" value={data.month} onChange={(ev) => ev.target.value && setMonth(ev.target.value)} /></label>
       {e.active && <Link className="btn secondary compact" href={`/dashboard/messages/?to=${e.id}`}>Message</Link>}
       <button className="btn primary compact" onClick={() => { setNotice(null); setEditing('pay'); }}>Edit pay &amp; targets</button>
@@ -70,23 +78,33 @@ export default function EmployeeProfile() {
     {error && <div className="error" role="alert">{error.message}<button className="link" onClick={() => void mutate()}>Try again</button></div>}
 
     <StatRow label={`${e.name} in ${monthLabel(data.month)}`} stats={[
-      { label: 'Days present', value: att.daysPresent, tone: 'ok', note: att.manualDays ? `${att.manualDays} added by a manager` : undefined },
-      { label: 'Late arrivals', value: att.lateDays, tone: att.lateDays ? 'bad' : 'neutral' },
+      { label: 'Days present', value: att.workingDays !== undefined ? <>{att.daysPresent}<span className="muted"> / {att.workingDays}</span></> : att.daysPresent, tone: 'ok',
+        note: [att.workingDays !== undefined && 'working days so far', att.manualDays && `${att.manualDays} added by a manager`].filter(Boolean).join(' · ') || undefined },
+      { label: 'Absent', value: att.absentDays ?? '—', tone: att.absentDays ? 'bad' : 'neutral',
+        note: [att.lateDays && `${att.lateDays} late`, att.leaveDays && `${att.leaveDays} on leave`, att.remoteDays && `${att.remoteDays} from home`].filter(Boolean).join(' · ') || 'No late arrivals' },
       { label: 'Hours worked', value: formatDuration(att.workMinutes), tone: 'accent' },
-      { label: 'Pay with bonus', value: comp ? rupees(comp.grossPaise) : '—', tone: 'accent', note: comp ? `${rupees(comp.salaryPaise)} salary + ${rupees(comp.earnedBonusPaise)} bonus` : 'No salary set' },
+      { label: 'Take-home', value: comp ? rupees(comp.netPaise) : '—', tone: 'accent', note: comp ? `${rupees(comp.salaryPaise)} salary + ${rupees(comp.earnedBonusPaise)} bonus${comp.deductionsPaise ? ` − ${rupees(comp.deductionsPaise)}` : ''} · ${comp.paidAt ? 'paid' : 'not paid yet'}` : 'No salary set' },
     ]} />
 
-    <Section label="Details">
+    <Section label="Details" aside={<button className="cb-link" onClick={() => { setNotice(null); setEditing('details'); }}>Edit details</button>}>
+      <dl className="db-facts db-profile-facts">
+        <dt>Job title</dt><dd>{e.details.jobTitle || dash}</dd>
+        <dt>Joined</dt><dd>{e.details.joinedOn ? <>{longDay(e.details.joinedOn)}{tenure(e.details.joinedOn, data.today) && <span className="muted"> · {tenure(e.details.joinedOn, data.today)}</span>}</> : dash}</dd>
+        <dt>Phone</dt><dd>{e.phone ? <a className="link inline" href={`tel:${e.phone.replace(/[^\d+]/g, '')}`}>{e.phone}</a> : dash}</dd>
+        <dt>Date of birth</dt><dd>{e.dateOfBirth ? <>{longDay(e.dateOfBirth)} <span className="muted">· {e.age} years</span></> : dash}</dd>
+        <dt>Address</dt><dd className="db-pre">{e.details.address || dash}</dd>
+        <dt>Emergency contact</dt><dd>{e.details.emergencyName || e.details.emergencyPhone
+          ? <>{e.details.emergencyName}{e.details.emergencyName && e.details.emergencyPhone && ' · '}{e.details.emergencyPhone && <a className="link inline" href={`tel:${e.details.emergencyPhone.replace(/[^\d+]/g, '')}`}>{e.details.emergencyPhone}</a>}</> : dash}</dd>
+        {e.details.notes && <><dt>Notes</dt><dd className="db-pre">{e.details.notes}</dd></>}
+      </dl>
+      <h3 className="db-subhead">Login and access</h3>
       <dl className="db-facts db-profile-facts">
         <dt>Sign-in email</dt><dd>{e.email}</dd>
         {e.mailbox && <><dt>Company mail</dt><dd>{e.mailbox === 'forwarding' ? 'Forwarded to the owner’s inbox'
           : <>Not forwarded yet · <button className="link inline" disabled={busy} onClick={() => void forward()}>{busy ? 'Turning on…' : 'Turn on forwarding'}</button></>}</dd></>}
-        <dt>Phone</dt><dd>{e.phone || dash}</dd>
         <dt>Home branch</dt><dd>{e.branch ?? dash}</dd>
         <dt>Access</dt><dd>{ACCESS[e.access]}{e.managedBranches.length > 0 && <span className="muted"> · manages {e.managedBranches.join(', ')}</span>}</dd>
         <dt>Account</dt><dd>{e.active ? 'Active' : 'Access removed'} · made {day(e.createdAt)}</dd>
-        <dt>Date of birth</dt><dd>{e.dateOfBirth ? <>{new Date(`${e.dateOfBirth}T12:00:00`).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' })} · {e.age} years · </> : null}
-          <button className="link inline" onClick={() => { setNotice(null); setEditing('details'); }}>{e.dateOfBirth ? 'Change' : 'Add date of birth'}</button></dd>
         <dt>Face scan</dt><dd>{e.faceEnrolled ? `Set up${e.faceEnrolledAt ? ` on ${day(e.faceEnrolledAt)}` : ''}` : 'Not set up'}</dd>
         <dt>Face check consent</dt><dd>{answer(e.consent.face)}</dd>
         <dt>Location consent</dt><dd>{answer(e.consent.location)}</dd>
@@ -99,7 +117,10 @@ export default function EmployeeProfile() {
       {comp ? <dl className="db-facts db-profile-facts">
         <dt>Base salary</dt><dd className="db-num">{rupees(comp.salaryPaise)}</dd>
         <dt>Bonus earned</dt><dd className="db-num">{rupees(comp.earnedBonusPaise)}</dd>
-        <dt>Gross</dt><dd className="db-num"><b>{rupees(comp.grossPaise)}</b></dd>
+        <dt>Gross</dt><dd className="db-num">{rupees(comp.grossPaise)}</dd>
+        {comp.deductions.map((d, i) => <Fragment key={i}><dt>{d.label}</dt><dd className="db-num">−{rupees(d.amountPaise)}</dd></Fragment>)}
+        <dt>Take-home</dt><dd className="db-num"><b>{rupees(comp.netPaise)}</b></dd>
+        <dt>Paid</dt><dd>{comp.paidAt ? <>Yes · {day(comp.paidAt)}{comp.paidMethod && ` · ${comp.paidMethod}`}</> : 'Not yet'} · <button className="link inline" onClick={() => { setNotice(null); setEditing('paid'); }}>{comp.paidAt ? 'Undo' : 'Mark paid'}</button></dd>
       </dl> : <p className="muted">No salary set for this month. <button className="link inline" onClick={() => setEditing('pay')}>Set salary</button></p>}
       {comp && <h3 className="db-subhead">Targets{comp.targets.length ? ` · ${comp.targetsMet} of ${comp.targets.length} met` : ''}</h3>}
       {comp && (comp.targets.length ? <ul className="db-targets">{comp.targets.map((t) => <li key={t.label}>
@@ -110,7 +131,24 @@ export default function EmployeeProfile() {
     </Section>
 
     <Section label="Attendance" count={att.records.length} aside={<span className="muted small">{monthLabel(data.month)}</span>}>
-      {att.records.length ? <div className="db-table-wrap">
+      {att.days ? <div className="db-table-wrap">
+        <table className="db-table">
+          <caption className="sr-only">{e.name}’s attendance, day by day, in {monthLabel(data.month)}</caption>
+          <thead><tr><th scope="col">Day</th><th scope="col">Status</th><th scope="col">In</th><th scope="col">Out</th><th scope="col" className="num">Hours</th><th scope="col">Branch</th><th scope="col">Notes</th></tr></thead>
+          <tbody>{[...att.days].reverse().filter((d) => d.kind !== 'upcoming').map((d) => {
+            const r = byDate.get(d.date);
+            return <tr key={d.date} className={d.kind === 'not-started' || d.kind === 'off' ? 'inactive' : ''}>
+              <th scope="row">{formatDay(d.date)}</th>
+              <td><span className={`pill ${DAY_TONE[d.kind]}`}>{r?.status?.late ? 'Late' : DAY_LABEL[d.kind]}</span></td>
+              <td>{r ? formatTime(r.checkedInAt, timezone) : dash}</td>
+              <td>{r?.checkedOutAt ? formatTime(r.checkedOutAt, timezone) : r ? <span className="muted">No check-out</span> : dash}</td>
+              <td className="num">{r ? formatDuration(r.workMinutes) : dash}</td>
+              <td>{r?.siteName ?? dash}</td>
+              <td>{r ? <DayStatusTags record={r} compact /> : d.note ? <span className="muted small">{d.note}</span> : null}</td>
+            </tr>;
+          })}</tbody>
+        </table>
+      </div> : att.records.length ? <div className="db-table-wrap">
         <table className="db-table">
           <caption className="sr-only">{e.name}’s attendance in {monthLabel(data.month)}</caption>
           <thead><tr><th scope="col">Day</th><th scope="col">In</th><th scope="col">Out</th><th scope="col" className="num">Hours</th><th scope="col">Branch</th><th scope="col">Notes</th></tr></thead>
@@ -155,6 +193,7 @@ export default function EmployeeProfile() {
     </Section>
 
     {editing === 'pay' && <EmployeeCompensation person={e} onClose={() => setEditing(null)} onSaved={() => saved(`Pay and targets saved for ${e.name}.`)} />}
-    {editing === 'details' && <DetailsDialog person={e} today={data.today} onClose={() => setEditing(null)} onSaved={() => saved(`Details saved for ${e.name}.`)} />}
+    {editing === 'paid' && comp && <MarkPaid person={e} comp={comp} onClose={() => setEditing(null)} onSaved={saved} />}
+    {editing === 'details' && <DetailsDialog person={e} details={e.details} today={data.today} onClose={() => setEditing(null)} onSaved={() => saved(`Details saved for ${e.name}.`)} />}
   </div>;
 }

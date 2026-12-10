@@ -86,7 +86,7 @@ export type Role = 'admin' | 'staff';
 /** Owners/admins see everything, managers see their branches, staff see themselves. */
 export type AccessLevel = 'admin' | 'manager' | 'staff';
 export interface User { id: number; email: string; name: string; role: Role; siteId?: number | null; managedSiteIds?: number[]; access?: AccessLevel; consent?: Consent }
-export interface AdminUser extends User { username?: string | null; mailbox?: MailboxState; active: boolean; createdAt: number; siteId: number | null; managedSiteIds: number[]; faceEnrolled: boolean; facePhoto?: boolean; phone?: string; dateOfBirth?: string | null; consent?: Consent }
+export interface AdminUser extends User { username?: string | null; mailbox?: MailboxState; active: boolean; createdAt: number; siteId: number | null; managedSiteIds: number[]; faceEnrolled: boolean; facePhoto?: boolean; phone?: string; dateOfBirth?: string | null; jobTitle?: string; consent?: Consent }
 export const accessOf = (u: Pick<User, 'role' | 'access'> | null | undefined): AccessLevel => u?.access ?? (u?.role === 'admin' ? 'admin' : 'staff');
 export interface DayStatus {
   late: boolean; lateMinutes: number; earlyLeaveMinutes: number; overtimeMinutes: number;

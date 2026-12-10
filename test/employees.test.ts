@@ -179,3 +179,105 @@ describe('employee profile for the owner', () => {
     expect((await call(`/api/admin/employees/${staffId}?month=2026-13`, {}, admin)).status).toBe(400);
   });
 });
+
+describe('employee details', () => {
+  it('keeps job title, phone, joining date, address, emergency contact and notes', async () => {
+    const res = await call(`/api/admin/users/${staffId}`, { method: 'PATCH', body: JSON.stringify({
+      jobTitle: 'Senior stylist', phone: '+91 98765 43210', joinedOn: '2024-03-15', dateOfBirth: '1996-08-02',
+      address: '12 MG Road\nBengaluru', emergencyName: 'Ravi (brother)', emergencyPhone: '98450 00000', notes: 'Balayage, keratin',
+    }) }, admin);
+    expect(res.status).toBe(200);
+    const p = (await (await call(`/api/admin/employees/${staffId}`, {}, admin)).json()) as EmployeeProfile;
+    expect(p.employee.details).toEqual({
+      jobTitle: 'Senior stylist', phone: '+91 98765 43210', joinedOn: '2024-03-15', dateOfBirth: '1996-08-02',
+      address: '12 MG Road\nBengaluru', emergencyName: 'Ravi (brother)', emergencyPhone: '98450 00000', notes: 'Balayage, keratin',
+    });
+    const list = (await (await call('/api/admin/employees', {}, admin)).json()) as { employees: { id: number; jobTitle: string; joinedOn: string | null }[] };
+    expect(list.employees.find((e) => e.id === staffId)).toMatchObject({ jobTitle: 'Senior stylist', joinedOn: '2024-03-15' });
+
+    // Clearing one field leaves the others, and the change is in the activity log.
+    expect((await call(`/api/admin/users/${staffId}`, { method: 'PATCH', body: JSON.stringify({ notes: '' }) }, admin)).status).toBe(200);
+    const after = (await (await call(`/api/admin/employees/${staffId}`, {}, admin)).json()) as EmployeeProfile;
+    expect(after.employee.details).toMatchObject({ notes: '', jobTitle: 'Senior stylist' });
+    expect(await db().audit_log.count({ action: 'user.update' })).toBe(2);
+  });
+
+  it('takes details when the login is made, and rejects bad ones', async () => {
+    const made = await call('/api/admin/users', { method: 'POST', body: JSON.stringify({
+      name: 'Meera Nair', email: 'meera@studio99.test', password: 'meera-start-1', role: 'staff', siteId, jobTitle: 'Receptionist', phone: '080 1234 5678', joinedOn: '2026-01-05',
+    }) }, admin);
+    expect(made.status).toBe(201);
+    const { user } = (await made.json()) as { user: { id: number; jobTitle: string; phone: string } };
+    expect(user).toMatchObject({ jobTitle: 'Receptionist', phone: '080 1234 5678' });
+    const patch = (body: object) => call(`/api/admin/users/${staffId}`, { method: 'PATCH', body: JSON.stringify(body) }, admin);
+    expect((await patch({ phone: 'call me' })).status).toBe(400);
+    expect((await patch({ joinedOn: '2026-02-30' })).status).toBe(400);
+    expect((await patch({ jobTitle: 'x'.repeat(81) })).status).toBe(400);
+    expect((await call(`/api/admin/users/${staffId}`, { method: 'PATCH', body: JSON.stringify({ jobTitle: 'Owner' }) }, staff)).status).toBe(403);
+  });
+});
+
+describe('payroll', () => {
+  const month = '2026-11';
+  const next = '2026-12';
+  const pay = (body: object, m = month, token = admin) => call(`/api/admin/users/${staffId}/compensation?month=${m}`, { method: 'PUT', body: JSON.stringify(body) }, token);
+  const read = async (m: string) => (await (await call(`/api/admin/users/${staffId}/compensation?month=${m}`, {}, admin)).json()) as {
+    compensation: Record<string, unknown> | null; previous?: Record<string, unknown> | null;
+  };
+  const markPaid = (body: object, m = month) => call(`/api/admin/users/${staffId}/compensation/paid?month=${m}`, { method: 'POST', body: JSON.stringify(body) }, admin);
+  const base = { salaryPaise: 2_000_000, targets: [{ label: 'Haircuts', targetQuantity: 50, completedQuantity: 55, bonusPaise: 300_000 }] };
+
+  it('takes deductions off the gross, and marks a month paid', async () => {
+    expect((await markPaid({ paid: true, method: 'UPI' })).status).toBe(409); // no pay saved yet
+    expect((await pay({ ...base, deductions: [{ label: 'Salary advance', amountPaise: 500_000 }, { label: 'Unpaid leave', amountPaise: 66_667 }] })).status).toBe(200);
+    expect((await read(month)).compensation).toMatchObject({ grossPaise: 2_300_000, deductionsPaise: 566_667, netPaise: 1_733_333, paidAt: null });
+    expect((await pay({ ...base, deductions: [{ label: '', amountPaise: 100 }] })).status).toBe(400);
+    expect((await pay({ ...base, deductions: [{ label: 'Fine', amountPaise: 0 }] })).status).toBe(400);
+
+    expect((await markPaid({ paid: true, method: 'Gold coins' })).status).toBe(400);
+    expect((await markPaid({ paid: true, method: 'UPI' })).status).toBe(200);
+    expect((await read(month)).compensation).toMatchObject({ paidMethod: 'UPI', paidAt: expect.any(Number) });
+    // Editing the month keeps the paid mark; the employee sees it too.
+    expect((await pay({ ...base, deductions: [] })).status).toBe(200);
+    const own = (await (await call(`/api/compensation?month=${month}`, {}, staff)).json()) as { compensation: Record<string, unknown>; previous?: unknown };
+    expect(own.compensation).toMatchObject({ netPaise: 2_300_000, paidMethod: 'UPI' });
+    expect(own).not.toHaveProperty('previous');
+    expect((await markPaid({ paid: false })).status).toBe(200);
+    expect((await read(month)).compensation).toMatchObject({ paidAt: null, paidMethod: null });
+    expect(await db().audit_log.count({ action: 'compensation.paid' })).toBe(1);
+  });
+
+  it('carries last month’s salary and targets forward with progress at zero', async () => {
+    expect((await pay({ ...base, deductions: [{ label: 'Salary advance', amountPaise: 500_000 }] })).status).toBe(200);
+    const empty = await read(next);
+    expect(empty.compensation).toBeNull();
+    expect(empty.previous).toMatchObject({ month, salaryPaise: 2_000_000 });
+
+    const res = await call(`/api/admin/compensation/carry-forward?month=${next}`, { method: 'POST' }, admin);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ month: next, copied: 1, skipped: 1 }); // the owner never had pay set, so is skipped
+    const carried = (await read(next)).compensation as { salaryPaise: number; targets: { label: string; completedQuantity: number }[]; deductions: unknown[]; paidAt: null };
+    expect(carried).toMatchObject({ salaryPaise: 2_000_000, deductions: [], paidAt: null });
+    expect(carried.targets).toEqual([expect.objectContaining({ label: 'Haircuts', completedQuantity: 0 })]);
+    // Running it again copies nothing more.
+    expect(await (await call(`/api/admin/compensation/carry-forward?month=${next}`, { method: 'POST' }, admin)).json()).toMatchObject({ copied: 0 });
+    expect((await call(`/api/admin/compensation/carry-forward?month=${next}`, { method: 'POST' }, staff)).status).toBe(403);
+  });
+
+  it('exports the month’s payroll as a spreadsheet', async () => {
+    await call(`/api/admin/users/${staffId}`, { method: 'PATCH', body: JSON.stringify({ jobTitle: 'Stylist' }) }, admin);
+    expect((await pay({ ...base, deductions: [{ label: 'Salary advance', amountPaise: 500_000 }] })).status).toBe(200);
+    expect((await markPaid({ paid: true, method: 'Cash' })).status).toBe(200);
+    const res = await call(`/api/admin/payroll.csv?month=${month}`, {}, admin);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Disposition')).toContain(`payroll-${month}.csv`);
+    const rows = (await res.text()).trim().split('\r\n');
+    expect(rows[0]).toContain('Net pay');
+    const asha = rows.find((r) => r.includes('Asha Verma'))!;
+    // November is before Asha's login was made, so she had no working days then.
+    expect(asha).toContain(',Stylist,Koramangala,0,0,0,0,0,20000.00,3000.00,23000.00,5000.00,18000.00,1 of 1,');
+    expect(asha).toContain('Salary advance: 5000.00');
+    expect(asha).toMatch(/,yes,\d{4}-\d{2}-\d{2},Cash$/);
+    expect((await call(`/api/admin/payroll.csv?month=${month}`, {}, staff)).status).toBe(403);
+  });
+});
