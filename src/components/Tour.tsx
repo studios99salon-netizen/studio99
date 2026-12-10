@@ -8,6 +8,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
  * A short guided tour: a spotlight on one part of the screen at a time with a card that says what it is for.
  * It starts once for someone new (after consent onboarding), can be skipped at any step, and can be replayed
  * with `startTour(id)` from anywhere (Profile in the app, the dock in the dashboard).
+ *
+ * `enabled` says whether the screen the steps point at is showing. Off it, the tour closes (so it never sits over
+ * another page with nothing to point at), and a replay asks the host to go there first (`onNeedPage`), then starts.
+ * A step whose part of the screen isn't there (still loading, or not shown to this person) is skipped.
  */
 export interface TourStep {
   /** A `[data-tour="…"]` name to spotlight. Without one the card sits in the middle of the screen. */
@@ -41,8 +45,13 @@ function measure(name: string | undefined): Box | null {
   return { x: r.left - PAD, y: r.top - PAD, w: r.width + PAD * 2, h: r.height + PAD * 2, r: radius };
 }
 
-export default function Tour({ id, steps, autoStart = false, onFinish }: { id: string; steps: TourStep[]; autoStart?: boolean; onFinish?: () => void }) {
+export default function Tour({ id, steps, autoStart = false, enabled = true, onNeedPage, onFinish }: {
+  id: string; steps: TourStep[]; autoStart?: boolean; enabled?: boolean; onNeedPage?: () => void; onFinish?: () => void;
+}) {
   const [index, setIndex] = useState<number | null>(null);
+  const [pending, setPending] = useState(false);
+  // Which way the person is moving, so a missing step is skipped in that direction.
+  const forward = useRef(true);
   const [box, setBox] = useState<Box | null>(null);
   const [view, setView] = useState({ w: 0, h: 0 });
   const card = useRef<HTMLDivElement>(null);
@@ -60,21 +69,42 @@ export default function Tour({ id, steps, autoStart = false, onFinish }: { id: s
 
   const open = useCallback(() => {
     back.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    forward.current = true;
     setIndex(0);
   }, []);
+  const go = useCallback((next: number) => {
+    forward.current = next > (index ?? -1);
+    if (next < 0) setIndex(0);
+    else if (next >= steps.length) close();
+    else setIndex(next);
+  }, [index, steps.length, close]);
 
   // First visit: wait for the screen's entrance to settle, then begin.
   useEffect(() => {
-    if (!autoStart || tourSeen(id)) return;
+    if (!enabled || !autoStart || tourSeen(id)) return;
     const t = window.setTimeout(open, 1100);
     return () => window.clearTimeout(t);
-  }, [autoStart, id, open]);
+  }, [enabled, autoStart, id, open]);
+
+  // Leaving the screen the tour explains ends it.
+  useEffect(() => { if (!enabled && index !== null) close(); }, [enabled, index, close]);
+
+  // A replay asked for from another screen starts once that screen has opened and settled.
+  useEffect(() => {
+    if (!enabled || !pending) return;
+    const t = window.setTimeout(() => { setPending(false); open(); }, 900);
+    return () => window.clearTimeout(t);
+  }, [enabled, pending, open]);
 
   useEffect(() => {
-    const onStart = (e: Event) => { if ((e as CustomEvent<string>).detail === id) open(); };
+    const onStart = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== id) return;
+      if (enabled) open();
+      else { setPending(true); onNeedPage?.(); }
+    };
     window.addEventListener(START, onStart);
     return () => window.removeEventListener(START, onStart);
-  }, [id, open]);
+  }, [id, open, enabled, onNeedPage]);
 
   // Bring the target into view, then keep the spotlight on it while the page scrolls or resizes.
   useLayoutEffect(() => {
@@ -87,19 +117,23 @@ export default function Tour({ id, steps, autoStart = false, onFinish }: { id: s
       frame = requestAnimationFrame(() => { setBox(measure(step.target)); setView({ w: window.innerWidth, h: window.innerHeight }); });
     };
     sync();
-    const settle = window.setTimeout(sync, 420);
+    const settle = window.setTimeout(() => {
+      // Nothing on screen to point at: move on rather than dim the page around nothing.
+      if (step.target && !measure(step.target)) { go((index ?? 0) + (forward.current ? 1 : -1)); return; }
+      sync();
+    }, 420);
     window.addEventListener('resize', sync);
     window.addEventListener('scroll', sync, true);
     return () => { cancelAnimationFrame(frame); window.clearTimeout(settle); window.removeEventListener('resize', sync); window.removeEventListener('scroll', sync, true); };
-  }, [step]);
+  }, [step]); // once per step; `go` and `index` change with the step
 
   // Keyboard: Esc skips, arrows move, focus stays inside the card.
   useEffect(() => {
     if (index === null) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.preventDefault(); close(); return; }
-      if (e.key === 'ArrowRight') { e.preventDefault(); if (index < steps.length - 1) setIndex(index + 1); else close(); return; }
-      if (e.key === 'ArrowLeft' && index > 0) { e.preventDefault(); setIndex(index - 1); return; }
+      if (e.key === 'ArrowRight') { e.preventDefault(); go(index + 1); return; }
+      if (e.key === 'ArrowLeft' && index > 0) { e.preventDefault(); go(index - 1); return; }
       if (e.key !== 'Tab' || !card.current) return;
       const els = [...card.current.querySelectorAll<HTMLElement>('button')];
       const first = els[0], last = els[els.length - 1];
@@ -109,7 +143,7 @@ export default function Tour({ id, steps, autoStart = false, onFinish }: { id: s
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [index, steps.length, close]);
+  }, [index, go, close]);
 
   if (index === null || !step) return null;
   const last = index === steps.length - 1;
@@ -137,8 +171,8 @@ export default function Tour({ id, steps, autoStart = false, onFinish }: { id: s
         <div className="tour-actions">
           <span className="tour-dots" aria-hidden="true">{steps.map((_, i) => <i key={i} className={i === index ? 'on' : undefined} />)}</span>
           {!last && <button type="button" className="tour-skip" onClick={close}>Skip</button>}
-          {index > 0 && <button type="button" className="tour-back" onClick={() => setIndex(index - 1)}>Back</button>}
-          <button type="button" className="tour-next" ref={focusOnMount} onClick={() => (last ? close() : setIndex(index + 1))}>{last ? 'Got it' : index === 0 ? 'Show me' : 'Next'}</button>
+          {index > 0 && <button type="button" className="tour-back" onClick={() => go(index - 1)}>Back</button>}
+          <button type="button" className="tour-next" ref={focusOnMount} onClick={() => go(index + 1)}>{last ? 'Got it' : index === 0 ? 'Show me' : 'Next'}</button>
         </div>
       </m.div>
     </AnimatePresence>
