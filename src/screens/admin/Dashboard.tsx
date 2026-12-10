@@ -6,6 +6,7 @@ import { dateInTimezone } from '../../../worker/geo';
 import { zonedEpoch } from '../../../worker/rules';
 import useSWR from 'swr';
 import { ApiError, accessOf, api, apiFetch, type AttendanceRecord, type Rules } from '../../api';
+import { canEditAttendance } from '../../attendance-actions';
 import { useAuth } from '../../auth';
 import AttendanceThumbnail from '../../components/AttendanceThumbnail';
 import DayStatusTags from '../../components/DayStatusTags';
@@ -117,7 +118,7 @@ export default function Dashboard() {
   const [correcting, setCorrecting] = useState<{ user: Person; record: AttendanceRecord } | null>(null);
   const [adding, setAdding] = useState<Person | null>(null);
   // Managers cannot add or correct their own day; the server enforces it, the button is just hidden.
-  const canAddFor = (p: Person) => accessOf(me) === 'admin' || p.id !== me?.id;
+  const canEdit = (p: Person) => canEditAttendance(accessOf(me), me?.id, p.id);
   const [exportFrom, setFrom] = useState('');
   const [exportTo, setTo] = useState('');
   const from = exportFrom || today.slice(0, 8) + '01';
@@ -172,11 +173,11 @@ export default function Dashboard() {
           {record.hasCheckoutPhoto && <AttendanceThumbnail id={record.id} name={user.name} checkout onOpen={(url, from) => setViewing({ url, label: 'Check-out photo', from })} />}
         </div>}
         <div className="grow"><div>{user.name}</div><div className="muted small">In {formatTime(record.checkedInAt, data.timezone)}{record.checkedOutAt ? ` · Out ${formatTime(record.checkedOutAt, data.timezone)} (${formatDuration(record.workMinutes)})` : ' · Still in'} · {record.siteName ?? (record.manual ? 'No branch' : 'Removed location')}{record.manual ? '' : ` · ${record.distanceM} m away`}</div><DayStatusTags record={record} compact /></div>
-        <button className="link" onClick={() => setCorrecting({ user, record })} aria-label={`Correct ${user.name}’s attendance`}>Correct</button>
+        {canEdit(user) && <button className="link" onClick={() => setCorrecting({ user, record })} aria-label={`Correct ${user.name}’s attendance`}>Correct</button>}
       </li>)}{data.present.length === 0 && <li className="muted">No check-ins recorded for this date.</li>}</ul>
       <h3>Absent · {data.absent.length}</h3><ul className="list">{data.absent.map((p) => <li key={p.id} className="person">
         <div className="grow"><div>{p.name}</div><div className="muted small">{p.email}</div></div>
-        {canAddFor(p) && <button className="link" onClick={() => setAdding(p)} aria-label={`Add ${p.name}’s attendance`}>Add attendance</button>}
+        {canEdit(p) && <button className="link" onClick={() => setAdding(p)} aria-label={`Add ${p.name}’s attendance`}>Add attendance</button>}
       </li>)}{data.absent.length === 0 && <li className="muted">{data.onLeave?.length ? 'Everyone else has checked in.' : 'Everyone has checked in.'}</li>}</ul>
       {!!data.onLeave?.length && <><h3>On leave · {data.onLeave.length}</h3><ul className="list">{data.onLeave.map((p) => <li key={p.id} className="person">
         <div className="grow"><div>{p.name}</div><div className="muted small">{p.email}</div></div>

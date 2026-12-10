@@ -58,6 +58,22 @@ describe('messages', () => {
     expect(messages).toMatchObject([{ body: 'Happy Diwali, everyone!', toEveryone: true, recipients: 3, readBy: 1 }]);
   });
 
+  it('excludes later hires and deactivated readers from broadcast receipts', async () => {
+    const sent = await send('Change of schedule', 'all', tokens.owner);
+    expect(sent.status).toBe(201);
+    const { id } = (await sent.json()) as { id: number };
+    expect((await post('/api/messages/read', { ids: [id] }, tokens.asha)).status).toBe(200);
+
+    const message = (await db().messages.findOne({ _id: id }))!;
+    const { hash, salt } = await hashPassword('password-1');
+    const newcomer = await insertUser({ email: 'newcomer@studio99.test', hash, salt });
+    await db().users.updateOne({ _id: newcomer }, { $set: { created_at: message.created_at + 1 } });
+    await db().users.updateOne({ _id: ids.asha }, { $set: { active: false } });
+
+    const { messages } = (await (await call('/api/admin/messages', {}, tokens.owner)).json()) as { messages: SentMessage[] };
+    expect(messages).toMatchObject([{ id, recipients: 2, readBy: 0 }]);
+  });
+
   it('marks only the listed messages as read', async () => {
     await send('First', [ids.asha], tokens.owner);
     await send('Second', [ids.asha], tokens.owner);

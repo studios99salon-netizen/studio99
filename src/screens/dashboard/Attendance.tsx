@@ -4,6 +4,7 @@ import { useMemo, useRef, useState, type FormEvent } from 'react';
 import useSWR from 'swr';
 import { dateInTimezone } from '../../../worker/geo';
 import { ApiError, accessOf, apiFetch, type AttendanceRecord } from '../../api';
+import { attendanceForDate, canEditAttendance } from '../../attendance-actions';
 import { useAuth } from '../../auth';
 import AttendanceThumbnail from '../../components/AttendanceThumbnail';
 import DayStatusTags from '../../components/DayStatusTags';
@@ -76,15 +77,16 @@ export default function Attendance() {
   const [selected, setSelected] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
-  const { data, error, mutate, isLoading } = useSWR<DayData, Error>(selected ? `/api/admin/attendance?date=${selected}` : '/api/admin/attendance', { keepPreviousData: true });
-  const today = data ? dateInTimezone(new Date(), data.timezone) : todayLocal();
-  const date = selected || data?.date || today;
+  const { data: response, error, mutate, isLoading } = useSWR<DayData, Error>(selected ? `/api/admin/attendance?date=${selected}` : '/api/admin/attendance');
+  const today = response ? dateInTimezone(new Date(), response.timezone) : todayLocal();
+  const date = selected || today;
+  const data = attendanceForDate(response, date);
   const [viewing, setViewing] = useState<{ url: string; label: string; from: HTMLElement } | null>(null);
   const [correcting, setCorrecting] = useState<{ user: Person; record: AttendanceRecord } | null>(null);
   const [adding, setAdding] = useState<Person | null>(null);
   const [exporting, setExporting] = useState(false);
   // Managers cannot add or correct their own day; the server enforces it, the button is just hidden.
-  const canEdit = (p: Person) => accessOf(me) === 'admin' || p.id !== me?.id;
+  const canEdit = (p: Person) => canEditAttendance(accessOf(me), me?.id, p.id);
 
   const rows = useMemo<Row[]>(() => {
     if (!data) return [];
@@ -97,7 +99,12 @@ export default function Attendance() {
   }, [data, filter, query]);
 
   const s = data?.summary;
-  const go = (d: string) => setSelected(d > today ? today : d);
+  const go = (d: string) => {
+    setViewing(null);
+    setCorrecting(null);
+    setAdding(null);
+    setSelected(d > today ? today : d);
+  };
 
   return <div className="db-page">
     <DashHeader eyebrow="Attendance" title={date === today ? 'Today' : formatDate(date)}>
@@ -106,7 +113,7 @@ export default function Attendance() {
         <label><span className="sr-only">Attendance date</span><input type="date" value={date} max={today} onChange={(e) => e.target.value && go(e.target.value)} /></label>
         <button className="icon-button" onClick={() => go(shiftDate(date, 1))} disabled={date >= today} aria-label="Next day"><Icon name="chevron" size={18} /></button>
       </div>
-      {date !== today && <button className="btn secondary compact" onClick={() => setSelected('')}>Today</button>}
+      {date !== today && <button className="btn secondary compact" onClick={() => go('')}>Today</button>}
       <button className="btn primary compact" onClick={() => setExporting(true)}><Icon name="doc" size={16} />Export CSV</button>
     </DashHeader>
 
@@ -152,7 +159,7 @@ export default function Attendance() {
                 {record.hasCheckoutPhoto && <AttendanceThumbnail id={record.id} name={person.name} checkout onOpen={(url, from) => setViewing({ url, label: `${person.name}, check-out`, from })} />}
               </span> : <span className="muted">—</span>}</td>
               <td className="db-actions">
-                {record && <button className="link" onClick={() => setCorrecting({ user: person, record })} aria-label={`Correct ${person.name}’s attendance`}>Correct</button>}
+                {record && canEdit(person) && <button className="link" onClick={() => setCorrecting({ user: person, record })} aria-label={`Correct ${person.name}’s attendance`}>Correct</button>}
                 {state.kind === 'absent' && canEdit(person) && <button className="link" onClick={() => setAdding(person)} aria-label={`Add ${person.name}’s attendance`}>Add attendance</button>}
               </td>
             </tr>;
