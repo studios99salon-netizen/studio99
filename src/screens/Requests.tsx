@@ -45,8 +45,8 @@ function NewRequest({ onClose, onCreated }: { onClose: () => void; onCreated: ()
         <div role="group" aria-label="Request type"><p className="field-label" style={{ fontSize: '.8125rem', fontWeight: 500, color: 'var(--muted)', marginBottom: 6 }}>Type</p><div className="chip-row">{TYPES.map((t) => <button type="button" key={t} className={`chip${type === t ? ' selected' : ''}`} aria-pressed={type === t} onClick={() => setType(t)}>{requestTypeLabel[t]}</button>)}</div></div>
         <div className="row wrap"><label>From<input type="date" required value={start} min={todayLocal()} onChange={(e) => { setStart(e.target.value); if (e.target.value > end) setEnd(e.target.value); }} /></label><label>To<input type="date" required value={end} min={start} onChange={(e) => setEnd(e.target.value)} /></label></div>
         <label>Reason<textarea required rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="A short note for your admin" /></label>
-        {error && <p className="error" role="alert">{error}</p>}
       </div>
+      {error && <p className="error" role="alert">{error}</p>}
       <button className="btn primary" disabled={busy} onMouseDown={(event) => {
         if (event.currentTarget.closest('dialog[data-sheet]') && document.documentElement.hasAttribute('data-keyboard')) event.preventDefault();
       }}>{busy ? 'Sending…' : 'Send request'}</button>
