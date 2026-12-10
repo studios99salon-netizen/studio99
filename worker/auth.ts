@@ -15,6 +15,7 @@ const SESSION_DAYS = 30;
 const MAX_FAILURES = 8;
 const FAILURE_WINDOW_S = 15 * 60;
 const MAX_PASSWORD = 128;
+const WRONG = 'Wrong username or password';
 
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -57,19 +58,24 @@ export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
 export const auth = new Hono<AppEnv>();
 
 auth.post('/login', sensitiveRateLimit('login'), async (c) => {
-  const body = await jsonBody<{ email: unknown; password: unknown }>(c);
-  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  // `login` is a username (such as "owner") or an email. Older pages send it as `email`.
+  const body = await jsonBody<{ login: unknown; email: unknown; password: unknown }>(c);
+  const typed = typeof body.login === 'string' ? body.login : typeof body.email === 'string' ? body.email : '';
+  const email = typed.trim().toLowerCase();
   const password = typeof body.password === 'string' ? body.password : '';
-  if (!email || !password) throw new HTTPException(400, { message: 'Email and password are required' });
-  if (email.length > 254 || password.length > MAX_PASSWORD) throw new HTTPException(401, { message: 'Wrong email or password' });
+  if (!email || !password) throw new HTTPException(400, { message: 'Username and password are required' });
+  if (email.length > 254 || password.length > MAX_PASSWORD) throw new HTTPException(401, { message: WRONG });
+  const byEmail = email.includes('@');
   const demo = c.env.MONGODB_DB === DEMO_DATABASE;
-  if (demo !== (email === DEMO_EMAIL)) throw new HTTPException(401, { message: 'Wrong email or password' });
+  if (demo !== (email === DEMO_EMAIL)) throw new HTTPException(401, { message: WRONG });
   if (!demo && isDemoToken(c.req.header('Authorization'))) throw new HTTPException(401, { message: 'Sign out of the demo first' });
   const db = database(c.env);
   const since = now() - FAILURE_WINDOW_S;
+  // Failed attempts are counted against what was typed, username or email (the field keeps its old name).
+  const who = byEmail ? { email } : { username: email };
   const [failures, user] = demo ? [0, await db.users.findOne({ email })] as const : await db.batch([
     db.login_failures.count({ email, at: { $gt: since } }),
-    db.users.findOne({ email }),
+    db.users.findOne(who),
   ]);
   if (failures >= MAX_FAILURES) {
     throw new HTTPException(429, { message: 'Too many failed attempts. Try again in 15 minutes.' });
@@ -77,8 +83,8 @@ auth.post('/login', sensitiveRateLimit('login'), async (c) => {
 
   const ok = user ? await verifyPassword(password, user.password_hash, user.salt) : false;
   if (!user || !ok || !user.active) {
-    if (demo) throw new HTTPException(401, { message: 'Wrong email or password' });
-    const why = !user ? 'no account with this email' : !ok ? 'wrong password' : 'access removed';
+    if (demo) throw new HTTPException(401, { message: WRONG });
+    const why = !user ? `no account with this ${byEmail ? 'email' : 'username'}` : !ok ? 'wrong password' : 'access removed';
     await db.batch([
       db.login_failures.insertOne({ email, at: now() }),
       db.login_failures.deleteMany({ at: { $lt: now() - 86_400 } }),
@@ -88,7 +94,7 @@ auth.post('/login', sensitiveRateLimit('login'), async (c) => {
         summary: `Failed sign-in as ${email}: ${why}${where(c)}`, after: { email, reason: why, ...place(c) },
       }),
     ]);
-    throw new HTTPException(401, { message: user && ok ? 'This account has been deactivated' : 'Wrong email or password' });
+    throw new HTTPException(401, { message: user && ok ? 'This account has been deactivated' : WRONG });
   }
 
   if (user.role !== 'admin') {

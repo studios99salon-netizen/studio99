@@ -20,6 +20,8 @@ import type { AppEnv, Role } from './types';
 import { LOCAL_PART_RE, MAX_BULK_LOGINS, MAX_LOCAL_PART, RESERVED_LOCAL_PARTS, type BulkLoginInput, type BulkLoginResult } from '../src/company-email';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** A short sign-in name such as "owner": 3 to 32 lowercase letters, digits, dots, dashes or underscores. */
+const USERNAME_RE = /^[a-z0-9._-]{3,32}$/;
 const MIN_PASSWORD = 8;
 const MAX_PASSWORD = 128;
 
@@ -35,7 +37,7 @@ async function withFaces(db: Database, users: UserDoc[]) {
 const presentUser = (env: Env) => ({ user: u, face }: { user: UserDoc; face: FaceDoc | null }) => {
   const faceEnrolled = face?.model === activeFaceModel(env);
   return {
-    id: u.id, email: u.email, name: u.name, role: u.role, active: !!u.active, createdAt: u.created_at * 1000,
+    id: u.id, email: u.email, username: u.username ?? null, name: u.name, role: u.role, active: !!u.active, createdAt: u.created_at * 1000,
     siteId: u.site_id, managedSiteIds: u.managed_site_ids ?? [], faceEnrolled,
     facePhoto: faceEnrolled && !!face?.photo_key, phone: u.phone ?? '', dateOfBirth: u.date_of_birth ?? null,
     // So managers know who said no to face check or location and needs attendance added by hand.
@@ -55,6 +57,15 @@ function dateOfBirth(value: unknown): string | null {
   if (typeof value !== 'string' || !DOB_RE.test(value) || !isValidDate(value)) bad('Enter a valid date of birth');
   if (value < '1900-01-01' || value > new Date().toISOString().slice(0, 10)) bad('Enter a valid date of birth');
   return value;
+}
+
+/** A username to save, or null to clear it ('' or null). */
+function username(value: unknown): string | null {
+  if (value === null || value === '') return null;
+  const name = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  if (name === '') return null;
+  if (!USERNAME_RE.test(name)) bad('A username is 3 to 32 letters, numbers, dots, dashes or underscores');
+  return name;
 }
 
 function bad(message: string): never {
@@ -164,8 +175,9 @@ admin.delete('/users/:id/face', requireCap('users.manage'), async (c) => {
 });
 
 admin.post('/users', requireCap('users.manage'), async (c) => {
-  const b = await jsonBody<{ email: string; name: string; password: string; role: Role; siteId: number | null; phone: string; dateOfBirth: string | null }>(c);
+  const b = await jsonBody<{ email: string; username?: string | null; name: string; password: string; role: Role; siteId: number | null; phone: string; dateOfBirth: string | null }>(c);
   const email = text(b.email, 'Email', { max: 254 }).toLowerCase();
+  const login = b.username === undefined ? null : username(b.username);
   const name = text(b.name, 'Name', { max: 100 });
   const pw = password(b.password);
   const role: Role = b.role === 'admin' ? 'admin' : 'staff';
@@ -177,14 +189,14 @@ admin.post('/users', requireCap('users.manage'), async (c) => {
   const id = await db.nextId('users');
   try {
     await db.batch([
-      db.users.insertOne(newUser({ _id: id, email, name, password_hash: hash, salt, role, site_id: siteId, date_of_birth: dob })),
+      db.users.insertOne({ ...newUser({ _id: id, email, name, password_hash: hash, salt, role, site_id: siteId, date_of_birth: dob }), username: login }),
       audit(db, c.get('user'), {
         action: 'user.create', entity: 'user', entityId: id,
         summary: `Created ${role === 'admin' ? 'admin' : 'staff'} account for ${name} (${email})`, after: { email, name, role, siteId },
       }),
     ]);
   } catch (err) {
-    if (isDuplicate(err)) throw new HTTPException(409, { message: 'A user with this email already exists' });
+    if (isDuplicate(err)) throw new HTTPException(409, { message: login ? 'That email or username is already in use' : 'A user with this email already exists' });
     throw err;
   }
   return c.json({ user: presentUser(c.env)((await loadUser(db, id))!) }, 201);
@@ -266,7 +278,7 @@ admin.post('/users/:id/mailbox', requireCap('users.manage'), async (c) => {
 admin.patch('/users/:id', requireCap('users.manage'), async (c) => {
   const id = idParam(c.req.param('id'));
   const me = c.get('user');
-  const b = await jsonBody<{ name: string; role: Role; active: boolean; password: string; siteId: number | null; managedSiteIds: number[]; dateOfBirth: string | null; reason: string }>(c);
+  const b = await jsonBody<{ name: string; username: string | null; role: Role; active: boolean; password: string; siteId: number | null; managedSiteIds: number[]; dateOfBirth: string | null; reason: string }>(c);
   const db = database(c.env);
   const before = await loadUser(db, id);
   if (!before) throw new HTTPException(404, { message: 'User not found' });
@@ -280,6 +292,11 @@ admin.patch('/users/:id', requireCap('users.manage'), async (c) => {
     const name = text(b.name, 'Name', { max: 100 });
     set.name = name;
     changes.push(`renamed to ${name}`); after.name = name;
+  }
+  if (b.username !== undefined) {
+    const login = username(b.username);
+    set.username = login;
+    changes.push(login ? `username set to ${login}` : 'username removed'); after.username = login;
   }
   if (b.role !== undefined) {
     if (b.role !== 'admin' && b.role !== 'staff') bad('Invalid role');
@@ -313,14 +330,19 @@ admin.patch('/users/:id', requireCap('users.manage'), async (c) => {
     changes.push(dob ? 'date of birth set' : 'date of birth cleared'); after.dateOfBirth = dob;
   }
   if (changes.length) {
-    await db.batch([
-      db.users.updateOne({ _id: id }, { $set: set }),
-      ...extra,
-      audit(db, me, {
-        action: 'user.update', entity: 'user', entityId: id, summary: `${before.user.name}: ${changes.join(', ')}`,
-        before: presentUser(c.env)(before), after, reason: typeof b.reason === 'string' ? b.reason : null,
-      }),
-    ]);
+    try {
+      await db.batch([
+        db.users.updateOne({ _id: id }, { $set: set }),
+        ...extra,
+        audit(db, me, {
+          action: 'user.update', entity: 'user', entityId: id, summary: `${before.user.name}: ${changes.join(', ')}`,
+          before: presentUser(c.env)(before), after, reason: typeof b.reason === 'string' ? b.reason : null,
+        }),
+      ]);
+    } catch (err) {
+      if (isDuplicate(err) && set.username) throw new HTTPException(409, { message: 'That username is taken' });
+      throw err;
+    }
   }
   return c.json({ user: presentUser(c.env)((await loadUser(db, id))!) });
 });

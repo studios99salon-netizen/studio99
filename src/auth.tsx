@@ -88,9 +88,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [signedOut]);
 
-  const login = useCallback(async (email: string, password: string) => {
+  /** `name` is a username (such as "owner") or an email. */
+  const login = useCallback(async (name: string, password: string) => {
     const r = await api<{ token: string; user: User }>('/api/auth/login', {
-      method: 'POST', body: JSON.stringify({ email, password }),
+      method: 'POST', body: JSON.stringify({ login: name, password }),
     });
     setToken(r.token);
     cacheUser(r.user);

@@ -7,7 +7,10 @@ import { NO_CONSENT, type Consent } from '../src/consent';
 
 export interface UserDoc {
   [k: string]: unknown;
-  _id: number; id: number; email: string; name: string; password_hash: string; salt: string; role: Role;
+  _id: number; id: number; email: string;
+  /** A short sign-in name such as "owner" (lowercase, no @). Optional: everyone can also sign in with their email. */
+  username?: string | null;
+  name: string; password_hash: string; salt: string; role: Role;
   active: boolean; created_at: number; phone: string; site_id: number | null;
   /** Branches this person manages (was the site_managers table). */
   managed_site_ids: number[];
