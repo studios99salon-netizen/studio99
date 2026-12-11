@@ -1,0 +1,215 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import useSWR from 'swr';
+import { ApiError, api, type AdminUser, type Site } from '../../api';
+import Icon from '../../components/Icon';
+import { todayLocal } from '../../format';
+import {
+  MAX_LINES, PAYMENT_LABEL, PAYMENT_METHODS, mobileNumber, money, paiseFrom, totalsOf, type InvoiceList, type InvoiceProfile,
+  type LineKind, type PaymentMethod, type Service,
+} from '../../invoices';
+import { DashHeader } from './parts';
+import { INVOICES, invoiceHref } from './Invoices';
+
+interface Draft { key: number; kind: LineKind; name: string; category: string; employeeId: string; quantity: string; price: string }
+
+const MATCHES = 8;
+const rupeesText = (paise: number) => String(paise / 100);
+
+/** A bill for one visit: the customer, each service with who did it, the products used, and how they paid. */
+export default function NewInvoice() {
+  const router = useRouter();
+  const people = useSWR<{ users: AdminUser[] }, ApiError>('/api/admin/users');
+  const catalog = useSWR<{ services: Service[] }, ApiError>('/api/admin/services');
+  const profile = useSWR<{ profile: InvoiceProfile }, ApiError>('/api/admin/invoice-profile');
+  const branches = useSWR<{ sites: Site[] }, ApiError>('/api/admin/sites');
+
+  const [date, setDate] = useState(todayLocal());
+  const [siteId, setSiteId] = useState('');
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [lines, setLines] = useState<Draft[]>([]);
+  const [search, setSearch] = useState('');
+  const [discount, setDiscount] = useState('');
+  const [payment, setPayment] = useState<PaymentMethod>('cash');
+  const [notes, setNotes] = useState('');
+  const [failure, setFailure] = useState<string | null>(null);
+  const [returning, setReturning] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const nextKey = useRef(1);
+  const lastEmployee = useRef('');
+  const looked = useRef('');
+
+  const staff = useMemo(() => (people.data?.users ?? []).filter((u) => u.active), [people.data]);
+  const sites = branches.data?.sites ?? [];
+  const taxPercent = profile.data?.profile.taxPercent ?? 0;
+
+  const matches = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return [];
+    const words = q.split(/\s+/);
+    return (catalog.data?.services ?? []).filter((s) => words.every((w) => `${s.name} ${s.category}`.toLowerCase().includes(w))).slice(0, MATCHES);
+  }, [search, catalog.data]);
+
+  const add = (kind: LineKind, s?: Service) => {
+    if (lines.length >= MAX_LINES) { setFailure(`An invoice can have up to ${MAX_LINES} lines.`); return; }
+    setLines((ls) => [...ls, {
+      key: nextKey.current++, kind, name: s?.name ?? '', category: s?.category ?? '',
+      employeeId: kind === 'service' ? lastEmployee.current : '', quantity: '1', price: s ? rupeesText(s.pricePaise) : kind === 'product' ? '0' : '',
+    }]);
+    setSearch('');
+  };
+  const update = (key: number, patch: Partial<Draft>) => {
+    if (patch.employeeId) lastEmployee.current = patch.employeeId;
+    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  };
+  const remove = (key: number) => setLines((ls) => ls.filter((l) => l.key !== key));
+
+  const parsed = lines.map((l) => ({ quantity: Math.max(0, Math.floor(Number(l.quantity) || 0)), pricePaise: paiseFrom(l.price || '0') ?? 0 }));
+  const discountPaise = paiseFrom(discount || '0') ?? 0;
+  const totals = totalsOf(parsed, discountPaise, taxPercent);
+
+  /** A returning customer: their name is filled in from their last invoice. */
+  const lookUp = async (value: string) => {
+    const number = mobileNumber(value);
+    setReturning(null);
+    if (!number || looked.current === number) return;
+    looked.current = number;
+    try {
+      const from = new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
+      const found = await api<InvoiceList>(`/api/admin/invoices?from=${from}&q=${number}`);
+      const last = found.invoices.find((i) => i.customerPhone === number);
+      if (!last) return;
+      const visits = found.invoices.filter((i) => i.customerPhone === number && !i.voided).length;
+      setReturning(`Returning customer · ${visits === 1 ? '1 visit' : `${visits} visits`} this year`);
+      setName((n) => n || last.customerName);
+    } catch { /* the lookup is a convenience */ }
+  };
+
+  const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') { e.preventDefault(); if (matches[0]) add('service', matches[0]); }
+  };
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setFailure(null);
+    if (!lines.some((l) => l.kind === 'service')) { setFailure('Add at least one service.'); return; }
+    const missing = lines.find((l) => l.kind === 'service' && !l.employeeId);
+    if (missing) { setFailure(`Choose who did ${missing.name || 'each service'}.`); return; }
+    const badPrice = lines.find((l, i) => paiseFrom(l.price || '0') === null || parsed[i].quantity < 1);
+    if (badPrice) { setFailure(`Check the price and quantity of ${badPrice.name || 'each line'}.`); return; }
+    if (discount && paiseFrom(discount) === null) { setFailure('Enter the discount in rupees, such as 100.'); return; }
+    if (phone && !mobileNumber(phone)) { setFailure('Enter a 10-digit mobile number, or leave the phone empty.'); return; }
+    setBusy(true);
+    try {
+      const { id } = await api<{ id: number }>('/api/admin/invoices', {
+        method: 'POST',
+        body: JSON.stringify({
+          date, siteId: siteId ? Number(siteId) : null, customerName: name, customerPhone: phone, discountPaise, payment, notes,
+          lines: lines.map((l, i) => ({ kind: l.kind, name: l.name, category: l.category, employeeId: l.employeeId ? Number(l.employeeId) : null, ...parsed[i] })),
+        }),
+      });
+      router.push(invoiceHref(id));
+    } catch (err) { setFailure((err as ApiError).message); setBusy(false); }
+  };
+
+  const loadError = people.error ?? catalog.error ?? profile.error;
+  const services = lines.filter((l) => l.kind === 'service');
+  const products = lines.filter((l) => l.kind === 'product');
+  const lineRow = (l: Draft) => {
+    const amount = Math.max(0, Math.floor(Number(l.quantity) || 0)) * (paiseFrom(l.price || '0') ?? 0);
+    const label = l.name || (l.kind === 'service' ? 'this service' : 'this product');
+    return <li key={l.key} className="inv-line">
+      <label className="inv-line-name"><span className="sr-only">{l.kind === 'service' ? 'Service' : 'Product'}</span>
+        <input required maxLength={120} value={l.name} placeholder={l.kind === 'service' ? 'Service' : 'Product, such as L’Oreal Majirel 6.0'} onChange={(e) => update(l.key, { name: e.target.value })} />
+        {l.category && <span className="small muted">{l.category}</span>}
+      </label>
+      <label><span className="inv-mini">{l.kind === 'service' ? 'Done by' : 'Used by'}</span>
+        <select className="db-select" required={l.kind === 'service'} value={l.employeeId} onChange={(e) => update(l.key, { employeeId: e.target.value })} aria-label={`Who did ${label}`}>
+          <option value="">{l.kind === 'service' ? 'Choose…' : 'Nobody in particular'}</option>
+          {staff.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </label>
+      <label><span className="inv-mini">Qty</span><input className="inv-qty" inputMode="numeric" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value.replace(/\D/g, '').slice(0, 3) })} aria-label={`Quantity of ${label}`} /></label>
+      <label><span className="inv-mini">Rate ₹</span><input className="inv-price" inputMode="decimal" value={l.price} onChange={(e) => update(l.key, { price: e.target.value })} aria-label={`Price of ${label} in rupees`} /></label>
+      <span className="inv-amount db-num">{l.kind === 'product' && amount === 0 ? <span className="muted small">Not charged</span> : money(amount)}</span>
+      <button type="button" className="icon-button" onClick={() => remove(l.key)} aria-label={`Remove ${label}`}><Icon name="close" size={16} /></button>
+    </li>;
+  };
+
+  return <form className="db-page" onSubmit={save}>
+    <Link className="db-back" href={INVOICES}><Icon name="arrow" size={16} />All invoices</Link>
+    <DashHeader eyebrow="Invoices" title="New invoice" />
+    {loadError && <div className="error" role="alert">{loadError.message}<button type="button" className="link" onClick={() => { void people.mutate(); void catalog.mutate(); void profile.mutate(); }}>Try again</button></div>}
+
+    <div className="db-split has-panel">
+      <div className="grid gap-8 min-w-0">
+        <section aria-labelledby="inv-customer" className="grid gap-3">
+          <h2 id="inv-customer" className="inv-heading">Customer</h2>
+          <div className="when-fields two">
+            <label>Name<input required maxLength={80} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} placeholder="Customer’s name" /></label>
+            <label>Mobile number<input type="tel" inputMode="tel" maxLength={20} autoComplete="off" value={phone} placeholder="Optional"
+              onChange={(e) => { setPhone(e.target.value); void lookUp(e.target.value); }} />
+              {returning && <span className="small muted">{returning}</span>}</label>
+          </div>
+          <div className="when-fields two">
+            <label>Date of visit<input type="date" required value={date} max={todayLocal()} onChange={(e) => setDate(e.target.value)} /></label>
+            {sites.length > 1 && <label>Branch<select value={siteId} onChange={(e) => setSiteId(e.target.value)}>
+              <option value="">Choose a branch</option>
+              {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select></label>}
+          </div>
+        </section>
+
+        <section aria-labelledby="inv-services" className="grid gap-3">
+          <h2 id="inv-services" className="inv-heading">Services{services.length > 0 && <span className="muted"> · {services.length}</span>}</h2>
+          <div className="inv-picker">
+            <label className="db-search inv-wide-search"><span className="sr-only">Find a service</span>
+              <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={onSearchKey} autoComplete="off"
+                placeholder={catalog.data ? `Find a service: haircut, facial, pedicure… (${catalog.data.services.length} on the price list)` : 'Loading the price list…'} />
+            </label>
+            {matches.length > 0 && <ul className="inv-matches" aria-label="Matching services">
+              {matches.map((s, i) => <li key={`${s.category}-${s.name}-${i}`}><button type="button" onClick={() => add('service', s)}>
+                <span><b>{s.name}</b><span className="small muted">{s.category}{s.minutes ? ` · ${s.minutes} min` : ''}</span></span><span className="db-num">{money(s.pricePaise)}</span>
+              </button></li>)}
+            </ul>}
+            {search.trim() && matches.length === 0 && catalog.data && <p className="small muted">Nothing on the price list matches. <button type="button" className="link inline" onClick={() => { add('service'); }}>Add a service by hand</button></p>}
+          </div>
+          {services.length > 0 ? <ul className="inv-lines">{services.map(lineRow)}</ul>
+            : <p className="muted small">Find each service the customer had above. Choose who did it on each line.</p>}
+          <button type="button" className="link inv-add" onClick={() => add('service')}><Icon name="plus" size={14} />Add a service that isn’t on the list</button>
+        </section>
+
+        <section aria-labelledby="inv-products" className="grid gap-3">
+          <h2 id="inv-products" className="inv-heading">Products used{products.length > 0 && <span className="muted"> · {products.length}</span>}</h2>
+          {products.length > 0 ? <ul className="inv-lines">{products.map(lineRow)}</ul>
+            : <p className="muted small">Colour, treatment kits or anything sold. Leave the rate at 0 to record a product used without charging for it.</p>}
+          <button type="button" className="link inv-add" onClick={() => add('product')}><Icon name="plus" size={14} />Add a product</button>
+        </section>
+
+        <label>Note on the invoice<input maxLength={300} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional, such as the next appointment" /></label>
+      </div>
+
+      <aside className="db-panel inv-summary" aria-label="Bill">
+        <h2 className="inv-heading">Bill</h2>
+        <dl className="db-facts inv-totals">
+          <dt>Subtotal</dt><dd className="db-num">{money(totals.subtotalPaise)}</dd>
+          <dt><label htmlFor="inv-discount">Discount ₹</label></dt>
+          <dd><input id="inv-discount" className="inv-price" inputMode="decimal" value={discount} placeholder="0" onChange={(e) => setDiscount(e.target.value)} /></dd>
+          {taxPercent > 0 && <><dt>GST {taxPercent}%</dt><dd className="db-num">{money(totals.taxPaise)}</dd></>}
+          <dt className="inv-total">Total</dt><dd className="inv-total db-num">{money(totals.totalPaise)}</dd>
+        </dl>
+        <div className="db-filters" role="group" aria-label="Paid by">
+          {PAYMENT_METHODS.map((p) => <button type="button" key={p} className={payment === p ? 'active' : ''} aria-pressed={payment === p} onClick={() => setPayment(p)}>{PAYMENT_LABEL[p]}</button>)}
+        </div>
+        {failure && <p className="error" role="alert">{failure}</p>}
+        <button className="btn primary" disabled={busy || !catalog.data}>{busy ? 'Saving…' : `Save invoice · ${money(totals.totalPaise)}`}</button>
+        <p className="small muted">Saved invoices can be printed, sent on WhatsApp, or cancelled with a reason.</p>
+      </aside>
+    </div>
+  </form>;
+}

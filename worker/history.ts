@@ -22,7 +22,7 @@ history.use('*', requireAuth);
 const COLLECTION_LABELS: Record<string, string> = {
   users: 'Person', sites: 'Branch', settings: 'Setting', attendance: 'Attendance', requests: 'Request', tasks: 'Task',
   attendance_faces: 'Face reference', employee_invites: 'Invite', employee_pay: 'Pay & targets', employee_goals: 'Goal',
-  freezes: 'Freeze',
+  freezes: 'Freeze', invoices: 'Invoice',
 };
 
 /** History keeps no copy of these, so a change to them cannot be put back from here. */
@@ -203,8 +203,8 @@ history.post('/freezes', requireCap('history.manage'), async (c) => {
   const userId = typeof body.userId === 'number' && Number.isSafeInteger(body.userId) ? body.userId : null;
   const month = typeof body.month === 'string' && body.month ? body.month : null;
   if (month !== null && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new HTTPException(400, { message: 'Choose a month' });
-  if (month !== null && collection !== null && !['attendance', 'employee_pay', 'requests'].includes(collection)) {
-    throw new HTTPException(400, { message: 'Months can be frozen for attendance, pay or requests' });
+  if (month !== null && collection !== null && !['attendance', 'employee_pay', 'requests', 'invoices'].includes(collection)) {
+    throw new HTTPException(400, { message: 'Months can be frozen for attendance, pay, requests or invoices' });
   }
   if (collection === null && docId === null && userId === null && month === null) throw new HTTPException(400, { message: 'Say what to freeze' });
 

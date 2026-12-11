@@ -16,7 +16,8 @@ export type Capability =
   | 'sites.manage' // add or remove work locations
   | 'settings.manage' // timezone and attendance rules
   | 'audit.view' // read the audit history
-  | 'history.manage'; // undo changes from the journal, freeze and unfreeze records
+  | 'history.manage' // undo changes from the journal, freeze and unfreeze records
+  | 'invoices.manage'; // make, cancel and export customer invoices, and keep the price list
 
 const MANAGER_CAPS: ReadonlySet<Capability> = new Set(['team.view', 'requests.review', 'tasks.manage', 'attendance.correct', 'attendance.export']);
 

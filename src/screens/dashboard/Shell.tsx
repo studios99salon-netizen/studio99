@@ -23,6 +23,7 @@ const NAV: { href: string; label: string }[] = [
   { href: '/dashboard/', label: 'Overview' },
   { href: '/dashboard/attendance/', label: 'Attendance' },
   { href: '/dashboard/employees/', label: 'Employees' },
+  { href: '/dashboard/invoices/', label: 'Invoices' },
   { href: '/dashboard/people/', label: 'People & access' },
   { href: '/dashboard/history/', label: 'History & control' },
 ];
@@ -42,7 +43,7 @@ const DASH_TOUR: TourStep[] = [
   { target: 'dash-punctuality', title: 'Punctuality', body: 'The share of arrivals on time this month, against last month.' },
   { target: 'dash-days', title: 'Days worked', body: 'Each month against the same month last year. Hover or tap a bar for hours, people and late arrivals.' },
   { target: 'dash-today', title: 'Today’s list', body: 'Everyone who has clocked in, with their times and any notes from the day.' },
-  { target: 'dash-nav', title: 'More pages', body: 'Attendance has the full register and the monthly export; Employees, People & access and History hold everyone’s records.' },
+  { target: 'dash-nav', title: 'More pages', body: 'Attendance has the full register and the monthly export; Invoices bills customers; Employees, People & access and History hold everyone’s records.' },
   { target: 'dash-dock', title: 'Team tools', body: 'Requests and tasks waiting for you, plus privacy. The question mark replays this tour.' },
 ];
 
@@ -105,7 +106,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
     <div data-theme="light" className="cb relative isolate w-full min-w-0 overflow-x-clip lg:h-[100dvh] lg:overflow-hidden">
       <div className="relative mx-auto flex w-full max-w-[100rem] flex-col lg:h-full">
         {/* The dock: a white pill at the left edge on wide screens, a bar at the bottom on phones. */}
-        <div className="cb-floating-dock pointer-events-none fixed right-[var(--safe-right)] bottom-[calc(12px+var(--safe-bottom))] left-[var(--safe-left)] z-40 flex justify-center px-2 lg:absolute lg:right-auto lg:bottom-0 lg:left-5 lg:top-0 lg:items-center lg:px-0">
+        <div className="cb-floating-dock print-hide pointer-events-none fixed right-[var(--safe-right)] bottom-[calc(12px+var(--safe-bottom))] left-[var(--safe-left)] z-40 flex justify-center px-2 lg:absolute lg:right-auto lg:bottom-0 lg:left-5 lg:top-0 lg:items-center lg:px-0">
           <m.nav aria-label="Team tools" data-tour="dash-dock"
             className="cb-noscroll pointer-events-auto relative flex max-w-full gap-1 rounded-full bg-[var(--cb-dock)] p-1.5 text-[var(--cb-on-dock)] shadow-[var(--cb-shadow-pop)] max-[375px]:gap-0 max-[375px]:px-1 max-lg:overflow-x-auto max-lg:overscroll-x-contain lg:flex-col lg:p-2"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DUR.base, ease: EXPO }}>
@@ -124,7 +125,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
         </div>
 
         {/* Top bar: the mark, the pages and who is signed in. */}
-        <m.header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-3 pb-3 pl-[var(--page-start)] pr-[var(--page-end)] pt-[calc(16px+var(--safe-top))] lg:grid-cols-[auto_1fr_auto] lg:gap-5 lg:pb-5 lg:pl-[104px] lg:pr-7 lg:pt-[22px]"
+        <m.header className="print-hide grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-3 pb-3 pl-[var(--page-start)] pr-[var(--page-end)] pt-[calc(16px+var(--safe-top))] lg:grid-cols-[auto_1fr_auto] lg:gap-5 lg:pb-5 lg:pl-[104px] lg:pr-7 lg:pt-[22px]"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DUR.base, ease: EXPO }}>
           <Link href={DASHBOARD} className="inline-flex min-w-0 items-center gap-3 rounded-[14px]" aria-label="Studio 99 dashboard">
             <span className="grid min-w-0 leading-[1.2]">

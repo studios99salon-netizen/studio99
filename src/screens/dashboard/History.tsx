@@ -29,7 +29,7 @@ const VIEWS: { value: View; label: string }[] = [
 const KINDS: { value: string; label: string }[] = [
   { value: 'attendance', label: 'Attendance' }, { value: 'employee_pay', label: 'Pay & targets' }, { value: 'requests', label: 'Requests' },
   { value: 'users', label: 'People' }, { value: 'tasks', label: 'Tasks' }, { value: 'employee_goals', label: 'Goals' },
-  { value: 'sites', label: 'Branches' }, { value: 'settings', label: 'Settings' },
+  { value: 'sites', label: 'Branches' }, { value: 'settings', label: 'Settings' }, { value: 'invoices', label: 'Invoices' },
 ];
 
 const when = (ms: number) => new Date(ms).toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
@@ -142,7 +142,7 @@ function FreezeDialog({ people, preset, onClose, onDone }: { people: AdminUser[]
         </select></label>}
       {(scope === 'month' || scope === 'kind') && <div className="when-fields two">
         <label>Kind of record<select value={collection} onChange={(e) => setCollection(e.target.value)}>
-          {KINDS.filter((k) => scope === 'kind' || ['attendance', 'employee_pay', 'requests'].includes(k.value)).map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+          {KINDS.filter((k) => scope === 'kind' || ['attendance', 'employee_pay', 'requests', 'invoices'].includes(k.value)).map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
         </select></label>
         {scope === 'month' && <label>Month<input type="month" required value={month} onChange={(e) => setMonth(e.target.value)} /></label>}
       </div>}
