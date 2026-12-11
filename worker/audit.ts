@@ -5,7 +5,7 @@ import type { Database } from './db';
 import type { SessionUser } from './types';
 
 export type AuditEntity =
-  | 'user' | 'site' | 'settings' | 'request' | 'task' | 'attendance' | 'export' | 'compensation' | 'auth' | 'history' | 'message';
+  | 'user' | 'site' | 'settings' | 'request' | 'task' | 'attendance' | 'export' | 'compensation' | 'auth' | 'history' | 'message' | 'invoice';
 
 export interface AuditEntry {
   action: string; // e.g. "user.create", "attendance.correct"

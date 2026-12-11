@@ -8,7 +8,7 @@
 /** Collections with a full history. Sign-in sessions, retry keys, counters and the logs themselves are left out. */
 export const JOURNALED: ReadonlySet<string> = new Set([
   'users', 'sites', 'settings', 'attendance', 'requests', 'tasks', 'attendance_faces', 'employee_invites',
-  'employee_pay', 'employee_goals', 'freezes',
+  'employee_pay', 'employee_goals', 'freezes', 'invoices',
 ]);
 
 /**
@@ -28,10 +28,10 @@ export function ownerOf(c: string, doc: Record<string, unknown> | null): number 
   return typeof v === 'number' ? v : null;
 }
 
-/** The month (YYYY-MM) a record belongs to, for month freezes on attendance, pay and requests. */
+/** The month (YYYY-MM) a record belongs to, for month freezes on attendance, pay, requests and invoices. */
 function monthOf(c: string, doc: Record<string, unknown> | null): string | null {
   if (!doc) return null;
-  const v = c === 'attendance' ? doc.date : c === 'employee_pay' ? doc.month : c === 'requests' ? doc.start_date : null;
+  const v = c === 'attendance' || c === 'invoices' ? doc.date : c === 'employee_pay' ? doc.month : c === 'requests' ? doc.start_date : null;
   return typeof v === 'string' && /^\d{4}-\d{2}/.test(v) ? v.slice(0, 7) : null;
 }
 

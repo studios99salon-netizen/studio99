@@ -113,6 +113,27 @@ export interface MessageDoc {
   _id: number; id: number; sender_id: number; sender_name: string; body: string; audience: 'all' | 'people';
   recipient_ids: number[]; read_by: number[]; created_at: number;
 }
+/** One line of an invoice: a service done (with who did it) or a product used or sold. Names are copied in, so an
+ *  invoice reads the same after a price or a name changes. */
+export interface InvoiceLineDoc {
+  kind: 'service' | 'product'; name: string; category: string; employee_id: number | null; employee_name: string | null;
+  quantity: number; price_paise: number; amount_paise: number;
+}
+/** A customer's bill (worker/invoices.ts). `date` is the visit, YYYY-MM-DD in the salon's timezone. */
+export interface InvoiceDoc {
+  [k: string]: unknown;
+  _id: number; id: number; number: string; date: string; site_id: number | null; site_name: string | null;
+  customer_name: string; customer_phone: string; lines: InvoiceLineDoc[];
+  subtotal_paise: number; discount_paise: number; tax_percent: number; tax_paise: number; total_paise: number;
+  payment: import('../src/invoices').PaymentMethod; notes: string; created_by: number; created_by_name: string; created_at: number;
+  /** Set when the invoice is cancelled; it stays on record. */
+  voided_at: number | null; voided_by_name: string | null; void_reason: string | null;
+}
+/** One entry of the owner's own price list; while there are none, invoices use the built-in list (src/salon-services.ts). */
+export interface ServiceDoc {
+  [k: string]: unknown;
+  position: number; category: string; name: string; price_paise: number; minutes: number;
+}
 export type FreezeDoc = Freeze & { [k: string]: unknown };
 
 export interface Database extends Mongo {
@@ -134,12 +155,14 @@ export interface Database extends Mongo {
   change_log: Collection<ChangeDoc>;
   freezes: Collection<FreezeDoc>;
   messages: Collection<MessageDoc>;
+  invoices: Collection<InvoiceDoc>;
+  services: Collection<ServiceDoc>;
 }
 
 const NAMES = [
   'users', 'sessions', 'login_failures', 'sites', 'settings', 'attendance', 'requests', 'tasks', 'attendance_faces',
   'attendance_liveness', 'audit_log', 'idempotency_keys', 'employee_invites', 'employee_pay', 'employee_goals',
-  'change_log', 'freezes', 'messages',
+  'change_log', 'freezes', 'messages', 'invoices', 'services',
 ] as const;
 
 export function database(env: Env): Database {
