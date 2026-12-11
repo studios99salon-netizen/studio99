@@ -14,8 +14,8 @@ export interface EmployeeProfile {
   timezone: string;
   employee: {
     id: number; name: string; email: string; username: string | null; phone: string; role: 'admin' | 'staff'; access: 'admin' | 'manager' | 'staff';
-    active: boolean; createdAt: number; branch: string | null; managedBranches: string[];
-    dateOfBirth: string | null; age: number | null; faceEnrolled: boolean; faceEnrolledAt: number | null;
+    active: boolean; hasPassword?: boolean; createdAt: number; siteId?: number | null; branch: string | null; managedSiteIds?: number[]; managedBranches: string[];
+    dateOfBirth: string | null; age: number | null; faceEnrolled: boolean; facePhoto?: boolean; faceEnrolledAt: number | null;
     consent: Consent; mailbox: MailboxState;
     details: EmployeeDetails;
   };

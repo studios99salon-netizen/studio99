@@ -3,8 +3,11 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Fragment, useState } from 'react';
-import useSWR from 'swr';
+import useSWR, { mutate as refresh } from 'swr';
+import { ArrowRight } from 'lucide-react';
 import { ApiError, api, shownEmail } from '../../api';
+import { useTodayAttendance } from '../../attendance-data';
+import { useAuth } from '../../auth';
 import DayStatusTags from '../../components/DayStatusTags';
 import { GoalList } from '../../components/GoalsCard';
 import Icon from '../../components/Icon';
@@ -14,7 +17,9 @@ import { formatDay, formatDuration, formatTime } from '../../format';
 import { requestTypeLabel, taskStatusLabel, taskStatusTone } from '../../work-data';
 import EmployeeCompensation from '../admin/EmployeeCompensation';
 import { DetailsDialog } from '../admin/EmployeeDetailsDialog';
+import EmployeeFace from '../admin/EmployeeFace';
 import MarkPaid from '../admin/MarkPaid';
+import { AccessDialog, ConfirmDialog, peopleHref, type Confirm } from './People';
 import { AbsenceFact, DashHeader, OvertimeFact, Progress, Section, StatRow, monthLabel, quantity, rupees } from './parts';
 
 const EMPLOYEES = '/dashboard/employees/';
@@ -23,10 +28,10 @@ export const profileHref = (id: number) => `${EMPLOYEES}profile/?id=${id}`;
 const ACCESS = { admin: 'Admin', manager: 'Branch manager', staff: 'Staff' } as const;
 const REQUEST_TONE = { pending: 'accent', approved: 'green', declined: 'red' } as const;
 const REQUEST_LABEL = { pending: 'Pending', approved: 'Approved', declined: 'Declined' } as const;
-const day = (ms: number) => new Date(ms).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
-const when = (ms: number, timeZone: string) => new Date(ms).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone });
-const dash = <span className="muted">—</span>;
-const longDay = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
+const day = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const when = (ms: number, timeZone: string) => new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone });
+const dash = <span className="muted db-dash">—</span>;
+const longDay = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const DAY_LABEL: Record<DayKind, string> = {
   present: 'Present', absent: 'Absent', leave: 'On leave', remote: 'From home', off: 'Day off', 'not-started': 'Not started', upcoming: 'Upcoming', pending: 'Not in yet',
 };
@@ -35,10 +40,13 @@ const answer = (v: boolean | null) => (v === null ? 'Not answered yet' : v ? 'Ag
 
 /** Everything the owner can see about one employee, for the chosen month. Opened from the Employees table. */
 export default function EmployeeProfile() {
+  const { user: me } = useAuth();
+  const faceMode = useTodayAttendance().data?.faceCheck;
   const id = Number(useSearchParams().get('id'));
   const valid = Number.isSafeInteger(id) && id > 0;
   const [month, setMonth] = useState('');
-  const [editing, setEditing] = useState<'pay' | 'details' | 'paid' | null>(null);
+  const [editing, setEditing] = useState<'pay' | 'details' | 'paid' | 'access' | 'face' | null>(null);
+  const [confirm, setConfirm] = useState<Confirm['kind'] | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -52,10 +60,14 @@ export default function EmployeeProfile() {
   </div>;
 
   const { employee: e, compensation: comp, attendance: att, timezone } = data;
+  const isMe = e.id === me?.id;
   const byDate = new Map(att.records.map((r) => [r.date, r]));
   const open = data.goals.filter((g) => !g.done);
   const done = data.goals.filter((g) => g.done);
-  const saved = (message: string) => { setEditing(null); setFailure(null); setNotice(message); void mutate(); };
+  const saved = (message: string) => {
+    setEditing(null); setConfirm(null); setFailure(null); setNotice(message);
+    void mutate(); void refresh('/api/admin/users'); void refresh((k) => typeof k === 'string' && k.startsWith('/api/admin/employees'));
+  };
   const forward = async () => {
     if (busy) return;
     setBusy(true); setFailure(null); setNotice(null);
@@ -69,8 +81,8 @@ export default function EmployeeProfile() {
     {back}
     <DashHeader eyebrow={`${e.details.jobTitle || ACCESS[e.access]} · ${e.branch ?? 'No branch'}${e.active ? '' : ' · Access removed'}`} title={e.name}>
       <label><span className="sr-only">Month</span><input className="db-month" type="month" value={data.month} onChange={(ev) => ev.target.value && setMonth(ev.target.value)} /></label>
-      {e.active && <Link className="btn secondary compact" href={`/dashboard/messages/?to=${e.id}`}>Message</Link>}
       <button className="btn primary compact" onClick={() => { setNotice(null); setEditing('pay'); }}>Edit pay &amp; targets</button>
+      {e.active && <Link className="cb-link" href={`/dashboard/messages/?to=${e.id}`}>Message <ArrowRight size={14} aria-hidden="true" /></Link>}
     </DashHeader>
 
     {notice && <p className="notice" role="status">{notice}</p>}
@@ -78,8 +90,8 @@ export default function EmployeeProfile() {
     {error && <div className="error" role="alert">{error.message}<button className="link" onClick={() => void mutate()}>Try again</button></div>}
 
     <StatRow label={`${e.name} in ${monthLabel(data.month)}`} stats={[
-      { label: 'Days present', value: att.workingDays !== undefined ? <>{att.daysPresent}<span className="muted"> / {att.workingDays}</span></> : att.daysPresent, tone: 'ok',
-        note: [att.workingDays !== undefined && 'working days so far', att.manualDays && `${att.manualDays} added by a manager`].filter(Boolean).join(' · ') || undefined },
+      { label: 'Days present', value: att.workingDays ? <>{att.daysPresent}<span className="muted"> / {att.workingDays}</span></> : att.daysPresent, tone: 'ok',
+        note: [!!att.workingDays && 'working days so far', att.manualDays && `${att.manualDays} added by a manager`].filter(Boolean).join(' · ') || undefined },
       { label: 'Absent', value: att.absentDays ?? '—', tone: att.absentDays ? 'bad' : 'neutral',
         note: [att.lateDays && `${att.lateDays} late`, att.leaveDays && `${att.leaveDays} on leave`, att.remoteDays && `${att.remoteDays} from home`].filter(Boolean).join(' · ') || 'No late arrivals' },
       { label: 'Hours worked', value: formatDuration(att.workMinutes), tone: 'accent' },
@@ -100,19 +112,20 @@ export default function EmployeeProfile() {
       </dl>
       <h3 className="db-subhead">Login and access</h3>
       <dl className="db-facts db-profile-facts">
-        <dt>Username</dt><dd>{e.username ?? <span className="muted">None · signs in with their email</span>}</dd>
+        <dt>Username</dt><dd>{e.username ?? <span className="muted">None · signs in with their email</span>} · <button className="link inline" onClick={() => { setNotice(null); setConfirm('username'); }}>{e.username ? 'Change' : 'Set username'}</button></dd>
         {shownEmail(e.email) && <><dt>Email</dt><dd>{e.email}</dd></>}
+        <dt>Password</dt><dd>{e.hasPassword === false ? 'No password yet, so they can’t sign in' : 'Set'} · <button className="link inline" onClick={() => { setNotice(null); setConfirm('password'); }}>{e.hasPassword === false ? 'Set password' : 'Reset password'}</button></dd>
         {e.mailbox && <><dt>Company mail</dt><dd>{e.mailbox === 'forwarding' ? 'Forwarded to the owner’s inbox'
           : <>Not forwarded yet · <button className="link inline" disabled={busy} onClick={() => void forward()}>{busy ? 'Turning on…' : 'Turn on forwarding'}</button></>}</dd></>}
-        <dt>Home branch</dt><dd>{e.branch ?? dash}</dd>
-        <dt>Access</dt><dd>{ACCESS[e.access]}{e.managedBranches.length > 0 && <span className="muted"> · manages {e.managedBranches.join(', ')}</span>}</dd>
-        <dt>Account</dt><dd>{e.active ? 'Active' : 'Access removed'} · made {day(e.createdAt)}</dd>
-        <dt>Face scan</dt><dd>{e.faceEnrolled ? `Set up${e.faceEnrolledAt ? ` on ${day(e.faceEnrolledAt)}` : ''}` : 'Not set up'}</dd>
+        <dt>Home branch</dt><dd>{e.branch ? <>{e.branch} · <button className="link inline" onClick={() => { setNotice(null); setEditing('access'); }}>Change</button></> : <button className="link inline" onClick={() => { setNotice(null); setEditing('access'); }}>Set branch</button>}</dd>
+        <dt>Access</dt><dd>{ACCESS[e.access]}{e.managedBranches.length > 0 && <span className="muted"> · manages {e.managedBranches.join(', ')}</span>}{!isMe && <> · <button className="link inline" onClick={() => { setNotice(null); setEditing('access'); }}>Change</button></>}</dd>
+        <dt>Account</dt><dd>{e.active ? 'Active' : 'Access removed'} · made {day(e.createdAt)}{!isMe && <> · <button className="link inline" onClick={() => { setNotice(null); setConfirm('active'); }}>{e.active ? 'Remove access' : 'Restore access'}</button></>}</dd>
+        <dt>Face scan</dt><dd>{e.faceEnrolled ? `Set up${e.faceEnrolledAt ? ` on ${day(e.faceEnrolledAt)}` : ''}` : 'Not set up'}{e.active && faceMode && (faceMode === 'verified' || e.faceEnrolled) && <> · <button className="link inline" onClick={() => { setNotice(null); setEditing('face'); }}>{faceMode === 'verified' && !e.faceEnrolled ? 'Set up face' : 'Manage'}</button></>}</dd>
         <dt>Face check consent</dt><dd>{answer(e.consent.face)}</dd>
         <dt>Location consent</dt><dd>{answer(e.consent.location)}</dd>
         <dt>Terms</dt><dd>{e.consent.terms ? `Accepted${e.consent.termsAt ? ` on ${day(e.consent.termsAt)}` : ''}` : 'Not accepted yet'}</dd>
       </dl>
-      <p className="muted small">Change their access, password or face scan in <Link className="link inline" href="/dashboard/people/">People &amp; access</Link>.</p>
+      <p className="muted small"><Link className="link inline" href={peopleHref(e.id)}>Open in People &amp; access</Link> to compare permissions across roles.</p>
     </Section>
 
     <Section label="Pay & targets" aside={<span className="muted small">{monthLabel(data.month)}</span>}>
@@ -137,32 +150,32 @@ export default function EmployeeProfile() {
 
     <Section label="Attendance" count={att.records.length} aside={<span className="muted small">{monthLabel(data.month)}</span>}>
       {att.days ? <div className="db-table-wrap">
-        <table className="db-table">
+        <table className="db-table db-stack">
           <caption className="sr-only">{e.name}’s attendance, day by day, in {monthLabel(data.month)}</caption>
           <thead><tr><th scope="col">Day</th><th scope="col">Status</th><th scope="col">In</th><th scope="col">Out</th><th scope="col" className="num">Hours</th><th scope="col">Branch</th><th scope="col">Notes</th></tr></thead>
           <tbody>{[...att.days].reverse().filter((d) => d.kind !== 'upcoming').map((d) => {
             const r = byDate.get(d.date);
             return <tr key={d.date} className={d.kind === 'not-started' || d.kind === 'off' ? 'inactive' : ''}>
               <th scope="row">{formatDay(d.date)}</th>
-              <td><span className={`pill ${DAY_TONE[d.kind]}`}>{r?.status?.late ? 'Late' : DAY_LABEL[d.kind]}</span></td>
-              <td>{r ? formatTime(r.checkedInAt, timezone) : dash}</td>
-              <td>{r?.checkedOutAt ? formatTime(r.checkedOutAt, timezone) : r ? <span className="muted">No check-out</span> : dash}</td>
-              <td className="num">{r ? formatDuration(r.workMinutes) : dash}</td>
-              <td>{r?.siteName ?? dash}</td>
+              <td data-label="Status"><span className={`pill ${DAY_TONE[d.kind]}`}>{r?.status?.late ? 'Late' : DAY_LABEL[d.kind]}</span></td>
+              <td data-label="In">{r ? formatTime(r.checkedInAt, timezone) : dash}</td>
+              <td data-label="Out">{r?.checkedOutAt ? formatTime(r.checkedOutAt, timezone) : r ? <span className="db-quiet">No check-out</span> : dash}</td>
+              <td data-label="Hours" className="num">{r ? formatDuration(r.workMinutes) : dash}</td>
+              <td data-label="Branch">{r?.siteName ?? dash}</td>
               <td>{r ? <DayStatusTags record={r} compact /> : d.note ? <span className="muted small">{d.note}</span> : null}</td>
             </tr>;
           })}</tbody>
         </table>
       </div> : att.records.length ? <div className="db-table-wrap">
-        <table className="db-table">
+        <table className="db-table db-stack">
           <caption className="sr-only">{e.name}’s attendance in {monthLabel(data.month)}</caption>
           <thead><tr><th scope="col">Day</th><th scope="col">In</th><th scope="col">Out</th><th scope="col" className="num">Hours</th><th scope="col">Branch</th><th scope="col">Notes</th></tr></thead>
           <tbody>{att.records.map((r) => <tr key={r.id}>
             <th scope="row">{formatDay(r.date)}</th>
-            <td>{formatTime(r.checkedInAt, timezone)}</td>
-            <td>{r.checkedOutAt ? formatTime(r.checkedOutAt, timezone) : dash}</td>
-            <td className="num">{formatDuration(r.workMinutes)}</td>
-            <td>{r.siteName ?? dash}</td>
+            <td data-label="In">{formatTime(r.checkedInAt, timezone)}</td>
+            <td data-label="Out">{r.checkedOutAt ? formatTime(r.checkedOutAt, timezone) : dash}</td>
+            <td data-label="Hours" className="num">{formatDuration(r.workMinutes)}</td>
+            <td data-label="Branch">{r.siteName ?? dash}</td>
             <td><DayStatusTags record={r} compact /></td>
           </tr>)}</tbody>
         </table>
@@ -190,15 +203,20 @@ export default function EmployeeProfile() {
       </li>)}</ul> : <p className="muted">No tasks assigned.</p>}
     </Section>
 
-    <Section label="Signed-in devices" count={data.devices.length}>
+    <Section label="Signed-in devices" count={data.devices.length} aside={data.devices.length > 0 ? <button className="cb-link" onClick={() => { setNotice(null); setConfirm('signout'); }}>Sign out everywhere</button> : undefined}>
       {data.devices.length ? <ul className="db-profile-list">{data.devices.map((d, i) => <li key={i}>
         <span><b>{d.device ?? 'Unknown device'}</b>{d.platform && ` · ${d.platform === 'android' ? 'Android app' : 'Web'}`}{d.appVersion && ` ${d.appVersion}`}{d.place && <span className="muted"> · {d.place}</span>}</span>
         <span className="meta">{d.lastSeenAt ? `Last active ${when(d.lastSeenAt, timezone)}` : d.signedInAt ? `Signed in ${when(d.signedInAt, timezone)}` : 'Signed in'}</span>
       </li>)}</ul> : <p className="muted">Not signed in on any device.</p>}
     </Section>
 
-    {editing === 'pay' && <EmployeeCompensation person={e} onClose={() => setEditing(null)} onSaved={() => saved(`Pay and targets saved for ${e.name}.`)} />}
+    {editing === 'pay' && <EmployeeCompensation person={e} initialMonth={data.month} onClose={() => setEditing(null)} onSaved={() => saved(`Pay and targets saved for ${e.name}.`)} />}
     {editing === 'paid' && comp && <MarkPaid person={e} comp={comp} onClose={() => setEditing(null)} onSaved={saved} />}
     {editing === 'details' && <DetailsDialog person={e} details={e.details} today={data.today} onClose={() => setEditing(null)} onSaved={() => saved(`Details saved for ${e.name}.`)} />}
+    {editing === 'access' && <AccessDialog user={e} isMe={isMe} onClose={() => setEditing(null)} onSaved={saved} />}
+    {editing === 'face' && <EmployeeFace person={e} basic={faceMode === 'basic'} onClose={() => setEditing(null)} onSaved={(enrolled) => saved(
+      enrolled ? `Face check set up for ${e.name}.` : faceMode === 'basic' ? `Face scan reset. ${e.name} will scan again before their next clock-in.` : `Face reference removed for ${e.name}.`,
+    )} />}
+    {confirm && <ConfirmDialog confirm={{ kind: confirm, user: e }} isMe={isMe} onClose={() => setConfirm(null)} onDone={saved} />}
   </div>;
 }

@@ -1,7 +1,7 @@
 // Test helpers for the MongoDB test database (studio99_test on the Atlas cluster).
 import { env } from 'cloudflare:test';
 import { database, newUser } from '../worker/db';
-import { AUTO } from '../worker/mongo';
+import { AUTO, withDatabase } from '../worker/mongo';
 import { forgetPolicy } from '../worker/settings';
 import type { Role } from '../worker/types';
 
@@ -12,8 +12,10 @@ export const db = () => database(env);
  * running salon. A test of the "not started" state clears it through the settings API.
  */
 export async function resetDb() {
-  await db().reset();
-  await db().settings.replaceOne({ _id: 'attendance_start' }, { value: '2000-01-01' }, { upsert: true });
+  await withDatabase(env, async () => {
+    await db().reset();
+    await db().settings.replaceOne({ _id: 'attendance_start' }, { value: '2000-01-01' }, { upsert: true });
+  });
   forgetPolicy();
 }
 

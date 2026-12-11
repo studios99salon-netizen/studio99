@@ -6,7 +6,7 @@ import useSWRInfinite from 'swr/infinite';
 import { ApiError, api, signInName, type AdminUser, type AuditEntry } from '../../api';
 import Dialog from '../../components/Dialog';
 import Icon from '../../components/Icon';
-import { formatJournalTime, todayLocal } from '../../format';
+import { formatJournalTime, readableSummary, todayLocal } from '../../format';
 import { DashHeader, Section, StatRow } from './parts';
 
 /** One record change from the journal (worker/journal.ts): the whole record before and after. */
@@ -32,7 +32,7 @@ const KINDS: { value: string; label: string }[] = [
   { value: 'sites', label: 'Branches' }, { value: 'settings', label: 'Settings' }, { value: 'invoices', label: 'Invoices' },
 ];
 
-const when = (ms: number) => new Date(ms).toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+const when = (ms: number) => new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 const humanize = (field: string) => (field.charAt(0).toUpperCase() + field.slice(1)).replace(/_/g, ' ').replace(/\bid\b/, 'ID');
 
 /** A field value as a person reads it: times as dates, hidden secrets as words, nothing as a dash. */
@@ -198,7 +198,7 @@ function ActivityPanel({ entry, onClose, onUndo }: { entry: AuditEntry; onClose:
   const { data, error } = useSWR<ChangePage, Error>(batch ? `/api/admin/history?batch=${batch}` : null);
   const changes = data?.changes ?? [];
   return <aside className="db-panel" aria-label="Activity details">
-    <div className="db-panel-head"><span><b>{entry.summary}</b><span className="muted small" style={{ display: 'block' }}>{entry.actor} · {when(entry.at)}</span></span>
+    <div className="db-panel-head"><span><b>{readableSummary(entry.summary)}</b><span className="muted small" style={{ display: 'block' }}>{entry.actor} · {when(entry.at)}</span></span>
       <button className="icon-button" onClick={onClose} aria-label="Close"><Icon name="close" size={18} /></button></div>
     {entry.reason && <dl className="db-facts"><dt>Reason</dt><dd>{entry.reason}</dd></dl>}
     <h3 className="db-subhead">Records changed{data ? ` · ${changes.length}` : ''}</h3>
@@ -325,12 +325,12 @@ export default function History() {
     <p className="muted small">{view === 'activity' ? 'Every action, with who did it and why. Open one to see each record it changed and undo it.'
       : view === 'signins' ? 'Every sign-in, sign-out and failed attempt, with the approximate place. Passwords are never recorded.'
       : 'Every stored record change, with the full record before and after. Nothing changes without an entry here.'}
-      {day && ` Showing ${new Date(`${day}T12:00:00`).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} only.`}</p>
+      {day && ` Showing ${new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} only.`}</p>
 
     {list.error && !list.data && <div className="error" role="alert">{list.error.message}<button className="link" onClick={() => void list.mutate()}>Try again</button></div>}
     <div className={`db-split db-split-wide ${panelOpen ? 'has-panel' : ''}`}>
       <div className="db-table-wrap">
-        <table className="db-table db-table-select">
+        <table className="db-table db-stack db-table-select">
           <caption className="sr-only">{VIEWS.find((v) => v.value === view)!.label}</caption>
           {view === 'changes'
             ? <thead><tr><th scope="col">Record</th><th scope="col">Change</th><th scope="col">By</th><th scope="col">When</th></tr></thead>
@@ -341,15 +341,15 @@ export default function History() {
               <th scope="row"><button className="db-row-button" aria-expanded={openChange?.id === c.id} onClick={() => setOpenChange(openChange?.id === c.id ? null : c)}>
                 <span className="db-person"><span><b>{c.label} #{c.docId}</b>{nameOf(c.userId) && <span className="muted small">{nameOf(c.userId)}</span>}</span></span>
               </button></th>
-              <td><span className="db-status"><span className={`pill ${OP_TONE[c.op]}`}>{OP_LABEL[c.op]}</span>{c.op === 'update' && <span className="muted small">{c.fields.map(humanize).join(', ')}</span>}</span></td>
-              <td>{c.actor}</td>
-              <td>{journalTimezone ? formatJournalTime(c.at, journalTimezone) : '—'}</td>
+              <td data-label="Change" className="db-wide"><span className="db-status"><span className={`pill ${OP_TONE[c.op]}`}>{OP_LABEL[c.op]}</span>{c.op === 'update' && <span className="muted small">{c.fields.map(humanize).join(', ')}</span>}</span></td>
+              <td data-label="By">{c.actor}</td>
+              <td data-label="When" className="db-span2">{journalTimezone ? formatJournalTime(c.at, journalTimezone) : '—'}</td>
             </tr>) : auditRows.map((e) => <tr key={e.id} className={openAudit?.id === e.id ? 'selected' : ''}>
               <th scope="row"><button className="db-row-button" aria-expanded={openAudit?.id === e.id} onClick={() => setOpenAudit(openAudit?.id === e.id ? null : e)}>
-                <span className="db-history-what">{e.action === 'auth.failed' && <span className="pill red">Failed</span>}<span>{e.summary}{e.reason && <span className="muted small"> · “{e.reason}”</span>}</span></span>
+                <span className="db-history-what">{e.action === 'auth.failed' && <span className="pill red">Failed</span>}<span>{readableSummary(e.summary)}{e.reason && <span className="muted small"> · “{e.reason}”</span>}</span></span>
               </button></th>
-              <td>{e.actor}</td>
-              <td>{when(e.at)}</td>
+              <td data-label="By">{e.actor}</td>
+              <td data-label="When" className="db-span2">{when(e.at)}</td>
             </tr>)}
           </tbody>
         </table>

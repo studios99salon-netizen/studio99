@@ -323,7 +323,8 @@ compensationAdmin.get('/employees', requireAuth, requireCap('compensation.manage
       completedQuantity: comp ? comp.targets.reduce((n, t) => n + t.completedQuantity, 0) : 0,
     };
   });
-  const active = employees.filter((e) => e.active);
+  // The owner's own login counts as an employee only when it is on the payroll, so every count of employees agrees.
+  const active = employees.filter((e) => e.active && (e.role !== 'admin' || e.compensation));
   c.header('Cache-Control', 'no-store');
   return c.json({
     month, today, employees, attendanceStart: policy.attendanceStart, pay: policy.pay, fullDayMinutes: policy.rules.fullDayMinutes,

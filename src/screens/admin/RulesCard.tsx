@@ -16,7 +16,7 @@ export interface Settings {
   /** Newest first: the day each set of rules took effect. */
   rulesHistory?: { from: string; rules: Rules }[];
 }
-const dayLabel = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+const dayLabel = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
 type Form = Record<keyof Rules, string>;
 const toForm = (r: Rules): Form => ({

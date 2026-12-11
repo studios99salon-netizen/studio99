@@ -7,7 +7,7 @@ import Dialog from '../../components/Dialog';
 import Icon from '../../components/Icon';
 
 const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
-const monthName = (ym: string) => new Date(`${ym}-01T00:00:00`).toLocaleDateString([], { month: 'long', year: 'numeric' });
+const monthName = (ym: string) => new Date(`${ym}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 
 /** Records that a month's salary was handed over, and how, or takes the mark back off. */
 export default function MarkPaid({ person, comp, onClose, onSaved }: {
@@ -39,7 +39,7 @@ export default function MarkPaid({ person, comp, onClose, onSaved }: {
         {comp.absencePaise > 0 && <><dt>Absent · {comp.absentDays === 1 ? '1 day' : `${comp.absentDays} days`}</dt><dd className="db-num">−{inr.format(comp.absencePaise / 100)}</dd></>}
         <dt>Take-home</dt><dd className="db-num"><b>{inr.format(comp.netPaise / 100)}</b></dd>
       </dl>
-      {paid ? <p className="muted small">Marked paid on {new Date(comp.paidAt!).toLocaleDateString([], { day: 'numeric', month: 'long' })}{comp.paidMethod && ` by ${comp.paidMethod.toLowerCase()}`}. Take the mark off if it was recorded by mistake.</p>
+      {paid ? <p className="muted small">Marked paid on {new Date(comp.paidAt!).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}{comp.paidMethod && ` by ${comp.paidMethod.toLowerCase()}`}. Take the mark off if it was recorded by mistake.</p>
         : <fieldset className="db-filters" disabled={busy}>
           <legend className="db-field-label">How was it paid?</legend>
           {PAY_METHODS.map((m) => <button key={m} type="button" className={method === m ? 'active' : ''} aria-pressed={method === m} onClick={() => setMethod(m)}>{m}</button>)}

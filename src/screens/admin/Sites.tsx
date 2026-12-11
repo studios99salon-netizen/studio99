@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import useSWR from 'swr';
 import { ApiError, api, type Site } from '../../api';
 import Dialog from '../../components/Dialog';
@@ -10,7 +10,70 @@ import CalendarCard from './CalendarCard';
 import RulesCard from './RulesCard';
 import { AttendanceStartCard, PayRulesCard } from './PayRulesCard';
 
-const TIMEZONES: string[] = (Intl as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.('timeZone') ?? [];
+const TIMEZONES: string[] = (Intl as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.('timeZone') ?? ['Asia/Kolkata'];
+const COMMON_ZONES = ['Asia/Kolkata', 'Asia/Dubai', 'Asia/Singapore', 'Europe/London', 'America/New_York', 'America/Los_Angeles', 'Australia/Sydney'];
+const canonicalZone = (z: string) => (z === 'Asia/Calcutta' ? 'Asia/Kolkata' : z);
+
+function TimezonePicker({ value, disabled, onChange }: { value: string; disabled?: boolean; onChange: (zone: string) => void }) {
+  const id = useId();
+  const listId = `${id}-zones`;
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState(0);
+  const browserZone = useMemo(() => {
+    try { return canonicalZone(Intl.DateTimeFormat().resolvedOptions().timeZone || ''); } catch { return ''; }
+  }, []);
+
+  const options = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) {
+      const common = COMMON_ZONES.filter((z) => TIMEZONES.includes(z));
+      return value && !common.includes(value) ? [value, ...common] : common;
+    }
+    const india = ('india ist calcutta bengaluru mumbai delhi chennai'.includes(q) && TIMEZONES.includes('Asia/Kolkata')) ? ['Asia/Kolkata'] : [];
+    const matches = TIMEZONES.filter((z) => z !== india[0] && z.replace(/_/g, ' ').toLowerCase().includes(q)).slice(0, 24);
+    return [...india, ...matches];
+  }, [query, value]);
+
+  const choose = (zone: string) => { onChange(zone); setQuery(''); setOpen(false); };
+  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!open) { setOpen(true); setActive(0); return; }
+      setActive((i) => (options.length ? (i + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length : 0));
+    } else if (e.key === 'Enter' && open) {
+      e.preventDefault();
+      if (options[active]) choose(options[active]);
+    } else if (e.key === 'Escape' && open) {
+      e.preventDefault(); e.stopPropagation();
+      setQuery(''); setOpen(false);
+    }
+  };
+
+  return <div className="role-picker">
+    <label htmlFor={id}>Attendance timezone</label>
+    <input id={id} role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="list"
+      aria-activedescendant={open && options[active] ? `${listId}-${active}` : undefined}
+      autoComplete="off" spellCheck={false} disabled={disabled}
+      placeholder={value ? 'Search city or timezone…' : 'Loading timezone…'}
+      value={open ? query : value}
+      onFocus={() => { setQuery(''); setOpen(true); setActive(0); }}
+      onBlur={() => { setQuery(''); setOpen(false); }}
+      onKeyDown={onKey}
+      onChange={(e) => { setQuery(e.target.value); setOpen(true); setActive(0); }} />
+    {open && <ul id={listId} role="listbox" aria-label="Timezone options" className="role-list">
+      {!query.trim() && <li role="presentation"><span className="role-group" aria-hidden="true">Common · type to search all {TIMEZONES.length}</span></li>}
+      {options.length === 0
+        ? <li role="presentation" className="muted small" style={{ padding: '8px 10px' }}>No matching timezone.</li>
+        : options.map((zone, i) => <li key={zone} id={`${listId}-${i}`} role="option" aria-selected={i === active}
+          className={i === active ? 'active' : undefined}
+          onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setActive(i)} onClick={() => choose(zone)}>{zone}</li>)}
+    </ul>}
+    {browserZone && value && canonicalZone(value) !== browserZone && TIMEZONES.includes(browserZone) && <span className="small">
+      This device is in <button type="button" className="link inline" disabled={disabled} onClick={() => onChange(browserZone)}>{browserZone}</button>.
+    </span>}
+  </div>;
+}
 
 export default function Sites() {
   const { data, error: loadError, mutate } = useSWR<{ sites: Site[] }, Error>('/api/admin/sites');
@@ -96,7 +159,7 @@ export default function Sites() {
       {!data && !loadError && <ListSkeleton rows={3} label="Loading locations" />}
       {data && <ul className="list">{data.sites.map((site) => <li key={site.id} className="person"><span className="history-icon"><Icon name="pin" size={20} /></span><div className="grow"><div>{site.name}</div><div className="muted small">{site.lat.toFixed(5)}, {site.lng.toFixed(5)}<br />Within {site.radiusM} m</div></div><button className="link" disabled={!!pending} onClick={() => { setError(null); setRenaming({ site, name: site.name }); }}>Rename</button><button className="link danger" disabled={!!pending} onClick={() => { setError(null); setRemoving(site); }}>Remove</button></li>)}{data.sites.length === 0 && <li className="muted">No locations yet. Add one so people can check in.</li>}</ul>}
       </section>
-      <form className="card" onSubmit={saveTimezone}><h2>Timezone</h2><p className="muted small">Sets when a new attendance day starts.</p>{settingsError ? <div className="error" role="alert">{settingsError.message}<button type="button" className="link" onClick={() => void refreshSettings()}>Try again</button></div> : <><label>Attendance timezone<select required disabled={!settings || !!pending} value={timezone} onChange={(e) => { timezoneEdited.current = true; setTimezone(e.target.value); }}><option value="" disabled>Loading timezone…</option>{timezone && !TIMEZONES.includes(timezone) && <option value={timezone}>{timezone}</option>}{TIMEZONES.map((zone) => <option key={zone} value={zone}>{zone}</option>)}</select></label><button className="btn secondary" disabled={!settings || !timezone || !!pending}>{pending === 'timezone' ? 'Saving…' : 'Save timezone'}</button></>}</form>
+      <form className="card" onSubmit={saveTimezone}><h2>Timezone</h2><p className="muted small">Sets when a new attendance day starts.</p>{settingsError ? <div className="error" role="alert">{settingsError.message}<button type="button" className="link" onClick={() => void refreshSettings()}>Try again</button></div> : <><TimezonePicker disabled={!settings || !!pending} value={timezone} onChange={(zone) => { timezoneEdited.current = true; setTimezone(zone); }} /><button className="btn secondary" disabled={!settings || !timezone || !!pending}>{pending === 'timezone' ? 'Saving…' : 'Save timezone'}</button></>}</form>
       <AttendanceStartCard />
       <RulesCard />
       <PayRulesCard />

@@ -1,7 +1,9 @@
 'use client';
 
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import Link from 'next/link';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import useSWR, { mutate as refresh } from 'swr';
+import { ArrowRight } from 'lucide-react';
 import { ApiError, api, shownEmail, signInName, type AdminUser, type Site } from '../../api';
 import { useTodayAttendance } from '../../attendance-data';
 import { useAuth } from '../../auth';
@@ -12,7 +14,10 @@ import RolePicker from '../../components/RolePicker';
 import { localPartFor } from '../../company-email';
 import { todayLocal } from '../../format';
 import { AgeFields, GenderSelect, birthYearFor } from '../admin/EmployeeDetailsDialog';
+import { profileHref } from './EmployeeProfile';
 import { DashHeader, PersonCell, Section, StatRow } from './parts';
+
+export const peopleHref = (id: number) => `/dashboard/people/?id=${id}`;
 
 export interface Account extends AdminUser { devices: number; lastActiveAt: number | null }
 type Level = 'staff' | 'manager' | 'admin';
@@ -51,7 +56,7 @@ function ago(ms: number | null, devices = 0) {
   const days = Math.round(hours / 24);
   if (days === 1) return 'Yesterday';
   if (days < 7) return `${days} days ago`;
-  return new Date(ms).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+  return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 /** A readable starting password: three short words' worth of letters and digits, no look-alike characters. */
@@ -155,9 +160,10 @@ export function AddPersonDialog({ onClose, onCreated }: { onClose: () => void; o
   </Dialog>;
 }
 
-type Confirm = { kind: 'password' | 'username' | 'signout' | 'active'; user: Account };
+export interface ConfirmUser { id: number; name: string; email: string; username?: string | null; active: boolean; hasPassword?: boolean }
+export type Confirm = { kind: 'password' | 'username' | 'signout' | 'active'; user: ConfirmUser };
 
-function ConfirmDialog({ confirm, isMe, onClose, onDone }: { confirm: Confirm; isMe: boolean; onClose: () => void; onDone: (message: string) => void }) {
+export function ConfirmDialog({ confirm, isMe, onClose, onDone }: { confirm: Confirm; isMe: boolean; onClose: () => void; onDone: (message: string) => void }) {
   const { kind, user } = confirm;
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState(user.username ?? '');
@@ -199,6 +205,56 @@ function ConfirmDialog({ confirm, isMe, onClose, onDone }: { confirm: Confirm; i
   </Dialog>;
 }
 
+/** Edits someone's home branch and access level from their employee profile. */
+export function AccessDialog({ user, isMe, onClose, onSaved }: {
+  user: { id: number; name: string; role: 'admin' | 'staff'; active: boolean; siteId?: number | null; managedSiteIds?: number[] };
+  isMe: boolean; onClose: () => void; onSaved: (message: string) => void;
+}) {
+  const { data: siteData } = useSWR<{ sites: Site[] }, Error>('/api/admin/sites');
+  const sites = siteData?.sites ?? [];
+  const startLevel = levelOf({ role: user.role, managedSiteIds: user.managedSiteIds ?? [] });
+  const [level, setLevel] = useState<Level>(startLevel);
+  const [managed, setManaged] = useState<number[]>(user.managedSiteIds ?? []);
+  const [home, setHome] = useState(user.siteId ? String(user.siteId) : '');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    if (level === 'manager' && !managed.length) { setError('Choose at least one branch for a branch manager.'); return; }
+    setBusy(true); setError(null);
+    try {
+      const change: Record<string, unknown> = { siteId: home ? Number(home) : null };
+      if (!isMe) {
+        if (level === 'admin') change.role = 'admin';
+        else { change.role = 'staff'; change.managedSiteIds = level === 'manager' ? managed : []; }
+      }
+      await api(`/api/admin/users/${user.id}`, { method: 'PATCH', body: JSON.stringify(change) });
+      void refresh('/api/admin/users');
+      void refresh((k) => typeof k === 'string' && k.startsWith('/api/admin/employees'));
+      onSaved(`Branch and access saved for ${user.name}.`);
+    } catch (err) { setError((err as ApiError).message); setBusy(false); }
+  };
+
+  return <Dialog label={`Branch and access: ${user.name}`} onClose={onClose} dismissible={!busy}>
+    <form className="dialog-form" onSubmit={submit}>
+      <div className="section-heading"><h2>Branch and access</h2><button type="button" className="icon-button" disabled={busy} onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
+      <p>{user.name}</p>
+      <label>Home branch<select value={home} disabled={busy || !user.active} onChange={(e) => setHome(e.target.value)}>
+        <option value="">Not set</option>
+        {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+      </select><span className="small">Managers of this branch see this person’s attendance and requests.</span></label>
+      <span className="db-field-label">Access</span>
+      {isMe && <p className="muted small">You can’t lower your own access. Another admin can.</p>}
+      <LevelPicker name={`dlg-level-${user.id}`} value={level} onChange={setLevel} disabled={busy || isMe || !user.active} />
+      {level === 'manager' && <BranchChecks sites={sites} value={managed} onChange={setManaged} disabled={busy || !user.active} />}
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save branch and access'}</button>
+    </form>
+  </Dialog>;
+}
+
 /** One person's login and access, with the controls an admin needs. */
 function AccountPanel({ user, sites, isMe, faceMode, onClose, onSaved, onConfirm, onFace }: {
   user: Account; sites: Site[]; isMe: boolean; faceMode?: string; onClose: () => void; onSaved: (message: string) => void; onConfirm: (c: Confirm) => void; onFace: () => void;
@@ -236,7 +292,7 @@ function AccountPanel({ user, sites, isMe, faceMode, onClose, onSaved, onConfirm
       <dt>Password</dt><dd>{user.hasPassword === false ? <>No password yet, so they can’t sign in · <button className="link inline" onClick={() => onConfirm({ kind: 'password', user })}>Set password</button></> : 'Set'}</dd>
       <dt>Last active</dt><dd>{ago(user.lastActiveAt, user.devices)}</dd>
       <dt>Signed in on</dt><dd>{user.devices === 0 ? 'No devices' : user.devices === 1 ? '1 device' : `${user.devices} devices`}</dd>
-      <dt>Account made</dt><dd>{new Date(user.createdAt).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}</dd>
+      <dt>Account made</dt><dd>{new Date(user.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</dd>
     </dl>
     <div className="db-panel-actions">
       <button className="btn secondary compact" onClick={() => onConfirm({ kind: 'password', user })}><Icon name="lock" size={16} />{user.hasPassword === false ? 'Set password' : 'Reset password'}</button>
@@ -251,6 +307,7 @@ function AccountPanel({ user, sites, isMe, faceMode, onClose, onSaved, onConfirm
     <label className="db-panel-field">Home branch<select value={home} disabled={busy || !user.active} onChange={(e) => setHome(e.target.value)}><option value="">Not set</option>{sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select><span className="small">Managers of this branch see this person’s attendance and requests.</span></label>
     {error && <p className="error" role="alert">{error}</p>}
     {dirty && <button className="btn primary compact db-panel-save" disabled={busy} onClick={() => void save()}>{busy ? 'Saving…' : 'Save access'}</button>}
+    <Link className="cb-link mt-3" href={profileHref(user.id)}>Employee profile &amp; pay <ArrowRight size={14} aria-hidden="true" /></Link>
 
     {!isMe && <>
       <h3 className="db-subhead">{user.active ? 'Remove' : 'Restore'}</h3>
@@ -283,6 +340,10 @@ export default function People() {
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [faceFor, setFaceFor] = useState<Account | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    const id = Number(new URLSearchParams(window.location.search).get('id'));
+    if (Number.isSafeInteger(id) && id > 0) setSelectedId(id);
+  }, []);
 
   const users = data?.users ?? [];
   const rows = useMemo(() => {
@@ -300,7 +361,8 @@ export default function People() {
   const done = (message: string) => { setNotice(message); setConfirm(null); void mutate(); };
 
   return <div className="db-page">
-    <DashHeader eyebrow="People & access" title="People">
+    <DashHeader eyebrow="Logins, passwords & permissions" title="People & access">
+      <Link className="cb-link" href="/dashboard/employees/">Pay, targets &amp; HR records <ArrowRight size={14} aria-hidden="true" /></Link>
       <button className="btn primary compact" onClick={() => { setNotice(null); setAdding(true); }}><Icon name="plus" size={16} />Add person</button>
     </DashHeader>
 
@@ -323,7 +385,7 @@ export default function People() {
 
     <div className={`db-split ${selected ? 'has-panel' : ''}`}>
       <div className="db-table-wrap">
-        <table className="db-table db-table-select">
+        <table className="db-table db-stack db-table-select">
           <caption className="sr-only">Logins and access levels</caption>
           <thead><tr><th scope="col">Person</th><th scope="col">Access</th><th scope="col">Home branch</th><th scope="col">Last active</th><th scope="col" className="num">Devices</th></tr></thead>
           <tbody>
@@ -334,12 +396,12 @@ export default function People() {
                 <th scope="row"><button className="db-row-button" onClick={() => setSelectedId(u.id === selectedId ? null : u.id)} aria-expanded={u.id === selectedId}>
                   <PersonCell person={u} meta={<>{signInName(u)}{u.hasPassword === false && ' · No password yet'}{u.id === me?.id && ' · You'}</>} />
                 </button></th>
-                <td>{!u.active ? <span className="pill red">Access removed</span>
+                <td data-label="Access" className="db-wide">{!u.active ? <span className="pill red">Access removed</span>
                   : <span className="db-status"><span className={`pill ${level === 'staff' ? 'neutral' : 'accent'}`}>{LEVELS.find((l) => l.value === level)!.label}</span>
                     {level === 'manager' && <span className="muted small">{u.managedSiteIds.map(siteName).filter(Boolean).join(', ')}</span>}</span>}</td>
-                <td>{siteName(u.siteId) ?? <span className="muted">Not set</span>}</td>
-                <td>{u.active ? ago(u.lastActiveAt, u.devices) : <span className="muted">—</span>}</td>
-                <td className="num">{u.devices}</td>
+                <td data-label="Home branch">{siteName(u.siteId) ?? <span className="muted">Not set</span>}</td>
+                <td data-label="Last active">{u.active ? ago(u.lastActiveAt, u.devices) : <span className="muted db-dash">—</span>}</td>
+                <td data-label="Devices" className="num">{u.devices}</td>
               </tr>;
             })}
           </tbody>

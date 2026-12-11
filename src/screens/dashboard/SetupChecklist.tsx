@@ -77,9 +77,8 @@ export default function SetupChecklist({ month }: { month: EmployeesResponse | u
           <span className={`text-[14px] ${s.done ? 'cb-muted' : 'font-medium'}`}>{s.title}<span className="sr-only">{s.done ? ' (done)' : ' (to do)'}</span></span>
           <span className="cb-muted text-[12.5px]">{s.detail}</span>
         </span>
-        {/* The global `a { color: inherit }` sits outside the layers and would win over .cb-btn-ink's text colour. */}
-        {!s.done && <Link href={s.href} onClick={s.onGo} className={s === next ? 'cb-btn cb-btn-ink h-9 flex-none text-[12.5px]' : 'cb-link flex-none text-[12.5px]'}
-          style={s === next ? { color: 'var(--cb-on-pill)' } : undefined}>
+        {/* The next step is a plain pill: the page's one near-black button is Export month. */}
+        {!s.done && <Link href={s.href} onClick={s.onGo} className={s === next ? 'cb-btn h-10 flex-none text-[12.5px]' : 'cb-link flex-none text-[12.5px]'}>
           {s.action}{s !== next && <ArrowRight size={13} aria-hidden="true" />}
         </Link>}
       </li>)}

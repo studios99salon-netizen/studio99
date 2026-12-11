@@ -7,7 +7,7 @@ import useSWR from 'swr';
 import { ApiError, api } from '../../api';
 import Dialog from '../../components/Dialog';
 import Icon from '../../components/Icon';
-import { PAYMENT_LABEL, invoiceText, money, type Invoice, type InvoiceLine, type InvoiceProfile } from '../../invoices';
+import { KIND, PAYMENT_LABEL, invoiceText, money, type LineKind, type Invoice, type InvoiceLine, type InvoiceProfile } from '../../invoices';
 import { DashHeader } from './parts';
 import { INVOICES, NEW_INVOICE, shortDate } from './Invoices';
 
@@ -28,8 +28,9 @@ export default function InvoiceView() {
   </div>;
 
   const { invoice: inv, profile } = data;
-  const services = inv.lines.filter((l) => l.kind === 'service');
-  const products = inv.lines.filter((l) => l.kind === 'product');
+  // Charged items first, then what was used on the customer.
+  const groups = (['service', 'retail', 'package', 'other', 'product'] as LineKind[])
+    .map((kind) => ({ kind, lines: inv.lines.filter((l) => l.kind === kind) })).filter((g) => g.lines.length);
   const whatsapp = inv.customerPhone ? `https://wa.me/91${inv.customerPhone}?text=${encodeURIComponent(invoiceText(inv, profile))}` : null;
 
   return <div className="db-page">
@@ -64,8 +65,7 @@ export default function InvoiceView() {
         <p><b>{inv.customerName}</b>{inv.customerPhone && <span className="muted"> · {inv.customerPhone.replace(/(\d{5})(\d{5})/, '$1 $2')}</span>}</p>
       </section>
 
-      <LineTable caption="Services" lines={services} who="Done by" />
-      {products.length > 0 && <LineTable caption="Products used" lines={products} who="Used by" />}
+      {groups.map((g) => <LineTable key={g.kind} kind={g.kind} lines={g.lines} />)}
 
       <dl className="inv-sheet-totals">
         <div><dt>Subtotal</dt><dd>{money(inv.subtotalPaise)}</dd></div>
@@ -81,7 +81,7 @@ export default function InvoiceView() {
       {inv.notes && <p className="small inv-pre">{inv.notes}</p>}
       <footer className="inv-sheet-foot muted small">
         {profile.footer && <p>{profile.footer}</p>}
-        <p className="print-hide">Made by {inv.createdBy} on {new Date(inv.createdAt).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}</p>
+        <p className="print-hide">Made by {inv.createdBy} on {new Date(inv.createdAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}</p>
       </footer>
     </article>
 
@@ -89,13 +89,13 @@ export default function InvoiceView() {
   </div>;
 }
 
-function LineTable({ caption, lines, who }: { caption: string; lines: InvoiceLine[]; who: string }) {
+function LineTable({ kind, lines }: { kind: LineKind; lines: InvoiceLine[] }) {
   return <table className="inv-table">
-    <caption>{caption}</caption>
-    <thead><tr><th scope="col">{caption === 'Services' ? 'Service' : 'Product'}</th><th scope="col">{who}</th><th scope="col" className="num">Qty</th><th scope="col" className="num">Rate</th><th scope="col" className="num">Amount</th></tr></thead>
+    <caption>{KIND[kind].plural}</caption>
+    <thead><tr><th scope="col">{KIND[kind].label}</th><th scope="col">{KIND[kind].who}</th><th scope="col" className="num">Qty</th><th scope="col" className="num">Rate</th><th scope="col" className="num">Amount</th></tr></thead>
     <tbody>{lines.map((l, i) => <tr key={i}>
       <td>{l.name}{l.category && <span className="muted small inv-cat">{l.category}</span>}</td>
-      <td>{l.employeeName ?? <span className="muted">—</span>}</td>
+      <td>{l.employeeName ?? <span className="muted db-dash">—</span>}</td>
       <td className="num">{qty(l.quantity)}</td>
       <td className="num">{money(l.pricePaise)}</td>
       <td className="num">{l.amountPaise === 0 && l.kind === 'product' ? <span className="muted">Not charged</span> : money(l.amountPaise)}</td>

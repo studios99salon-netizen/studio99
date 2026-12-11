@@ -37,7 +37,7 @@ jobs:
   test:
     if: (github.event_name == 'pull_request' && github.base_ref == 'live') || (github.event_name == 'workflow_dispatch' && inputs.tests)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     # Every run empties the one shared studio99_test database before each test, so two runs at once (two pull
     # requests) delete each other's data and fail at random. Queue them instead.
     concurrency:

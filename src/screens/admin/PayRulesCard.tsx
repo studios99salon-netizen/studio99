@@ -7,7 +7,7 @@ import { todayLocal } from '../../format';
 import { DAY_DIVISORS, DEFAULT_PAY_RULES, OVERTIME_RATES, overtimePay, dayPay, type DayDivisor, type PayRules } from '../../pay-rules';
 import type { Settings } from './RulesCard';
 
-const longDay = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
+const longDay = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 
 /**

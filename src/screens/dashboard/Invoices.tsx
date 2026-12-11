@@ -76,6 +76,7 @@ export default function Invoices() {
       { label: 'Average bill', value: t?.count ? rupees(Math.round(t.totalPaise / t.count)) : '—' },
       { label: 'Services', value: t ? rupees(t.servicesPaise) : '—', note: 'Before discount' },
       { label: 'Products', value: t ? rupees(t.productsPaise) : '—', note: 'Before discount' },
+      { label: 'Packages and other', value: t ? rupees(t.otherPaise ?? 0) : '—', note: 'Before discount' },
     ]} />
 
     <div className="db-toolbar">
@@ -91,22 +92,22 @@ export default function Invoices() {
     </div>
 
     <div className="db-table-wrap" aria-busy={isLoading}>
-      <table className="db-table">
+      <table className="db-table db-stack">
         <caption className="sr-only">Invoices, {period}</caption>
         <thead><tr>
-          <th scope="col">Customer</th><th scope="col">Invoice</th><th scope="col">Date</th><th scope="col">Services</th>
+          <th scope="col">Customer</th><th scope="col">Invoice</th><th scope="col">Date</th><th scope="col">Items</th>
           <th scope="col">Done by</th><th scope="col">Payment</th><th scope="col" className="num">Total</th>
         </tr></thead>
         <tbody>
           {!data && !error && Array.from({ length: 5 }, (_, i) => <tr key={i} aria-hidden="true"><td colSpan={7}><span className="skeleton sk-line" style={{ width: `${70 - i * 8}%` }} /></td></tr>)}
           {data?.invoices.map((inv) => <tr key={inv.id} className={inv.voided ? 'inactive' : ''}>
             <th scope="row"><Link className="db-row-button" href={invoiceHref(inv.id)}><PersonCell person={{ name: inv.customerName }} meta={inv.customerPhone || 'No phone'} /></Link></th>
-            <td><Link className="link inline" href={invoiceHref(inv.id)}>{inv.number}</Link>{inv.voided && <> <span className="pill red">Cancelled</span></>}</td>
-            <td>{shortDate(inv.date)}</td>
-            <td className="inv-cell-wrap">{inv.services.slice(0, 2).join(', ')}{inv.services.length > 2 && <span className="muted"> +{inv.services.length - 2} more</span>}</td>
-            <td className="inv-cell-wrap">{inv.staff.join(', ') || <span className="muted">—</span>}</td>
-            <td>{PAYMENT_LABEL[inv.payment]}</td>
-            <td className="num">{inv.voided ? <s className="muted">{money(inv.totalPaise)}</s> : money(inv.totalPaise)}</td>
+            <td data-label="Invoice" className="db-span2"><Link className="link inline" href={invoiceHref(inv.id)}>{inv.number}</Link>{inv.voided && <> <span className="pill red">Cancelled</span></>}</td>
+            <td data-label="Date">{shortDate(inv.date)}</td>
+            <td data-label="Items" className="db-wide inv-cell-wrap">{inv.services.slice(0, 2).join(', ')}{inv.services.length > 2 && <span className="muted"> +{inv.services.length - 2} more</span>}</td>
+            <td data-label="Done by" className="db-wide inv-cell-wrap">{inv.staff.join(', ') || <span className="muted db-dash">—</span>}</td>
+            <td data-label="Payment">{PAYMENT_LABEL[inv.payment]}</td>
+            <td data-label="Total" className="num">{inv.voided ? <s className="muted">{money(inv.totalPaise)}</s> : money(inv.totalPaise)}</td>
           </tr>)}
         </tbody>
       </table>
@@ -114,13 +115,13 @@ export default function Invoices() {
       {data && t && t.count + t.cancelled > data.invoices.length && <p className="small muted db-hint">Showing the latest {data.invoices.length}. Export CSV has every invoice in the period.</p>}
     </div>
 
-    {data && data.byStaff.length > 0 && <Section label="Services by employee" count={data.byStaff.length}>
-      <div className="db-table-wrap"><table className="db-table">
-        <caption className="sr-only">Services done by each employee, {period}</caption>
-        <thead><tr><th scope="col">Employee</th><th scope="col" className="num">Services</th><th scope="col" className="num">Amount</th></tr></thead>
+    {data && data.byStaff.length > 0 && <Section label="Sales by employee" count={data.byStaff.length}>
+      <div className="db-table-wrap"><table className="db-table db-stack">
+        <caption className="sr-only">Services done and items sold by each employee, {period}</caption>
+        <thead><tr><th scope="col">Employee</th><th scope="col" className="num">Services done</th><th scope="col" className="num">Amount, services and sales</th></tr></thead>
         <tbody>{data.byStaff.map((s) => <tr key={s.id ?? 'none'}>
           <th scope="row"><PersonCell person={{ name: s.name }} /></th>
-          <td className="num">{quantity.format(s.services)}</td><td className="num">{rupees(s.amountPaise)}</td>
+          <td data-label="Services done" className="num">{quantity.format(s.services)}</td><td data-label="Amount" className="num">{rupees(s.amountPaise)}</td>
         </tr>)}</tbody>
       </table></div>
     </Section>}

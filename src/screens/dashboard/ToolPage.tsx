@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
-import { RiseTitle } from './corbel';
+import { DashHeader } from './parts';
 
-export default function ToolPage({ title, children }: { title: string; children: ReactNode }) {
-  return <div className="cb-tool grid gap-6 pt-3 lg:pt-2">
-    <RiseTitle text={title} />
+export default function ToolPage({ title, eyebrow = 'Team tools', children }: { title: string; eyebrow?: string; children: ReactNode }) {
+  return <div className="db-page cb-tool">
+    <DashHeader eyebrow={eyebrow} title={title} />
     <div className="min-w-0">{children}</div>
   </div>;
 }

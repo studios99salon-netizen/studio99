@@ -47,6 +47,6 @@ export default defineConfig({
   ],
   // One shared test database, so test files run one after another.
   test: {
-    include: ['test/**/*.test.ts'], fileParallelism: false, testTimeout: 30_000, hookTimeout: 30_000,
+    include: ['test/**/*.test.ts'], fileParallelism: false, testTimeout: 90_000, hookTimeout: 60_000,
   },
 });

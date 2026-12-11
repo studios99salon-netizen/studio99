@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { Fragment, useMemo, useState } from 'react';
+import { ArrowRight } from 'lucide-react';
 import { ApiError, api, apiFetch, signInName } from '../../api';
 import useSWR from 'swr';
 import type { EmployeeOverview, EmployeesResponse } from '../../compensation';
@@ -14,7 +15,7 @@ import { genderLabel } from '../../employee-details';
 import MarkPaid from '../admin/MarkPaid';
 import AddEmployeesDialog from './AddEmployees';
 import { profileHref } from './EmployeeProfile';
-import { AddPersonDialog } from './People';
+import { AddPersonDialog, peopleHref } from './People';
 import { AbsenceFact, DashHeader, NotStartedNotice, OvertimeFact, PersonCell, Progress, StatePill, StatRow, dayStates, monthLabel, percent, quantity, rupees, type DayState } from './parts';
 
 type Sort = 'name' | 'salary' | 'progress' | 'present';
@@ -61,12 +62,12 @@ function EmployeePanel({ e, state, timezone, onPay, onPaid, onDetails, onClose }
       <dt>Today</dt><dd><StatePill state={state} />{state && 'record' in state && timezone && <span className="muted small"> {state.record.checkedOutAt
         ? `${formatTime(state.record.checkedInAt, timezone)}–${formatTime(state.record.checkedOutAt, timezone)}`
         : `since ${formatTime(state.record.checkedInAt, timezone)}`}</span>}</dd>
-      <dt>Username</dt><dd>{signInName(e) || <span className="muted">—</span>}</dd>
-      <dt>Phone</dt><dd>{e.phone || <span className="muted">—</span>}</dd>
+      <dt>Username</dt><dd>{signInName(e) || <span className="muted db-dash">—</span>}</dd>
+      <dt>Phone</dt><dd>{e.phone || <span className="muted db-dash">—</span>}</dd>
       <dt>Role</dt><dd>{e.jobTitle || <button className="link inline" onClick={onDetails}>Add details</button>}</dd>
-      <dt>Joined</dt><dd>{e.joinedOn ? new Date(`${e.joinedOn}T12:00:00`).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : <span className="muted">—</span>}</dd>
-      <dt>Age</dt><dd>{e.age ?? <span className="muted">—</span>}</dd>
-      <dt>Gender</dt><dd>{genderLabel(e.gender) || <span className="muted">—</span>}</dd>
+      <dt>Joined</dt><dd>{e.joinedOn ? new Date(`${e.joinedOn}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : <span className="muted db-dash">—</span>}</dd>
+      <dt>Age</dt><dd>{e.age ?? <span className="muted db-dash">—</span>}</dd>
+      <dt>Gender</dt><dd>{genderLabel(e.gender) || <span className="muted db-dash">—</span>}</dd>
       <dt>Days present</dt><dd>{e.daysPresent} this month</dd>
     </dl>
     <h3 className="db-subhead">Pay</h3>
@@ -79,7 +80,7 @@ function EmployeePanel({ e, state, timezone, onPay, onPaid, onDetails, onClose }
       <AbsenceFact comp={comp} />
       <dt>Day’s pay</dt><dd className="db-num">{rupees(comp.perDayPaise)}</dd>
       <dt>Take-home</dt><dd className="db-num"><b>{rupees(comp.netPaise)}</b></dd>
-      <dt>Paid</dt><dd>{comp.paidAt ? <>Yes · {new Date(comp.paidAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}{comp.paidMethod && ` · ${comp.paidMethod}`}</> : 'Not yet'} · <button className="link inline" onClick={onPaid}>{comp.paidAt ? 'Undo' : 'Mark paid'}</button></dd>
+      <dt>Paid</dt><dd>{comp.paidAt ? <>Yes · {new Date(comp.paidAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}{comp.paidMethod && ` · ${comp.paidMethod}`}</> : 'Not yet'} · <button className="link inline" onClick={onPaid}>{comp.paidAt ? 'Undo' : 'Mark paid'}</button></dd>
     </dl> : <p className="muted small">No salary set for this month.</p>}
     <h3 className="db-subhead">Targets{comp?.targets.length ? ` · ${comp.targetsMet} of ${comp.targets.length} met` : ''}</h3>
     {comp?.targets.length ? <ul className="db-targets">{comp.targets.map((t) => <li key={t.label}>
@@ -89,7 +90,8 @@ function EmployeePanel({ e, state, timezone, onPay, onPaid, onDetails, onClose }
     </li>)}</ul> : <p className="muted small">No targets set for this month.</p>}
     <button className="btn primary compact" onClick={onPay}>Edit pay &amp; targets</button>
     <button className="cb-link" onClick={onDetails}>Edit details</button>
-    <Link className="cb-link" href={profileHref(e.id)}>Open full profile</Link>
+    <Link className="cb-link" href={peopleHref(e.id)}>Password &amp; access <ArrowRight size={14} aria-hidden="true" /></Link>
+    <Link className="cb-link" href={profileHref(e.id)}>Open full profile <ArrowRight size={14} aria-hidden="true" /></Link>
   </aside>;
 }
 
@@ -121,7 +123,7 @@ export default function Employees() {
       if (filter === 'in') return isIn(states.get(e.id));
       if (filter === 'out') return e.active && !isIn(states.get(e.id));
       if (filter === 'met') return e.targetQuantity > 0 && e.completedQuantity >= e.targetQuantity;
-      if (filter === 'nopay') return e.active && !e.compensation;
+      if (filter === 'nopay') return e.active && e.role !== 'admin' && !e.compensation;
       if (filter === 'unpaid') return !!e.compensation && !e.compensation.paidAt;
       return true;
     });
@@ -166,7 +168,7 @@ export default function Employees() {
 
     {notice && <p className="notice" role="status">{notice}</p>}
     {failure && <p className="error" role="alert">{failure}</p>}
-    {noPay > 0 && data && <p className="notice db-carry" role="status">
+    {noPay > 0 && data && <p className="notice info db-carry" role="status">
       {noPay === 1 ? '1 employee has' : `${noPay} employees have`} no pay set for {monthLabel(data.month)}.{' '}
       <button className="cb-link" disabled={working === 'carry'} onClick={() => void carryForward()}>{working === 'carry' ? 'Copying…' : 'Copy last month’s pay and targets'}</button>
     </p>}
@@ -190,7 +192,7 @@ export default function Employees() {
 
     <div className={`db-split ${selected ? 'has-panel' : ''}`}>
       <div className="db-table-wrap">
-        <table className="db-table db-table-select">
+        <table className="db-table db-stack db-table-select">
           <caption className="sr-only">Employees, today’s attendance, pay and sales targets for {shownMonth && monthLabel(shownMonth)}</caption>
           <thead><tr>
             <th scope="col">Employee</th><th scope="col">Today</th><th scope="col" className="num">Salary</th>
@@ -206,15 +208,15 @@ export default function Employees() {
                 <th scope="row"><button className="db-row-button" onClick={() => setSelectedId(e.id === selectedId ? null : e.id)} aria-expanded={e.id === selectedId}>
                   <PersonCell person={e} meta={<>{e.jobTitle && `${e.jobTitle} · `}{e.branch ?? 'No branch'}{e.role === 'admin' && ' · Admin'}{!e.active && ' · Deactivated'}</>} />
                 </button></th>
-                <td>{e.active ? <StatePill state={states.get(e.id)} /> : <span className="muted small">—</span>}</td>
-                <td className="num">{e.compensation ? rupees(e.compensation.salaryPaise) : <button className="link" onClick={() => setPayFor(e)}>Set salary</button>}</td>
-                <td className="num">{targets ? <>{quantity.format(e.completedQuantity)}<span className="muted"> / {quantity.format(e.targetQuantity)}</span></> : <span className="muted">—</span>}</td>
-                <td>{targets ? <Progress done={e.completedQuantity} of={e.targetQuantity} label={`${e.name}: ${e.completedQuantity} of ${e.targetQuantity}`} /> : <span className="muted small">{e.compensation ? 'No targets' : '—'}</span>}</td>
-                <td className="num">{e.compensation ? rupees(e.compensation.earnedBonusPaise) : <span className="muted">—</span>}</td>
-                <td className="num">{e.compensation ? rupees(e.compensation.netPaise) : <span className="muted">—</span>}</td>
-                <td>{e.compensation ? <button className={`pill ${e.compensation.paidAt ? 'green' : ''} db-paid`} onClick={() => { setNotice(null); setPaidFor(e); }}
-                  aria-label={e.compensation.paidAt ? `${e.name} is paid. Change` : `Mark ${e.name} as paid`}>{e.compensation.paidAt ? 'Paid' : 'Mark paid'}</button> : <span className="muted">—</span>}</td>
-                <td className="num">{e.daysPresent}</td>
+                <td data-label="Today">{e.active ? <StatePill state={states.get(e.id)} /> : <span className="muted small db-dash">—</span>}</td>
+                <td data-label="Salary" className="num">{e.compensation ? rupees(e.compensation.salaryPaise) : <button className="link" onClick={() => setPayFor(e)}>Set salary</button>}</td>
+                <td data-label="Target" className="num">{targets ? <>{quantity.format(e.completedQuantity)}<span className="muted"> / {quantity.format(e.targetQuantity)}</span></> : <span className="muted db-dash">—</span>}</td>
+                <td data-label="Progress" className="db-wide">{targets ? <Progress done={e.completedQuantity} of={e.targetQuantity} label={`${e.name}: ${e.completedQuantity} of ${e.targetQuantity}`} /> : <span className={`muted small ${e.compensation ? '' : 'db-dash'}`}>{e.compensation ? 'No targets' : '—'}</span>}</td>
+                <td data-label="Bonus" className="num">{e.compensation ? rupees(e.compensation.earnedBonusPaise) : <span className="muted db-dash">—</span>}</td>
+                <td data-label="Take-home" className="num">{e.compensation ? rupees(e.compensation.netPaise) : <span className="muted db-dash">—</span>}</td>
+                <td data-label="Paid">{e.compensation ? <button className={`pill ${e.compensation.paidAt ? 'green' : ''} db-paid`} onClick={() => { setNotice(null); setPaidFor(e); }}
+                  aria-label={e.compensation.paidAt ? `${e.name} is paid. Change` : `Mark ${e.name} as paid`}>{e.compensation.paidAt ? 'Paid' : 'Mark paid'}</button> : <span className="muted db-dash">—</span>}</td>
+                <td data-label="Days present" className="num">{e.daysPresent}</td>
                 <td><Link className="link" href={profileHref(e.id)} aria-label={`Open ${e.name}’s full profile`}>Profile</Link></td>
               </tr>;
             })}
@@ -229,7 +231,7 @@ export default function Employees() {
     {adding === 'one' && <AddPersonDialog onClose={() => setAdding(null)} onCreated={(message) => { setAdding(null); setNotice(message); void mutate(); }} />}
     {adding === 'several' && <AddEmployeesDialog takenEmails={data?.employees.map((e) => e.email) ?? []} takenUsernames={data?.employees.flatMap((e) => (e.username ? [e.username] : [])) ?? []} existingNames={data?.employees.map((e) => e.name) ?? []} onClose={() => setAdding(null)}
       onCreated={(count) => { setNotice(count === 1 ? '1 person added.' : `${count} people added.`); void mutate(); }} />}
-    {payFor && <EmployeeCompensation person={payFor} onClose={() => setPayFor(null)} onSaved={() => {
+    {payFor && <EmployeeCompensation person={payFor} initialMonth={shownMonth} onClose={() => setPayFor(null)} onSaved={() => {
       setNotice(`Pay and targets saved for ${payFor.name}.`);
       setPayFor(null);
       void mutate();
