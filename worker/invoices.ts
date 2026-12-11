@@ -4,7 +4,7 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import {
-  DEFAULT_PROFILE, MAX_LINE_PAISE, MAX_LINES, MAX_SERVICES, PAYMENT_LABEL, PAYMENT_METHODS, defaultServices, financialYear, invoiceNumber,
+  DEFAULT_PROFILE, KIND, LINE_KINDS, MAX_LINE_PAISE, isProduct, MAX_LINES, MAX_SERVICES, PAYMENT_LABEL, PAYMENT_METHODS, defaultServices, financialYear, invoiceNumber,
   mobileNumber, totalsOf, type Invoice, type InvoiceList, type InvoiceProfile, type InvoiceSummary, type LineKind,
   type PaymentMethod, type Service, type StaffSales,
 } from '../src/invoices';
@@ -46,7 +46,8 @@ function presentInvoice(d: InvoiceDoc): Invoice {
 }
 
 function summary(d: InvoiceDoc): InvoiceSummary {
-  const services = d.lines.filter((l) => l.kind === 'service');
+  // What was charged: everything but products used on the customer.
+  const services = d.lines.filter((l) => l.kind !== 'product');
   return {
     id: d.id, number: d.number, date: d.date, customerName: d.customer_name, customerPhone: d.customer_phone,
     totalPaise: d.total_paise, payment: d.payment, voided: !!d.voided_at,
@@ -174,20 +175,24 @@ invoices.get('/invoices', async (c) => {
   const rows = await db.invoices.find({ date: { $gte: from, $lte: to }, ...searchFilter(c.req.query('q')) }, { sort: { date: -1, _id: -1 } });
   const live = rows.filter((r) => !r.voided_at);
   const staff = new Map<string, StaffSales>();
-  let servicesPaise = 0, productsPaise = 0;
+  let servicesPaise = 0, productsPaise = 0, otherPaise = 0;
   for (const inv of live) {
     for (const l of inv.lines) {
-      if (l.kind === 'service') servicesPaise += l.amount_paise; else productsPaise += l.amount_paise;
-      if (l.kind !== 'service') continue;
+      if (l.kind === 'service') servicesPaise += l.amount_paise;
+      else if (isProduct(l.kind)) productsPaise += l.amount_paise;
+      else otherPaise += l.amount_paise;
+      // Products used are not a sale, so they don't count toward anyone's figures.
+      if (l.kind === 'product' || (l.kind !== 'service' && l.employee_id === null)) continue;
       const key = l.employee_id === null ? 'none' : String(l.employee_id);
       const s = staff.get(key) ?? { id: l.employee_id, name: l.employee_name ?? 'Not given', services: 0, amountPaise: 0 };
-      s.services += l.quantity; s.amountPaise += l.amount_paise;
+      if (l.kind === 'service') s.services += l.quantity;
+      s.amountPaise += l.amount_paise;
       staff.set(key, s);
     }
   }
   const list: InvoiceList = {
     invoices: rows.slice(0, LIST_LIMIT).map(summary), from, to, today,
-    totals: { count: live.length, totalPaise: live.reduce((n, r) => n + r.total_paise, 0), servicesPaise, productsPaise, cancelled: rows.length - live.length },
+    totals: { count: live.length, totalPaise: live.reduce((n, r) => n + r.total_paise, 0), servicesPaise, productsPaise, otherPaise, cancelled: rows.length - live.length },
     byStaff: [...staff.values()].sort((a, b) => b.amountPaise - a.amountPaise),
   };
   c.header('Cache-Control', 'no-store');
@@ -202,9 +207,9 @@ invoices.get('/invoices.csv', async (c) => {
   const db = database(c.env);
   const rows = await db.invoices.find({ date: { $gte: from, $lte: to } }, { sort: { date: 1, _id: 1 } });
   const lines = [
-    ['Invoice', 'Date', 'Branch', 'Customer', 'Phone', 'Type', 'Service or product', 'Category', 'Employee', 'Quantity', 'Rate (₹)', 'Amount (₹)', 'Invoice subtotal (₹)', 'Discount (₹)', 'GST (₹)', 'Invoice total (₹)', 'Payment', 'Cancelled'].join(','),
+    ['Invoice', 'Date', 'Branch', 'Customer', 'Phone', 'Type', 'Item', 'Category', 'Employee', 'Quantity', 'Rate (₹)', 'Amount (₹)', 'Invoice subtotal (₹)', 'Discount (₹)', 'GST (₹)', 'Invoice total (₹)', 'Payment', 'Cancelled'].join(','),
     ...rows.flatMap((r) => r.lines.map((l, i) => [
-      r.number, r.date, r.site_name ?? '', r.customer_name, r.customer_phone, l.kind === 'service' ? 'Service' : 'Product', l.name, l.category,
+      r.number, r.date, r.site_name ?? '', r.customer_name, r.customer_phone, KIND[l.kind]?.label ?? l.kind, l.name, l.category,
       l.employee_name ?? '', l.quantity, (l.price_paise / 100).toFixed(2), (l.amount_paise / 100).toFixed(2),
       ...(i === 0 ? [(r.subtotal_paise / 100).toFixed(2), (r.discount_paise / 100).toFixed(2), (r.tax_paise / 100).toFixed(2), (r.total_paise / 100).toFixed(2)] : ['', '', '', '']),
       PAYMENT_LABEL[r.payment], r.voided_at ? `yes: ${r.void_reason ?? ''}` : '',
@@ -241,14 +246,15 @@ invoices.post('/invoices', async (c) => {
   const customerPhone = rawPhone ? mobileNumber(rawPhone) : '';
   if (customerPhone === null) bad('Enter a 10-digit mobile number, or leave the phone empty');
 
-  if (!Array.isArray(b.lines) || !b.lines.some((l) => (l as { kind?: unknown })?.kind === 'service')) bad('Add at least one service');
+  // Products used alone are not a sale: a bill needs a service, a product sold, a package or another charge.
+  if (!Array.isArray(b.lines) || !b.lines.some((l) => { const k = (l as { kind?: unknown })?.kind; return typeof k === 'string' && k !== 'product'; })) bad('Add at least one service, product sold or other item');
   if (b.lines.length > MAX_LINES) bad(`An invoice can have up to ${MAX_LINES} lines`);
   const employeeIds = (b.lines as { employeeId?: unknown }[]).map((l) => (l?.employeeId === null || l?.employeeId === undefined || l?.employeeId === '' ? null : positiveId(l.employeeId)));
   const people = await byId(db.users, employeeIds);
   const lines = (b.lines as Record<string, unknown>[]).map((l, i) => {
     const kind = l?.kind as LineKind;
-    if (kind !== 'service' && kind !== 'product') bad('Each line is a service or a product');
-    const name = text(l.name, kind === 'service' ? 'Service' : 'Product', { max: 120 });
+    if (!LINE_KINDS.includes(kind)) bad('Each line is a service, a product sold or used, a package or another charge');
+    const name = text(l.name, KIND[kind].label, { max: 120 });
     const quantity = Number(l.quantity ?? 1);
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) bad(`Check the quantity of ${name}`);
     const price = Number(l.pricePaise);

@@ -13,8 +13,21 @@ export const PAYMENT_LABEL: Record<PaymentMethod, string> = { cash: 'Cash', upi:
 /** One entry of the price list. */
 export interface Service { category: string; name: string; pricePaise: number; minutes: number }
 
-/** A service done for the customer, or a product used on them or sold to them. */
-export type LineKind = 'service' | 'product';
+/**
+ * What a line of the bill is. `product` is a product used on the customer (often not charged); it keeps that name
+ * because the first invoices were saved with it.
+ */
+export const LINE_KINDS = ['service', 'retail', 'product', 'package', 'other'] as const;
+export type LineKind = (typeof LINE_KINDS)[number];
+export const KIND: Record<LineKind, { label: string; plural: string; who: string; placeholder: string }> = {
+  service: { label: 'Service', plural: 'Services', who: 'Done by', placeholder: 'Service' },
+  retail: { label: 'Product sold', plural: 'Products sold', who: 'Sold by', placeholder: 'Product, such as a shampoo' },
+  product: { label: 'Product used', plural: 'Products used', who: 'Used by', placeholder: 'Product, such as a hair colour' },
+  package: { label: 'Package or membership', plural: 'Packages and memberships', who: 'Sold by', placeholder: 'Package, such as 5 haircuts' },
+  other: { label: 'Other charge', plural: 'Other charges', who: 'Added by', placeholder: 'Charge, such as home visit' },
+};
+/** Whether a line counts as a product (sold or used) in the sales totals. */
+export const isProduct = (kind: LineKind) => kind === 'retail' || kind === 'product';
 export interface InvoiceLine {
   kind: LineKind; name: string; category: string; employeeId: number | null; employeeName: string | null;
   quantity: number; pricePaise: number; amountPaise: number;
@@ -33,12 +46,14 @@ export interface Invoice extends Totals {
 /** One row of the invoice list. */
 export interface InvoiceSummary {
   id: number; number: string; date: string; customerName: string; customerPhone: string; totalPaise: number;
+  /** The names of what was charged (products used are left out). */
   payment: PaymentMethod; services: string[]; staff: string[]; voided: boolean;
 }
+/** What one employee brought in: services they did, and products, packages and other lines sold by them. */
 export interface StaffSales { id: number | null; name: string; services: number; amountPaise: number }
 export interface InvoiceList {
   invoices: InvoiceSummary[]; from: string; to: string; today: string;
-  totals: { count: number; totalPaise: number; servicesPaise: number; productsPaise: number; cancelled: number };
+  totals: { count: number; totalPaise: number; servicesPaise: number; productsPaise: number; otherPaise: number; cancelled: number };
   byStaff: StaffSales[];
 }
 

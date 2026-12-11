@@ -100,7 +100,8 @@ describe('invoices', () => {
     const cases: [Record<string, unknown>, RegExp][] = [
       [{ customerName: '' }, /Customer name is required/],
       [{ customerPhone: '12345' }, /10-digit mobile/],
-      [{ lines: [{ kind: 'product', name: 'Shampoo', employeeId: null, quantity: 1, pricePaise: 50_000 }] }, /at least one service/],
+      [{ lines: [{ kind: 'product', name: 'Majirel 6.0', employeeId: null, quantity: 1, pricePaise: 0 }] }, /at least one service, product sold or other item/],
+      [{ lines: [{ kind: 'gift', name: 'Voucher', employeeId: null, quantity: 1, pricePaise: 50_000 }] }, /Each line is a service/],
       [{ lines: [{ kind: 'service', name: 'Hair Cut', employeeId: null, quantity: 1, pricePaise: 29_900 }] }, /Choose who did Hair Cut/],
       [{ lines: [{ kind: 'service', name: 'Hair Cut', employeeId: 999_999, quantity: 1, pricePaise: 29_900 }] }, /from the list/],
       [{ discountPaise: 10_000_000 }, /more than the bill/],
@@ -125,7 +126,9 @@ describe('invoices', () => {
     await send('POST', '/api/admin/invoices', visit(), tokens.owner);
     const second = (await (await send('POST', '/api/admin/invoices', visit({ customerName: 'Kiran', customerPhone: '', discountPaise: 0, lines: [
       { kind: 'service', name: 'Beard Trim / Design', employeeId: ids.ravi, quantity: 1, pricePaise: 24_900 },
-      { kind: 'product', name: 'Beard oil', employeeId: ids.ravi, quantity: 1, pricePaise: 35_000 },
+      { kind: 'retail', name: 'Beard oil', employeeId: ids.ravi, quantity: 1, pricePaise: 35_000 },
+      { kind: 'package', name: 'Grooming pack, 5 visits', employeeId: ids.asha, quantity: 1, pricePaise: 150_000 },
+      { kind: 'other', name: 'Home visit', employeeId: null, quantity: 1, pricePaise: 20_000 },
     ] }), tokens.owner)).json()) as { id: number };
     const third = (await (await send('POST', '/api/admin/invoices', visit({ customerName: 'Wrong bill' }), tokens.owner)).json()) as { id: number };
     expect((await send('POST', `/api/admin/invoices/${third.id}/void`, { reason: 'Entered twice' }, tokens.owner)).status).toBe(200);
@@ -133,11 +136,13 @@ describe('invoices', () => {
 
     const list = (await (await call('/api/admin/invoices?from=2026-12-01&to=2026-12-31', {}, tokens.owner)).json()) as InvoiceList;
     expect(list.invoices).toHaveLength(3);
-    expect(list.totals).toEqual({ count: 2, totalPaise: 159_600 + 59_900, servicesPaise: 169_600 + 24_900, productsPaise: 35_000, cancelled: 1 });
+    expect(list.totals).toEqual({ count: 2, totalPaise: 159_600 + 229_900, servicesPaise: 169_600 + 24_900, productsPaise: 35_000, otherPaise: 170_000, cancelled: 1 });
+    // Services done and things sold count for the employee; products used on the customer don't.
     expect(list.byStaff).toEqual([
-      { id: ids.ravi, name: 'Ravi', services: 4, amountPaise: 119_700 + 24_900 },
-      { id: ids.asha, name: 'Asha', services: 1, amountPaise: 49_900 },
+      { id: ids.asha, name: 'Asha', services: 1, amountPaise: 49_900 + 150_000 },
+      { id: ids.ravi, name: 'Ravi', services: 4, amountPaise: 119_700 + 24_900 + 35_000 },
     ]);
+    expect(list.invoices.find((i) => i.id === second.id)?.services).toEqual(['Beard Trim / Design', 'Beard oil', 'Grooming pack, 5 visits', 'Home visit']);
     expect(list.invoices.find((i) => i.id === third.id)?.voided).toBe(true);
 
     const found = (await (await call('/api/admin/invoices?from=2026-12-01&to=2026-12-31&q=45012', {}, tokens.owner)).json()) as InvoiceList;
@@ -145,8 +150,10 @@ describe('invoices', () => {
     expect(((await (await call('/api/admin/invoices?from=2026-12-01&to=2026-12-31&q=kir', {}, tokens.owner)).json()) as InvoiceList).invoices.map((i) => i.id)).toEqual([second.id]);
 
     const csv = await (await call('/api/admin/invoices.csv?from=2026-12-01&to=2026-12-31', {}, tokens.owner)).text();
-    expect(csv.split('\r\n').filter(Boolean)).toHaveLength(1 + 3 + 2 + 3);
-    expect(csv).toContain('Beard oil');
+    expect(csv.split('\r\n').filter(Boolean)).toHaveLength(1 + 3 + 4 + 3);
+    expect(csv).toContain('Product sold,Beard oil');
+    expect(csv).toContain('Package or membership,"Grooming pack, 5 visits"');
+    expect(csv).toContain('Product used,L’Oreal Majirel 6.0');
     expect(csv).toContain('yes: Entered twice');
   });
 

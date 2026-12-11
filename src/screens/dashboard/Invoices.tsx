@@ -76,6 +76,7 @@ export default function Invoices() {
       { label: 'Average bill', value: t?.count ? rupees(Math.round(t.totalPaise / t.count)) : '—' },
       { label: 'Services', value: t ? rupees(t.servicesPaise) : '—', note: 'Before discount' },
       { label: 'Products', value: t ? rupees(t.productsPaise) : '—', note: 'Before discount' },
+      { label: 'Packages and other', value: t ? rupees(t.otherPaise ?? 0) : '—', note: 'Before discount' },
     ]} />
 
     <div className="db-toolbar">
@@ -94,7 +95,7 @@ export default function Invoices() {
       <table className="db-table">
         <caption className="sr-only">Invoices, {period}</caption>
         <thead><tr>
-          <th scope="col">Customer</th><th scope="col">Invoice</th><th scope="col">Date</th><th scope="col">Services</th>
+          <th scope="col">Customer</th><th scope="col">Invoice</th><th scope="col">Date</th><th scope="col">Items</th>
           <th scope="col">Done by</th><th scope="col">Payment</th><th scope="col" className="num">Total</th>
         </tr></thead>
         <tbody>
@@ -114,10 +115,10 @@ export default function Invoices() {
       {data && t && t.count + t.cancelled > data.invoices.length && <p className="small muted db-hint">Showing the latest {data.invoices.length}. Export CSV has every invoice in the period.</p>}
     </div>
 
-    {data && data.byStaff.length > 0 && <Section label="Services by employee" count={data.byStaff.length}>
+    {data && data.byStaff.length > 0 && <Section label="Sales by employee" count={data.byStaff.length}>
       <div className="db-table-wrap"><table className="db-table">
-        <caption className="sr-only">Services done by each employee, {period}</caption>
-        <thead><tr><th scope="col">Employee</th><th scope="col" className="num">Services</th><th scope="col" className="num">Amount</th></tr></thead>
+        <caption className="sr-only">Services done and items sold by each employee, {period}</caption>
+        <thead><tr><th scope="col">Employee</th><th scope="col" className="num">Services done</th><th scope="col" className="num">Amount, services and sales</th></tr></thead>
         <tbody>{data.byStaff.map((s) => <tr key={s.id ?? 'none'}>
           <th scope="row"><PersonCell person={{ name: s.name }} /></th>
           <td className="num">{quantity.format(s.services)}</td><td className="num">{rupees(s.amountPaise)}</td>

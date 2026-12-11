@@ -116,7 +116,7 @@ export interface MessageDoc {
 /** One line of an invoice: a service done (with who did it) or a product used or sold. Names are copied in, so an
  *  invoice reads the same after a price or a name changes. */
 export interface InvoiceLineDoc {
-  kind: 'service' | 'product'; name: string; category: string; employee_id: number | null; employee_name: string | null;
+  kind: import('../src/invoices').LineKind; name: string; category: string; employee_id: number | null; employee_name: string | null;
   quantity: number; price_paise: number; amount_paise: number;
 }
 /** A customer's bill (worker/invoices.ts). `date` is the visit, YYYY-MM-DD in the salon's timezone. */

@@ -8,7 +8,7 @@ import { ApiError, api, type AdminUser, type Site } from '../../api';
 import Icon from '../../components/Icon';
 import { todayLocal } from '../../format';
 import {
-  MAX_LINES, PAYMENT_LABEL, PAYMENT_METHODS, mobileNumber, money, paiseFrom, totalsOf, type InvoiceList, type InvoiceProfile,
+  KIND, MAX_LINES, PAYMENT_LABEL, PAYMENT_METHODS, mobileNumber, money, paiseFrom, totalsOf, type InvoiceList, type InvoiceProfile,
   type LineKind, type PaymentMethod, type Service,
 } from '../../invoices';
 import { DashHeader } from './parts';
@@ -97,7 +97,7 @@ export default function NewInvoice() {
     e.preventDefault();
     if (busy) return;
     setFailure(null);
-    if (!lines.some((l) => l.kind === 'service')) { setFailure('Add at least one service.'); return; }
+    if (!lines.some((l) => l.kind !== 'product')) { setFailure('Add at least one service, product sold or other item.'); return; }
     const missing = lines.find((l) => l.kind === 'service' && !l.employeeId);
     if (missing) { setFailure(`Choose who did ${missing.name || 'each service'}.`); return; }
     const badPrice = lines.find((l, i) => paiseFrom(l.price || '0') === null || parsed[i].quantity < 1);
@@ -119,25 +119,28 @@ export default function NewInvoice() {
 
   const loadError = people.error ?? catalog.error ?? profile.error;
   const services = lines.filter((l) => l.kind === 'service');
-  const products = lines.filter((l) => l.kind === 'product');
+  const others = lines.filter((l) => l.kind !== 'service');
   const lineRow = (l: Draft) => {
     const amount = Math.max(0, Math.floor(Number(l.quantity) || 0)) * (paiseFrom(l.price || '0') ?? 0);
-    const label = l.name || (l.kind === 'service' ? 'this service' : 'this product');
+    const kind = KIND[l.kind];
+    const label = l.name || `this ${kind.label.toLowerCase()}`;
+    // Every cell is a small label over a control of the same height, so the row lines up across.
     return <li key={l.key} className="inv-line">
-      <label className="inv-line-name"><span className="sr-only">{l.kind === 'service' ? 'Service' : 'Product'}</span>
-        <input required maxLength={120} value={l.name} placeholder={l.kind === 'service' ? 'Service' : 'Product, such as L’Oreal Majirel 6.0'} onChange={(e) => update(l.key, { name: e.target.value })} />
-        {l.category && <span className="small muted">{l.category}</span>}
+      <label className="inv-cell inv-c-name"><span className="inv-mini">{kind.label}{l.category && <span className="inv-cat-note"> · {l.category}</span>}</span>
+        <input required maxLength={120} value={l.name} placeholder={kind.placeholder} onChange={(e) => update(l.key, { name: e.target.value })} />
       </label>
-      <label><span className="inv-mini">{l.kind === 'service' ? 'Done by' : 'Used by'}</span>
-        <select className="db-select" required={l.kind === 'service'} value={l.employeeId} onChange={(e) => update(l.key, { employeeId: e.target.value })} aria-label={`Who did ${label}`}>
+      <label className="inv-cell inv-c-who"><span className="inv-mini">{kind.who}</span>
+        <select required={l.kind === 'service'} value={l.employeeId} onChange={(e) => update(l.key, { employeeId: e.target.value })} aria-label={`${kind.who}, ${label}`}>
           <option value="">{l.kind === 'service' ? 'Choose…' : 'Nobody in particular'}</option>
           {staff.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
       </label>
-      <label><span className="inv-mini">Qty</span><input className="inv-qty" inputMode="numeric" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value.replace(/\D/g, '').slice(0, 3) })} aria-label={`Quantity of ${label}`} /></label>
-      <label><span className="inv-mini">Rate ₹</span><input className="inv-price" inputMode="decimal" value={l.price} onChange={(e) => update(l.key, { price: e.target.value })} aria-label={`Price of ${label} in rupees`} /></label>
-      <span className="inv-amount db-num">{l.kind === 'product' && amount === 0 ? <span className="muted small">Not charged</span> : money(amount)}</span>
-      <button type="button" className="icon-button" onClick={() => remove(l.key)} aria-label={`Remove ${label}`}><Icon name="close" size={16} /></button>
+      <label className="inv-cell inv-c-qty"><span className="inv-mini">Qty</span><input className="inv-num-input" inputMode="numeric" value={l.quantity} onChange={(e) => update(l.key, { quantity: e.target.value.replace(/\D/g, '').slice(0, 3) })} aria-label={`Quantity of ${label}`} /></label>
+      <label className="inv-cell inv-c-rate"><span className="inv-mini">Rate ₹</span><input className="inv-num-input" inputMode="decimal" value={l.price} onChange={(e) => update(l.key, { price: e.target.value })} aria-label={`Price of ${label} in rupees`} /></label>
+      <div className="inv-cell inv-c-amount"><span className="inv-mini">Amount</span>
+        <span className="inv-amount db-num">{l.kind === 'product' && amount === 0 ? <span className="muted">Not charged</span> : money(amount)}</span></div>
+      <div className="inv-cell inv-c-remove"><span className="inv-mini" aria-hidden="true">&nbsp;</span>
+        <button type="button" className="icon-button" onClick={() => remove(l.key)} aria-label={`Remove ${label}`}><Icon name="close" size={16} /></button></div>
     </li>;
   };
 
@@ -184,11 +187,13 @@ export default function NewInvoice() {
           <button type="button" className="link inv-add" onClick={() => add('service')}><Icon name="plus" size={14} />Add a service that isn’t on the list</button>
         </section>
 
-        <section aria-labelledby="inv-products" className="grid gap-3">
-          <h2 id="inv-products" className="inv-heading">Products used{products.length > 0 && <span className="muted"> · {products.length}</span>}</h2>
-          {products.length > 0 ? <ul className="inv-lines">{products.map(lineRow)}</ul>
-            : <p className="muted small">Colour, treatment kits or anything sold. Leave the rate at 0 to record a product used without charging for it.</p>}
-          <button type="button" className="link inv-add" onClick={() => add('product')}><Icon name="plus" size={14} />Add a product</button>
+        <section aria-labelledby="inv-others" className="grid gap-3">
+          <h2 id="inv-others" className="inv-heading">Products and other items{others.length > 0 && <span className="muted"> · {others.length}</span>}</h2>
+          {others.length > 0 ? <ul className="inv-lines">{others.map(lineRow)}</ul>
+            : <p className="muted small">Products the customer buys, products used on them (leave the rate at 0 if not charged), packages, memberships and other charges.</p>}
+          <div className="inv-add-row">
+            {(['retail', 'product', 'package', 'other'] as const).map((k) => <button key={k} type="button" className="link inv-add" onClick={() => add(k)}><Icon name="plus" size={14} />{KIND[k].label}</button>)}
+          </div>
         </section>
 
         <label>Note on the invoice<input maxLength={300} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional, such as the next appointment" /></label>
@@ -196,12 +201,12 @@ export default function NewInvoice() {
 
       <aside className="db-panel inv-summary" aria-label="Bill">
         <h2 className="inv-heading">Bill</h2>
-        <dl className="db-facts inv-totals">
-          <dt>Subtotal</dt><dd className="db-num">{money(totals.subtotalPaise)}</dd>
-          <dt><label htmlFor="inv-discount">Discount ₹</label></dt>
-          <dd><input id="inv-discount" className="inv-price" inputMode="decimal" value={discount} placeholder="0" onChange={(e) => setDiscount(e.target.value)} /></dd>
-          {taxPercent > 0 && <><dt>GST {taxPercent}%</dt><dd className="db-num">{money(totals.taxPaise)}</dd></>}
-          <dt className="inv-total">Total</dt><dd className="inv-total db-num">{money(totals.totalPaise)}</dd>
+        <dl className="inv-totals">
+          <div><dt>Subtotal</dt><dd className="db-num">{money(totals.subtotalPaise)}</dd></div>
+          <div><dt><label htmlFor="inv-discount">Discount ₹</label></dt>
+            <dd><input id="inv-discount" className="inv-num-input" inputMode="decimal" value={discount} placeholder="0" onChange={(e) => setDiscount(e.target.value)} /></dd></div>
+          {taxPercent > 0 && <div><dt>GST {taxPercent}%</dt><dd className="db-num">{money(totals.taxPaise)}</dd></div>}
+          <div className="inv-total"><dt>Total</dt><dd className="db-num">{money(totals.totalPaise)}</dd></div>
         </dl>
         <div className="db-filters" role="group" aria-label="Paid by">
           {PAYMENT_METHODS.map((p) => <button type="button" key={p} className={payment === p ? 'active' : ''} aria-pressed={payment === p} onClick={() => setPayment(p)}>{PAYMENT_LABEL[p]}</button>)}
