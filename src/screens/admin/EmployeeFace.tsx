@@ -5,8 +5,10 @@ import { api, photoUrl, type AdminUser } from '../../api';
 import Dialog from '../../components/Dialog';
 import Icon from '../../components/Icon';
 
+export type FacePerson = Pick<AdminUser, 'id' | 'name' | 'faceEnrolled' | 'facePhoto'>;
+
 /** The photo from the employee's own face scan, so an admin can confirm the right person enrolled. */
-function ScanPhoto({ person }: { person: AdminUser }) {
+function ScanPhoto({ person }: { person: FacePerson }) {
   const [src, setSrc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -25,7 +27,7 @@ function ScanPhoto({ person }: { person: AdminUser }) {
 }
 
 export default function EmployeeFace({ person, basic = false, onClose, onSaved }: {
-  person: AdminUser;
+  person: FacePerson;
   /** Basic mode: the employee scanned their own face; the admin can only view or reset it. */
   basic?: boolean;
   onClose: () => void;

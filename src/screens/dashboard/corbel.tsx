@@ -81,7 +81,7 @@ function Segmented<T extends string>({ items, value, onChange, label, small = fa
     {items.map((it) => {
       const on = it.id === value;
       return <button key={it.id} type="button" aria-pressed={on} onClick={() => onChange(it.id)}
-        className={`relative z-[1] inline-flex items-center justify-center whitespace-nowrap rounded-full font-medium transition-colors ${small ? 'h-7 px-[11px] text-xs' : 'h-8 px-3.5 text-[12.5px]'} ${on ? '' : 'cb-muted hover:text-[var(--cb-text)]'}`}>
+        className={`relative z-[1] inline-flex items-center justify-center whitespace-nowrap rounded-full font-medium transition-colors ${small ? 'h-8 px-3 text-xs max-sm:h-9' : 'h-9 px-3.5 text-[12.5px]'} ${on ? '' : 'cb-muted hover:text-[var(--cb-text)]'}`}>
         {it.label}
       </button>;
     })}
@@ -217,7 +217,7 @@ export function KpiTile({ i, label, tip, value, format, foot, more, children }: 
       </div>
       <div className="flex h-11 w-[84px] flex-none items-end justify-end max-sm:hidden" aria-hidden="true">{children}</div>
     </div>
-    {more && <Link href={more.href} className="cb-link min-h-0 w-full border-t border-[var(--cb-line)] pt-2.5 text-[12.5px] max-sm:text-xs">{more.label}<ArrowRight size={13} aria-hidden="true" /></Link>}
+    {more && <Link href={more.href} className="cb-link -mb-2.5 min-h-10 w-full border-t border-[var(--cb-line)] py-2 text-[12.5px] max-sm:-mb-1.5 max-sm:min-h-[var(--hit)] max-sm:text-xs">{more.label}<ArrowRight size={13} aria-hidden="true" /></Link>}
   </m.article>;
 }
 
@@ -519,7 +519,7 @@ export function Donut({ title, info, total, totalFoot, parts }: {
           {parts.map((part, i) => <li key={part.label}>
             <button type="button" aria-pressed={focus === i} aria-label={`${part.label}: ${part.value} (${share(part.value)}%)`}
               onPointerEnter={() => setFocus(i)} onPointerLeave={() => setFocus(-1)} onFocus={() => setFocus(i)} onBlur={() => setFocus(-1)} onClick={() => setFocus((f) => (f === i ? -1 : i))}
-              className={`-ml-2 flex w-full items-center gap-[9px] rounded-[var(--cb-radius-sm)] px-2 py-1.5 transition-[background-color,opacity] hover:bg-[var(--cb-well)] ${focus >= 0 && focus !== i ? 'opacity-40' : ''}`}>
+              className={`-ml-2 flex min-h-9 w-full items-center gap-[9px] rounded-[var(--cb-radius-sm)] px-2 py-1.5 transition-[background-color,opacity] hover:bg-[var(--cb-well)] ${focus >= 0 && focus !== i ? 'opacity-40' : ''}`}>
               <i className="h-2.5 w-2.5 flex-none rounded-[3px]" style={{ background: `var(--cb-c${i + 1})`, boxShadow: 'inset 0 0 0 1px var(--cb-line)' }} />
               <span className="cb-muted flex-1 text-left text-[12.5px]">{part.label}</span>
               <b className="text-[12.5px] font-semibold"><Count value={part.value} format={(n) => String(Math.round(n))} /></b>

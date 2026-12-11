@@ -143,27 +143,64 @@
 .cb-tool :is(.admin-columns > section, .admin-columns .card, .work-locations, .request-results, .info-list, .privacy-contact, .settings-list) {
   min-width: 0;
   margin: 0;
-  padding: clamp(14px, 2vw, 24px);
+  padding: clamp(16px, 2vw, 24px);
   border: 0;
   border-radius: var(--cb-radius);
   background: var(--cb-glass);
   box-shadow: inset 0 0 0 1px var(--cb-rim);
 }
 .cb-tool .admin-columns,.cb-tool .branch-settings { display: grid; gap: 16px; }
-.cb-tool .admin-columns h2 { font-size: 1.0625rem; }
+.cb-tool :is(.card, section, .work-locations) > :is(h2, h3):first-child, .cb-tool .section-heading h2 { font-size: 1.0625rem; font-weight: 500; letter-spacing: -.02em; line-height: 1.3; }
 .cb-tool :is(.admin-list, .work-locations .list, .request-results > .error, .admin-columns section > .error) { margin-bottom: 0; }
+.cb-tool .work-locations .list li:first-child { padding-top: 2px; }
+.cb-tool .work-locations .list li:last-child { padding-bottom: 2px; }
 .cb-tool .request-item:first-child { padding-top: 0; }
 .cb-tool .request-item:last-child { padding-bottom: 0; }
-.cb-tool .page-intro { margin-top: 0; }
-.cb-tool .group-label { display: block; margin: 20px 0 8px; color: var(--cb-text); font-size: 1.0625rem; letter-spacing: -.02em; }
+.cb-tool .page-intro { margin: -8px 0 18px; max-width: 68ch; font-size: .875rem; line-height: 1.5; }
+.cb-tool .group-label { display: block; margin: 22px 0 8px; padding-top: 0; border-top: 0; color: var(--cb-muted); font-size: .8125rem; font-weight: 420; letter-spacing: 0; }
 .cb-tool .group-label::before { content: none; }
 .cb-tool .info-list > li:first-child { padding-top: 0; }
 .cb-tool .info-list > li:last-child { padding-bottom: 0; }
 .cb-tool .settings-list { padding-block: 4px; }
 .cb-tool .segmented button { min-height: var(--hit); }
+.cb-tool div:has(> .request-results) > .segmented { max-width: 520px; }
+.cb-tool .request-results { max-width: 780px; }
+.cb-tool:has(.privacy-contact) { max-width: 820px; }
+.cb :is(.db-section, .dialog) .db-table thead th { background: var(--cb-glass); }
+.cb-tool .card .btn.secondary:not(.compact) { width: auto; align-self: flex-start; min-height: 40px; padding: 8px 18px; font-size: .875rem; }
+@media (min-width: 641px) {
+  .cb-tool .card .btn.primary:not(.compact) { width: auto; align-self: flex-start; min-height: 40px; padding: 8px 20px; font-size: .875rem; }
+  .cb-tool .item-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .cb-tool .item-actions .btn { min-height: 40px; padding: 8px 18px; font-size: .875rem; }
+}
 @media (min-width: 1000px) {
   .cb-tool .admin-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Dashboard fields, table controls and dialogs: visible hairlines on off-white panes and desktop-sized fields. */
+.cb :is(.cb-pane, .cb-tool, .dialog, .db-page) :is(input:not([type=checkbox], [type=radio], [type=file]), select, textarea) {
+  background: var(--cb-glass);
+  border-color: var(--cb-line-2);
+}
+.cb :is(.cb-pane, .cb-tool, .dialog, .db-page) :is(input:not([type=checkbox], [type=radio], [type=file]), select, textarea):focus {
+  border-color: var(--cb-text);
+}
+@media (min-width: 641px) {
+  .cb :is(.cb-tool, .dialog, .db-panel, .inv-line, .when-fields) :is(input:not([type=checkbox], [type=radio], [type=file]), select),
+  .cb .dialog-form > label > :is(input:not([type=checkbox], [type=radio], [type=file]), select) {
+    min-height: 42px;
+    padding-block: 9px;
+    font-size: .875rem;
+  }
+  .cb :is(.cb-tool, .dialog) textarea { min-height: 84px; padding-block: 10px; font-size: .875rem; }
+  .cb .dialog .btn:not(.compact) { min-height: 44px; padding: 10px 20px; font-size: .875rem; }
+}
+@media (min-width: 600px) {
+  .cb .dialog { border-radius: var(--cb-radius); box-shadow: var(--cb-shadow-pop); }
+}
+.cb .dialog-form > .btn + .btn.secondary { border-color: transparent; }
+.cb .db-paid { min-height: 36px; padding-inline: 12px; }
+.cb .db-table .link { min-height: 36px; }
 /* The sign-in and staff cards and dialogs: near-square, a soft float. */
 .cb :is(.db-login-form, .db-staff) { background: var(--cb-glass); }
 .cb .db-login-screen, .cb .onboard-screen[data-surface="dashboard"] { background-image: radial-gradient(rgba(17,17,16,.09) 1.2px, transparent 1.6px); }
@@ -347,13 +384,14 @@
   .cb .db-stack td:not([data-label]) { align-self: end; }
   .cb .db-stack .db-span2 { grid-column: span 2; overflow-wrap: normal; }
   .cb .db-header-actions > .link { padding-inline: 0; }
-  .cb .db-stack .db-paid { min-height: 32px; }
+  .cb .db-stack .db-paid { min-height: 40px; }
   .cb .db-toolbar .db-search { flex: 1 1 100%; }
   /* Filters stay on one line and scroll sideways, like the page tabs, instead of wrapping into uneven rows. */
   .cb .db-toolbar { margin-top: 20px; }
-  .cb .db-filters { flex-wrap: nowrap; width: 100%; margin-right: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
-  .cb .db-filters::-webkit-scrollbar { display: none; }
-  .cb .db-filters button { flex: none; min-height: 40px; }
+  .cb .db-toolbar .db-filters { flex-wrap: nowrap; width: 100%; margin-right: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .cb .db-toolbar .db-filters::-webkit-scrollbar { display: none; }
+  .cb .db-toolbar .db-filters button { flex: none; min-height: 40px; }
+  .cb fieldset.db-filters button { min-height: 40px; }
   .cb .db-stack .db-actions { text-align: left !important; }
   .cb .db-stack .link { min-height: var(--hit); padding-inline: 0; margin: 0; }
   .cb .db-stack .db-row-button { width: 100%; }

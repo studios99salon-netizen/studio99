@@ -5,6 +5,7 @@ import useSWR from 'swr';
 import { api, type AdminUser } from '../../api';
 import { MAX_DEDUCTIONS, MAX_TARGETS, type Compensation, type CompensationInput, type CompensationResponse } from '../../compensation';
 import Dialog from '../../components/Dialog';
+import Icon from '../../components/Icon';
 
 /** One editable target; values stay as typed text until the form is saved. */
 interface Row { key: number; label: string; targetQuantity: string; completedQuantity: string; bonus: string }
@@ -72,8 +73,8 @@ function PayForm({ record, previous, month, path, onSaved, onClose, setSaving }:
   };
 
   return <form className="dialog-form" onSubmit={save}>
-    {!record && previous && <p className="notice" role="status">Filled in from {monthName(previous.month)}: same salary and targets, with progress back at zero. Check it and save.</p>}
-    {record?.paidAt && <p className="notice" role="status">This month is marked paid. Changes here don’t change what was handed over.</p>}
+    {!record && previous && <p className="notice info" role="status">Filled in from {monthName(previous.month)}: same salary and targets, with progress back at zero. Check it and save.</p>}
+    {record?.paidAt && <p className="notice info" role="status">This month is marked paid. Changes here don’t change what was handed over.</p>}
     <label>Base salary (₹)<input name="salary" required type="number" min="0" max="9999999.99" step="0.01" value={salary} onChange={(e) => setSalary(e.target.value)} disabled={busy} />
       {daily > 0 && <span className="small">About {inr.format(daily)} a day over {days} days in {monthName(month)}.</span>}</label>
     <p className="group-label target-group-label">Targets</p>
@@ -109,17 +110,17 @@ function PayForm({ record, previous, month, path, onSaved, onClose, setSaving }:
   </form>;
 }
 
-export default function EmployeeCompensation({ person, onClose, onSaved }: {
-  person: Pick<AdminUser, 'id' | 'name'>; onClose: () => void; onSaved: () => void;
+export default function EmployeeCompensation({ person, initialMonth = '', onClose, onSaved }: {
+  person: Pick<AdminUser, 'id' | 'name'>; initialMonth?: string; onClose: () => void; onSaved: () => void;
 }) {
   const path = `/api/admin/users/${person.id}/compensation`;
-  const [month, setMonth] = useState('');
+  const [month, setMonth] = useState(initialMonth);
   const [saving, setSaving] = useState(false);
   const { data, error, mutate } = useSWR<CompensationResponse, Error>(month ? `${path}?month=${month}` : path, { keepPreviousData: false });
 
   return <Dialog label="Employee pay and targets" onClose={onClose} dismissible={!saving}>
     <div className="dialog-form">
-      <h2>Pay and targets</h2>
+      <div className="section-heading"><h2>Pay and targets</h2><button type="button" className="icon-button" disabled={saving} onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
       <p>{person.name}</p>
       <label>Month<input autoFocus type="month" value={month || data?.month || ''} disabled={saving} onChange={(e) => setMonth(e.target.value)} /></label>
       {error ? <p className="error" role="alert">{error.message}<button className="link" onClick={() => void mutate()}>Try again</button></p>

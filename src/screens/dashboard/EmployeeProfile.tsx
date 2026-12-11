@@ -3,9 +3,11 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Fragment, useState } from 'react';
-import useSWR from 'swr';
+import useSWR, { mutate as refresh } from 'swr';
 import { ArrowRight } from 'lucide-react';
 import { ApiError, api, shownEmail } from '../../api';
+import { useTodayAttendance } from '../../attendance-data';
+import { useAuth } from '../../auth';
 import DayStatusTags from '../../components/DayStatusTags';
 import { GoalList } from '../../components/GoalsCard';
 import Icon from '../../components/Icon';
@@ -15,7 +17,9 @@ import { formatDay, formatDuration, formatTime } from '../../format';
 import { requestTypeLabel, taskStatusLabel, taskStatusTone } from '../../work-data';
 import EmployeeCompensation from '../admin/EmployeeCompensation';
 import { DetailsDialog } from '../admin/EmployeeDetailsDialog';
+import EmployeeFace from '../admin/EmployeeFace';
 import MarkPaid from '../admin/MarkPaid';
+import { AccessDialog, ConfirmDialog, peopleHref, type Confirm } from './People';
 import { AbsenceFact, DashHeader, OvertimeFact, Progress, Section, StatRow, monthLabel, quantity, rupees } from './parts';
 
 const EMPLOYEES = '/dashboard/employees/';
@@ -36,10 +40,13 @@ const answer = (v: boolean | null) => (v === null ? 'Not answered yet' : v ? 'Ag
 
 /** Everything the owner can see about one employee, for the chosen month. Opened from the Employees table. */
 export default function EmployeeProfile() {
+  const { user: me } = useAuth();
+  const faceMode = useTodayAttendance().data?.faceCheck;
   const id = Number(useSearchParams().get('id'));
   const valid = Number.isSafeInteger(id) && id > 0;
   const [month, setMonth] = useState('');
-  const [editing, setEditing] = useState<'pay' | 'details' | 'paid' | null>(null);
+  const [editing, setEditing] = useState<'pay' | 'details' | 'paid' | 'access' | 'face' | null>(null);
+  const [confirm, setConfirm] = useState<Confirm['kind'] | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -53,10 +60,14 @@ export default function EmployeeProfile() {
   </div>;
 
   const { employee: e, compensation: comp, attendance: att, timezone } = data;
+  const isMe = e.id === me?.id;
   const byDate = new Map(att.records.map((r) => [r.date, r]));
   const open = data.goals.filter((g) => !g.done);
   const done = data.goals.filter((g) => g.done);
-  const saved = (message: string) => { setEditing(null); setFailure(null); setNotice(message); void mutate(); };
+  const saved = (message: string) => {
+    setEditing(null); setConfirm(null); setFailure(null); setNotice(message);
+    void mutate(); void refresh('/api/admin/users'); void refresh((k) => typeof k === 'string' && k.startsWith('/api/admin/employees'));
+  };
   const forward = async () => {
     if (busy) return;
     setBusy(true); setFailure(null); setNotice(null);
@@ -101,19 +112,20 @@ export default function EmployeeProfile() {
       </dl>
       <h3 className="db-subhead">Login and access</h3>
       <dl className="db-facts db-profile-facts">
-        <dt>Username</dt><dd>{e.username ?? <span className="muted">None · signs in with their email</span>}</dd>
+        <dt>Username</dt><dd>{e.username ?? <span className="muted">None · signs in with their email</span>} · <button className="link inline" onClick={() => { setNotice(null); setConfirm('username'); }}>{e.username ? 'Change' : 'Set username'}</button></dd>
         {shownEmail(e.email) && <><dt>Email</dt><dd>{e.email}</dd></>}
+        <dt>Password</dt><dd>{e.hasPassword === false ? 'No password yet, so they can’t sign in' : 'Set'} · <button className="link inline" onClick={() => { setNotice(null); setConfirm('password'); }}>{e.hasPassword === false ? 'Set password' : 'Reset password'}</button></dd>
         {e.mailbox && <><dt>Company mail</dt><dd>{e.mailbox === 'forwarding' ? 'Forwarded to the owner’s inbox'
           : <>Not forwarded yet · <button className="link inline" disabled={busy} onClick={() => void forward()}>{busy ? 'Turning on…' : 'Turn on forwarding'}</button></>}</dd></>}
-        <dt>Home branch</dt><dd>{e.branch ?? dash}</dd>
-        <dt>Access</dt><dd>{ACCESS[e.access]}{e.managedBranches.length > 0 && <span className="muted"> · manages {e.managedBranches.join(', ')}</span>}</dd>
-        <dt>Account</dt><dd>{e.active ? 'Active' : 'Access removed'} · made {day(e.createdAt)}</dd>
-        <dt>Face scan</dt><dd>{e.faceEnrolled ? `Set up${e.faceEnrolledAt ? ` on ${day(e.faceEnrolledAt)}` : ''}` : 'Not set up'}</dd>
+        <dt>Home branch</dt><dd>{e.branch ? <>{e.branch} · <button className="link inline" onClick={() => { setNotice(null); setEditing('access'); }}>Change</button></> : <button className="link inline" onClick={() => { setNotice(null); setEditing('access'); }}>Set branch</button>}</dd>
+        <dt>Access</dt><dd>{ACCESS[e.access]}{e.managedBranches.length > 0 && <span className="muted"> · manages {e.managedBranches.join(', ')}</span>}{!isMe && <> · <button className="link inline" onClick={() => { setNotice(null); setEditing('access'); }}>Change</button></>}</dd>
+        <dt>Account</dt><dd>{e.active ? 'Active' : 'Access removed'} · made {day(e.createdAt)}{!isMe && <> · <button className="link inline" onClick={() => { setNotice(null); setConfirm('active'); }}>{e.active ? 'Remove access' : 'Restore access'}</button></>}</dd>
+        <dt>Face scan</dt><dd>{e.faceEnrolled ? `Set up${e.faceEnrolledAt ? ` on ${day(e.faceEnrolledAt)}` : ''}` : 'Not set up'}{e.active && faceMode && (faceMode === 'verified' || e.faceEnrolled) && <> · <button className="link inline" onClick={() => { setNotice(null); setEditing('face'); }}>{faceMode === 'verified' && !e.faceEnrolled ? 'Set up face' : 'Manage'}</button></>}</dd>
         <dt>Face check consent</dt><dd>{answer(e.consent.face)}</dd>
         <dt>Location consent</dt><dd>{answer(e.consent.location)}</dd>
         <dt>Terms</dt><dd>{e.consent.terms ? `Accepted${e.consent.termsAt ? ` on ${day(e.consent.termsAt)}` : ''}` : 'Not accepted yet'}</dd>
       </dl>
-      <p className="muted small">Change their access, password or face scan in <Link className="link inline" href="/dashboard/people/">People &amp; access</Link>.</p>
+      <p className="muted small"><Link className="link inline" href={peopleHref(e.id)}>Open in People &amp; access</Link> to compare permissions across roles.</p>
     </Section>
 
     <Section label="Pay & targets" aside={<span className="muted small">{monthLabel(data.month)}</span>}>
@@ -191,15 +203,20 @@ export default function EmployeeProfile() {
       </li>)}</ul> : <p className="muted">No tasks assigned.</p>}
     </Section>
 
-    <Section label="Signed-in devices" count={data.devices.length}>
+    <Section label="Signed-in devices" count={data.devices.length} aside={data.devices.length > 0 ? <button className="cb-link" onClick={() => { setNotice(null); setConfirm('signout'); }}>Sign out everywhere</button> : undefined}>
       {data.devices.length ? <ul className="db-profile-list">{data.devices.map((d, i) => <li key={i}>
         <span><b>{d.device ?? 'Unknown device'}</b>{d.platform && ` · ${d.platform === 'android' ? 'Android app' : 'Web'}`}{d.appVersion && ` ${d.appVersion}`}{d.place && <span className="muted"> · {d.place}</span>}</span>
         <span className="meta">{d.lastSeenAt ? `Last active ${when(d.lastSeenAt, timezone)}` : d.signedInAt ? `Signed in ${when(d.signedInAt, timezone)}` : 'Signed in'}</span>
       </li>)}</ul> : <p className="muted">Not signed in on any device.</p>}
     </Section>
 
-    {editing === 'pay' && <EmployeeCompensation person={e} onClose={() => setEditing(null)} onSaved={() => saved(`Pay and targets saved for ${e.name}.`)} />}
+    {editing === 'pay' && <EmployeeCompensation person={e} initialMonth={data.month} onClose={() => setEditing(null)} onSaved={() => saved(`Pay and targets saved for ${e.name}.`)} />}
     {editing === 'paid' && comp && <MarkPaid person={e} comp={comp} onClose={() => setEditing(null)} onSaved={saved} />}
     {editing === 'details' && <DetailsDialog person={e} details={e.details} today={data.today} onClose={() => setEditing(null)} onSaved={() => saved(`Details saved for ${e.name}.`)} />}
+    {editing === 'access' && <AccessDialog user={e} isMe={isMe} onClose={() => setEditing(null)} onSaved={saved} />}
+    {editing === 'face' && <EmployeeFace person={e} basic={faceMode === 'basic'} onClose={() => setEditing(null)} onSaved={(enrolled) => saved(
+      enrolled ? `Face check set up for ${e.name}.` : faceMode === 'basic' ? `Face scan reset. ${e.name} will scan again before their next clock-in.` : `Face reference removed for ${e.name}.`,
+    )} />}
+    {confirm && <ConfirmDialog confirm={{ kind: confirm, user: e }} isMe={isMe} onClose={() => setConfirm(null)} onDone={saved} />}
   </div>;
 }

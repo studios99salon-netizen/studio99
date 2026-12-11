@@ -262,7 +262,7 @@ export default function Overview() {
         <Land i={5} className="cb-pane col-span-12 overflow-hidden @[1100px]:col-span-7" label="In today" tour="dash-today">
           <div className="flex items-center gap-2.5 px-5 pt-5 max-sm:px-4">
             <PaneHeader title={`In today · ${d?.present.length ?? 0}`} />
-            <Link href="/dashboard/attendance/" className="cb-link mb-3.5 ml-auto min-h-0 text-[13px]">All attendance <ArrowRight size={14} aria-hidden="true" /></Link>
+            <Link href="/dashboard/attendance/" className="cb-link -mt-1.5 mb-2 ml-auto text-[13px]">All attendance <ArrowRight size={14} aria-hidden="true" /></Link>
           </div>
           {!d && !day.error && <div className="grid gap-3 px-5 pb-5" aria-hidden="true">{[0, 1, 2].map((i) => <Skeleton key={i} className="sk-line" style={{ width: `${90 - i * 14}%`, height: 14 }} />)}</div>}
           {d && d.present.length === 0 && <p className="cb-muted px-5 pb-5 text-[13.5px] max-sm:px-4">No one has clocked in yet today.</p>}
@@ -285,8 +285,8 @@ export default function Overview() {
 
         <Land i={6} className="cb-pane col-span-12 p-5 max-sm:p-4 @[1100px]:col-span-5" label="Not in yet">
           <PaneHeader title={started ? `Not in yet · ${d?.absent.length ?? 0}` : 'Not in yet'} />
-          {d && d.absent.length === 0 && <p className="cb-muted text-[13.5px]">{!started
-            ? <>Attendance hasn’t started yet, so nobody is counted as not in. <Link className="font-medium text-[var(--cb-text)] underline" href="/dashboard/branches/">Start it in Branches</Link></>
+          {d && d.absent.length === 0 && <p className="cb-muted flex flex-wrap items-center gap-x-2 text-[13.5px]">{!started
+            ? <><span>Attendance hasn’t started yet, so nobody is counted as not in.</span><Link className="cb-link min-h-9 text-[13px]" href="/dashboard/branches/">Start it in Branches <ArrowRight size={14} aria-hidden="true" /></Link></>
             : d.closed ? `The salon is closed today: ${d.closed}.` : 'Everyone who’s working today has clocked in.'}</p>}
           {d && d.absent.length > 0 && <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
             {d.absent.map((p) => <li key={p.id} className="flex items-center gap-2 rounded-full bg-[var(--cb-glass-2)] py-1 pl-1 pr-3.5 text-[13px] font-semibold shadow-[inset_0_0_0_1px_var(--cb-line)]"><Avatar name={p.name} size={26} />{p.name}</li>)}
@@ -301,7 +301,7 @@ export default function Overview() {
 
         {isAdmin && <Land i={7} className="cb-pane col-span-12 p-5 max-sm:p-4" label="This month’s pay and targets">
           <PaneHeader title={month.data ? monthLabel(month.data.month) : 'This month'} info="Payroll including bonuses, and each person’s progress against their sales target.">
-            <Link href="/dashboard/employees/" className="cb-link ml-auto min-h-0 text-[13px]">Salaries &amp; targets <ArrowRight size={14} aria-hidden="true" /></Link>
+            <Link href="/dashboard/employees/" className="cb-link -my-1 ml-auto text-[13px]">Salaries &amp; targets <ArrowRight size={14} aria-hidden="true" /></Link>
           </PaneHeader>
           {month.error && <ErrorBar error={month.error} retry={() => void month.mutate()} />}
           {!month.data && !month.error && <Skeleton className="sk-line" style={{ width: '100%', height: 80 }} />}
@@ -316,7 +316,7 @@ export default function Overview() {
                 <dt className="cb-muted text-[12.5px]">{s.label}</dt>
                 <dd className="m-0 text-[26px] font-normal leading-[1.1] tracking-[-0.03em] max-sm:text-[19px]">{s.f(s.value)}</dd>
               </m.div>)}
-              {t.withoutPay > 0 && <p className="cb-faint col-span-3 text-[12.5px] @[900px]:col-span-1">{t.withoutPay === 1 ? '1 employee has' : `${t.withoutPay} employees have`} no salary set this month. <Link className="font-semibold text-[var(--cb-text)] underline" href="/dashboard/employees/">Add it</Link></p>}
+              {t.withoutPay > 0 && <p className="cb-faint col-span-3 flex flex-wrap items-center gap-x-2 text-[12.5px] @[900px]:col-span-1"><span>{t.withoutPay === 1 ? '1 employee has' : `${t.withoutPay} employees have`} no salary set this month.</span><Link className="cb-link min-h-9 text-[12.5px]" href="/dashboard/employees/">Add it <ArrowRight size={13} aria-hidden="true" /></Link></p>}
             </dl>
             <div className="min-w-0">
               <h3 className="cb-muted mb-2 text-[12.5px] font-semibold">Closest to target</h3>

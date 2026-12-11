@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { Fragment, useMemo, useState } from 'react';
+import { ArrowRight } from 'lucide-react';
 import { ApiError, api, apiFetch, signInName } from '../../api';
 import useSWR from 'swr';
 import type { EmployeeOverview, EmployeesResponse } from '../../compensation';
@@ -14,7 +15,7 @@ import { genderLabel } from '../../employee-details';
 import MarkPaid from '../admin/MarkPaid';
 import AddEmployeesDialog from './AddEmployees';
 import { profileHref } from './EmployeeProfile';
-import { AddPersonDialog } from './People';
+import { AddPersonDialog, peopleHref } from './People';
 import { AbsenceFact, DashHeader, NotStartedNotice, OvertimeFact, PersonCell, Progress, StatePill, StatRow, dayStates, monthLabel, percent, quantity, rupees, type DayState } from './parts';
 
 type Sort = 'name' | 'salary' | 'progress' | 'present';
@@ -89,7 +90,8 @@ function EmployeePanel({ e, state, timezone, onPay, onPaid, onDetails, onClose }
     </li>)}</ul> : <p className="muted small">No targets set for this month.</p>}
     <button className="btn primary compact" onClick={onPay}>Edit pay &amp; targets</button>
     <button className="cb-link" onClick={onDetails}>Edit details</button>
-    <Link className="cb-link" href={profileHref(e.id)}>Open full profile</Link>
+    <Link className="cb-link" href={peopleHref(e.id)}>Password &amp; access <ArrowRight size={14} aria-hidden="true" /></Link>
+    <Link className="cb-link" href={profileHref(e.id)}>Open full profile <ArrowRight size={14} aria-hidden="true" /></Link>
   </aside>;
 }
 
@@ -229,7 +231,7 @@ export default function Employees() {
     {adding === 'one' && <AddPersonDialog onClose={() => setAdding(null)} onCreated={(message) => { setAdding(null); setNotice(message); void mutate(); }} />}
     {adding === 'several' && <AddEmployeesDialog takenEmails={data?.employees.map((e) => e.email) ?? []} takenUsernames={data?.employees.flatMap((e) => (e.username ? [e.username] : [])) ?? []} existingNames={data?.employees.map((e) => e.name) ?? []} onClose={() => setAdding(null)}
       onCreated={(count) => { setNotice(count === 1 ? '1 person added.' : `${count} people added.`); void mutate(); }} />}
-    {payFor && <EmployeeCompensation person={payFor} onClose={() => setPayFor(null)} onSaved={() => {
+    {payFor && <EmployeeCompensation person={payFor} initialMonth={shownMonth} onClose={() => setPayFor(null)} onSaved={() => {
       setNotice(`Pay and targets saved for ${payFor.name}.`);
       setPayFor(null);
       void mutate();
