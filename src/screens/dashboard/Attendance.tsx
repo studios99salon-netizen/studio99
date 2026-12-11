@@ -139,7 +139,7 @@ export default function Attendance() {
     </div>
 
     <div className="db-table-wrap" aria-busy={isLoading}>
-      <table className="db-table">
+      <table className="db-table db-stack">
         <caption className="sr-only">Attendance for {longDate(date)}</caption>
         <thead><tr>
           <th scope="col">Employee</th><th scope="col">Status</th><th scope="col" className="num">In</th><th scope="col" className="num">Out</th>
@@ -151,15 +151,15 @@ export default function Attendance() {
             const record = 'record' in state ? state.record : null;
             return <tr key={person.id}>
               <th scope="row"><PersonCell person={person} meta={signInName(person)} /></th>
-              <td><span className="db-status"><StatePill state={state} />{record && <DayStatusTags record={record} compact />}</span></td>
-              <td className="num">{record ? formatTime(record.checkedInAt, data.timezone) : <span className="muted">—</span>}</td>
-              <td className="num">{record?.checkedOutAt ? formatTime(record.checkedOutAt, data.timezone) : <span className="muted">{record ? 'Still in' : '—'}</span>}</td>
-              <td className="num">{record?.checkedOutAt ? formatDuration(record.workMinutes) : <span className="muted">—</span>}</td>
-              <td>{record ? (record.siteName ?? <span className="muted">{record.manual ? 'No branch' : 'Removed location'}</span>) : <span className="muted">—</span>}</td>
-              <td>{record && !record.manual ? <span className="db-photos">
+              <td data-label="Status" className="db-wide"><span className="db-status"><StatePill state={state} />{record && <DayStatusTags record={record} compact />}</span></td>
+              <td data-label="In" className="num">{record ? formatTime(record.checkedInAt, data.timezone) : <span className="muted db-dash">—</span>}</td>
+              <td data-label="Out" className="num">{record?.checkedOutAt ? formatTime(record.checkedOutAt, data.timezone) : record ? <span className="db-quiet">Still in</span> : <span className="muted db-dash">—</span>}</td>
+              <td data-label="Hours" className="num">{record?.checkedOutAt ? formatDuration(record.workMinutes) : <span className="muted db-dash">—</span>}</td>
+              <td data-label="Branch">{record ? (record.siteName ?? <span className="muted">{record.manual ? 'No branch' : 'Removed location'}</span>) : <span className="muted db-dash">—</span>}</td>
+              <td data-label="Photos">{record && !record.manual ? <span className="db-photos">
                 <AttendanceThumbnail id={record.id} name={person.name} onOpen={(url, from) => setViewing({ url, label: `${person.name}, check-in`, from })} />
                 {record.hasCheckoutPhoto && <AttendanceThumbnail id={record.id} name={person.name} checkout onOpen={(url, from) => setViewing({ url, label: `${person.name}, check-out`, from })} />}
-              </span> : <span className="muted">—</span>}</td>
+              </span> : <span className="muted db-dash">—</span>}</td>
               <td className="db-actions">
                 {record && canEdit(person) && <button className="link" onClick={() => setCorrecting({ user: person, record })} aria-label={`Correct ${person.name}’s attendance`}>Correct</button>}
                 {state.kind === 'absent' && canEdit(person) && <button className="link" onClick={() => setAdding(person)} aria-label={`Add ${person.name}’s attendance`}>Add attendance</button>}

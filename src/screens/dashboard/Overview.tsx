@@ -248,13 +248,14 @@ export default function Overview() {
         </>}
 
         <Land i={4} className="cb-pane col-span-12 p-5 max-sm:p-4 @[1100px]:col-span-5" label="Today’s team">
-          <Donut title="Today’s team" info="Everyone on the team today: on time, late, on approved leave or not in yet."
+          <Donut title="Today’s team" info="Everyone with a login today, the owner included: on time, late, on approved leave or not in yet. Before attendance starts, people who haven’t clocked in are not started."
             total={team} totalFoot={<span>{team === 1 ? 'person' : 'people'} on the team today</span>}
             parts={[
               { label: 'On time', value: Math.max(0, present - late) },
               { label: 'Late', value: late },
               { label: 'On leave', value: onLeave },
               { label: 'Not in yet', value: absent },
+              ...(notStarted ? [{ label: 'Not started', value: notStarted }] : []),
             ]} />
         </Land>
 
@@ -283,8 +284,10 @@ export default function Overview() {
         </Land>
 
         <Land i={6} className="cb-pane col-span-12 p-5 max-sm:p-4 @[1100px]:col-span-5" label="Not in yet">
-          <PaneHeader title={`Not in yet · ${d?.absent.length ?? 0}`} />
-          {d && d.absent.length === 0 && <p className="cb-muted text-[13.5px]">{d.closed ? `The salon is closed today: ${d.closed}.` : 'Everyone who’s working today has clocked in.'}</p>}
+          <PaneHeader title={started ? `Not in yet · ${d?.absent.length ?? 0}` : 'Not in yet'} />
+          {d && d.absent.length === 0 && <p className="cb-muted text-[13.5px]">{!started
+            ? <>Attendance hasn’t started yet, so nobody is counted as not in. <Link className="font-medium text-[var(--cb-text)] underline" href="/dashboard/branches/">Start it in Branches</Link></>
+            : d.closed ? `The salon is closed today: ${d.closed}.` : 'Everyone who’s working today has clocked in.'}</p>}
           {d && d.absent.length > 0 && <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
             {d.absent.map((p) => <li key={p.id} className="flex items-center gap-2 rounded-full bg-[var(--cb-glass-2)] py-1 pl-1 pr-3.5 text-[13px] font-semibold shadow-[inset_0_0_0_1px_var(--cb-line)]"><Avatar name={p.name} size={26} />{p.name}</li>)}
           </ul>}

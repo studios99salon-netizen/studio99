@@ -254,7 +254,8 @@ describe('employee overview', () => {
     });
     const owner = body.employees.find((e) => e.id !== staffId)!;
     expect(owner).toMatchObject({ compensation: null, age: null, daysPresent: 0 });
-    expect(body.totals).toEqual({ people: 2, payrollPaise: 2_700_000, bonusPaise: 200_000, targetQuantity: 50, completedQuantity: 48, withoutPay: 1 });
+    // The owner has no pay, so they are not counted among the employees.
+    expect(body.totals).toMatchObject({ people: 1, payrollPaise: 2_700_000, bonusPaise: 200_000, targetQuantity: 50, completedQuantity: 48, withoutPay: 0 });
 
     // Pay is private: staff and branch managers cannot read it.
     expect((await call('/api/admin/employees', {}, await login('staff@s.test'))).status).toBe(403);

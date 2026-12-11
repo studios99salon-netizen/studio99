@@ -51,7 +51,7 @@ function ago(ms: number | null, devices = 0) {
   const days = Math.round(hours / 24);
   if (days === 1) return 'Yesterday';
   if (days < 7) return `${days} days ago`;
-  return new Date(ms).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+  return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 /** A readable starting password: three short words' worth of letters and digits, no look-alike characters. */
@@ -236,7 +236,7 @@ function AccountPanel({ user, sites, isMe, faceMode, onClose, onSaved, onConfirm
       <dt>Password</dt><dd>{user.hasPassword === false ? <>No password yet, so they can’t sign in · <button className="link inline" onClick={() => onConfirm({ kind: 'password', user })}>Set password</button></> : 'Set'}</dd>
       <dt>Last active</dt><dd>{ago(user.lastActiveAt, user.devices)}</dd>
       <dt>Signed in on</dt><dd>{user.devices === 0 ? 'No devices' : user.devices === 1 ? '1 device' : `${user.devices} devices`}</dd>
-      <dt>Account made</dt><dd>{new Date(user.createdAt).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}</dd>
+      <dt>Account made</dt><dd>{new Date(user.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</dd>
     </dl>
     <div className="db-panel-actions">
       <button className="btn secondary compact" onClick={() => onConfirm({ kind: 'password', user })}><Icon name="lock" size={16} />{user.hasPassword === false ? 'Set password' : 'Reset password'}</button>
@@ -323,7 +323,7 @@ export default function People() {
 
     <div className={`db-split ${selected ? 'has-panel' : ''}`}>
       <div className="db-table-wrap">
-        <table className="db-table db-table-select">
+        <table className="db-table db-stack db-table-select">
           <caption className="sr-only">Logins and access levels</caption>
           <thead><tr><th scope="col">Person</th><th scope="col">Access</th><th scope="col">Home branch</th><th scope="col">Last active</th><th scope="col" className="num">Devices</th></tr></thead>
           <tbody>
@@ -334,12 +334,12 @@ export default function People() {
                 <th scope="row"><button className="db-row-button" onClick={() => setSelectedId(u.id === selectedId ? null : u.id)} aria-expanded={u.id === selectedId}>
                   <PersonCell person={u} meta={<>{signInName(u)}{u.hasPassword === false && ' · No password yet'}{u.id === me?.id && ' · You'}</>} />
                 </button></th>
-                <td>{!u.active ? <span className="pill red">Access removed</span>
+                <td data-label="Access" className="db-wide">{!u.active ? <span className="pill red">Access removed</span>
                   : <span className="db-status"><span className={`pill ${level === 'staff' ? 'neutral' : 'accent'}`}>{LEVELS.find((l) => l.value === level)!.label}</span>
                     {level === 'manager' && <span className="muted small">{u.managedSiteIds.map(siteName).filter(Boolean).join(', ')}</span>}</span>}</td>
-                <td>{siteName(u.siteId) ?? <span className="muted">Not set</span>}</td>
-                <td>{u.active ? ago(u.lastActiveAt, u.devices) : <span className="muted">—</span>}</td>
-                <td className="num">{u.devices}</td>
+                <td data-label="Home branch">{siteName(u.siteId) ?? <span className="muted">Not set</span>}</td>
+                <td data-label="Last active">{u.active ? ago(u.lastActiveAt, u.devices) : <span className="muted db-dash">—</span>}</td>
+                <td data-label="Devices" className="num">{u.devices}</td>
               </tr>;
             })}
           </tbody>

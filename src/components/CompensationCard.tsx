@@ -51,7 +51,7 @@ export default function CompensationCard({ preview }: { preview: boolean }) {
         </dl>
         {record.deductions.length > 0 && <p className="muted small">Taken off: {record.deductions.map((d) => `${d.label} ${rupees(d.amountPaise)}`).join(' · ')}</p>}
         <p className="small">{record.paidAt
-          ? <><span className="pill green">Paid</span> {new Date(record.paidAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}{record.paidMethod && ` · ${record.paidMethod}`}</>
+          ? <><span className="pill green">Paid</span> {new Date(record.paidAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}{record.paidMethod && ` · ${record.paidMethod}`}</>
           : <span className="muted">Not paid yet</span>}</p>
         {record.targets.length === 0 ? <p className="muted small">No targets set for this month.</p> : <>
           {record.targets.length > 1 && <p className="small targets-summary">{record.targetsMet} of {record.targets.length} targets met</p>}

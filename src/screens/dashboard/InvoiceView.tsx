@@ -81,7 +81,7 @@ export default function InvoiceView() {
       {inv.notes && <p className="small inv-pre">{inv.notes}</p>}
       <footer className="inv-sheet-foot muted small">
         {profile.footer && <p>{profile.footer}</p>}
-        <p className="print-hide">Made by {inv.createdBy} on {new Date(inv.createdAt).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}</p>
+        <p className="print-hide">Made by {inv.createdBy} on {new Date(inv.createdAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}</p>
       </footer>
     </article>
 
@@ -95,7 +95,7 @@ function LineTable({ kind, lines }: { kind: LineKind; lines: InvoiceLine[] }) {
     <thead><tr><th scope="col">{KIND[kind].label}</th><th scope="col">{KIND[kind].who}</th><th scope="col" className="num">Qty</th><th scope="col" className="num">Rate</th><th scope="col" className="num">Amount</th></tr></thead>
     <tbody>{lines.map((l, i) => <tr key={i}>
       <td>{l.name}{l.category && <span className="muted small inv-cat">{l.category}</span>}</td>
-      <td>{l.employeeName ?? <span className="muted">—</span>}</td>
+      <td>{l.employeeName ?? <span className="muted db-dash">—</span>}</td>
       <td className="num">{qty(l.quantity)}</td>
       <td className="num">{money(l.pricePaise)}</td>
       <td className="num">{l.amountPaise === 0 && l.kind === 'product' ? <span className="muted">Not charged</span> : money(l.amountPaise)}</td>

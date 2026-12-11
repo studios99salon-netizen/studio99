@@ -15,7 +15,7 @@ let nextKey = 0;
 const blankRow = (): Row => ({ key: nextKey++, label: '', targetQuantity: '', completedQuantity: '0', bonus: '0' });
 const DEDUCTION_LABELS = ['Salary advance', 'Unpaid leave', 'Late fine', 'Product purchase'];
 const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
-const monthName = (ym: string) => new Date(`${ym}-01T00:00:00`).toLocaleDateString([], { month: 'long', year: 'numeric' });
+const monthName = (ym: string) => new Date(`${ym}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 const daysIn = (ym: string) => new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate();
 
 function PayForm({ record, previous, month, path, onSaved, onClose, setSaving }: {

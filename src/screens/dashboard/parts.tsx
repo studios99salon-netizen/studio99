@@ -12,8 +12,8 @@ const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: '
 export const quantity = new Intl.NumberFormat('en-IN');
 export const rupees = (paise: number) => currency.format(paise / 100);
 export const percent = (done: number, of: number) => (of > 0 ? Math.round((done / of) * 100) : 0);
-export const monthLabel = (ym: string) => new Date(`${ym}-01T12:00:00`).toLocaleDateString([], { month: 'long', year: 'numeric' });
-export const longDate = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+export const monthLabel = (ym: string) => new Date(`${ym}-01T12:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+export const longDate = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 /** The page head: a small date or context line over a title whose letters rise out of their mask. */
 export function DashHeader({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) {
@@ -38,7 +38,7 @@ export function StatRow({ stats, label }: { stats: Stat[]; label: string }) {
 /** A left label column and content, separated from the previous section by a hairline. */
 export function Section({ label, count, aside, children }: { label: string; count?: number; aside?: ReactNode; children: ReactNode }) {
   return <section className="db-section">
-    <div className="db-section-label"><h2 className="eyebrow">{label}{count !== undefined && <span> · {count}</span>}</h2>{aside}</div>
+    <div className="db-section-label"><h2 className="eyebrow">{label}{count !== undefined && <span>{'\u00A0'}· {count}</span>}</h2>{aside}</div>
     <div className="db-section-body">{children}</div>
   </section>;
 }
@@ -87,7 +87,7 @@ const STATE_LABEL: Record<DayState['kind'], { label: string; tone: string }> = {
 };
 
 export function StatePill({ state }: { state: DayState | undefined }) {
-  if (!state) return <span className="muted small">—</span>;
+  if (!state) return <span className="muted small db-dash">—</span>;
   const { label, tone } = STATE_LABEL[state.kind];
   return <span className={`pill ${tone}`}>{label}</span>;
 }
@@ -115,8 +115,8 @@ export function AbsenceFact({ comp }: { comp: Compensation }) {
 /** Says attendance has not started on `date` (or at all), with where the owner starts it. Nothing once it counts. */
 export function NotStartedNotice({ start, date }: { start: string | null | undefined; date: string }) {
   if (start === undefined || (start !== null && date >= start)) return null;
-  return <p className="notice" role="status">
-    {start === null ? 'Attendance hasn’t started yet, so nobody is marked absent and pay ignores attendance.' : `Attendance starts on ${new Date(`${start}T12:00:00`).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' })}. Days before it aren’t counted.`}{' '}
+  return <p className="notice info" role="status">
+    {start === null ? 'Attendance hasn’t started yet, so nobody is marked absent and pay ignores attendance.' : `Attendance starts on ${new Date(`${start}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}. Days before it aren’t counted.`}{' '}
     Set the start date in <Link className="link inline" href="/dashboard/branches/">Branches</Link>.
   </p>;
 }

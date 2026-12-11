@@ -72,6 +72,6 @@ export default function AppControl() {
     {error && <p className="error" role="alert">{error}</p>}
     {saved && <p className="notice" role="status">{saved}</p>}
     <button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
-    {data.updatedAt && <p className="small muted">Last changed by {data.updatedBy ?? 'an admin'}, {new Date(data.updatedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.</p>}
+    {data.updatedAt && <p className="small muted">Last changed by {data.updatedBy ?? 'an admin'}, {new Date(data.updatedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}.</p>}
   </form>;
 }

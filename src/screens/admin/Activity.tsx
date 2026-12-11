@@ -5,6 +5,7 @@ import useSWR from 'swr';
 import useSWRInfinite from 'swr/infinite';
 import type { AuditEntry } from '../../api';
 import Icon from '../../components/Icon';
+import { readableSummary } from '../../format';
 import { ListSkeleton } from '../../components/Skeleton';
 
 const FILTERS = [
@@ -19,7 +20,7 @@ interface System {
   counts: { activeUsers: number; sessions: number; missedCheckouts: number; failedLogins24h: number; changes24h: number };
 }
 
-const when = (ms: number) => new Date(ms).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+const when = (ms: number) => new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
 /** Readable before/after values: timestamps become dates, nested objects become "key: value" lines. */
 function show(v: unknown): string {
   if (v === null || v === undefined) return '';
@@ -72,7 +73,7 @@ export default function Activity() {
       : entries.length === 0 ? <div className="empty-card"><p>No activity recorded yet.</p></div>
       : <ul className="list activity-list">{entries.map((e) => <li key={e.id}>
           <button className="activity-row" aria-expanded={open === e.id} onClick={() => setOpen(open === e.id ? null : e.id)}>
-            <span className="grow"><span className="activity-summary">{e.summary}</span><span className="muted small">{e.actor} · {when(e.at)}{e.reason ? ` · “${e.reason}”` : ''}</span></span>
+            <span className="grow"><span className="activity-summary">{readableSummary(e.summary)}</span><span className="muted small">{e.actor} · {when(e.at)}{e.reason ? ` · “${e.reason}”` : ''}</span></span>
             <Icon name="chevronDown" size={16} />
           </button>
           {open === e.id && <div className="activity-detail">

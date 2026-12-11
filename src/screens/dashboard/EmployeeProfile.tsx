@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Fragment, useState } from 'react';
 import useSWR from 'swr';
+import { ArrowRight } from 'lucide-react';
 import { ApiError, api, shownEmail } from '../../api';
 import DayStatusTags from '../../components/DayStatusTags';
 import { GoalList } from '../../components/GoalsCard';
@@ -23,10 +24,10 @@ export const profileHref = (id: number) => `${EMPLOYEES}profile/?id=${id}`;
 const ACCESS = { admin: 'Admin', manager: 'Branch manager', staff: 'Staff' } as const;
 const REQUEST_TONE = { pending: 'accent', approved: 'green', declined: 'red' } as const;
 const REQUEST_LABEL = { pending: 'Pending', approved: 'Approved', declined: 'Declined' } as const;
-const day = (ms: number) => new Date(ms).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
-const when = (ms: number, timeZone: string) => new Date(ms).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone });
-const dash = <span className="muted">—</span>;
-const longDay = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
+const day = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const when = (ms: number, timeZone: string) => new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone });
+const dash = <span className="muted db-dash">—</span>;
+const longDay = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const DAY_LABEL: Record<DayKind, string> = {
   present: 'Present', absent: 'Absent', leave: 'On leave', remote: 'From home', off: 'Day off', 'not-started': 'Not started', upcoming: 'Upcoming', pending: 'Not in yet',
 };
@@ -69,8 +70,8 @@ export default function EmployeeProfile() {
     {back}
     <DashHeader eyebrow={`${e.details.jobTitle || ACCESS[e.access]} · ${e.branch ?? 'No branch'}${e.active ? '' : ' · Access removed'}`} title={e.name}>
       <label><span className="sr-only">Month</span><input className="db-month" type="month" value={data.month} onChange={(ev) => ev.target.value && setMonth(ev.target.value)} /></label>
-      {e.active && <Link className="btn secondary compact" href={`/dashboard/messages/?to=${e.id}`}>Message</Link>}
       <button className="btn primary compact" onClick={() => { setNotice(null); setEditing('pay'); }}>Edit pay &amp; targets</button>
+      {e.active && <Link className="cb-link" href={`/dashboard/messages/?to=${e.id}`}>Message <ArrowRight size={14} aria-hidden="true" /></Link>}
     </DashHeader>
 
     {notice && <p className="notice" role="status">{notice}</p>}
@@ -78,8 +79,8 @@ export default function EmployeeProfile() {
     {error && <div className="error" role="alert">{error.message}<button className="link" onClick={() => void mutate()}>Try again</button></div>}
 
     <StatRow label={`${e.name} in ${monthLabel(data.month)}`} stats={[
-      { label: 'Days present', value: att.workingDays !== undefined ? <>{att.daysPresent}<span className="muted"> / {att.workingDays}</span></> : att.daysPresent, tone: 'ok',
-        note: [att.workingDays !== undefined && 'working days so far', att.manualDays && `${att.manualDays} added by a manager`].filter(Boolean).join(' · ') || undefined },
+      { label: 'Days present', value: att.workingDays ? <>{att.daysPresent}<span className="muted"> / {att.workingDays}</span></> : att.daysPresent, tone: 'ok',
+        note: [!!att.workingDays && 'working days so far', att.manualDays && `${att.manualDays} added by a manager`].filter(Boolean).join(' · ') || undefined },
       { label: 'Absent', value: att.absentDays ?? '—', tone: att.absentDays ? 'bad' : 'neutral',
         note: [att.lateDays && `${att.lateDays} late`, att.leaveDays && `${att.leaveDays} on leave`, att.remoteDays && `${att.remoteDays} from home`].filter(Boolean).join(' · ') || 'No late arrivals' },
       { label: 'Hours worked', value: formatDuration(att.workMinutes), tone: 'accent' },
@@ -137,32 +138,32 @@ export default function EmployeeProfile() {
 
     <Section label="Attendance" count={att.records.length} aside={<span className="muted small">{monthLabel(data.month)}</span>}>
       {att.days ? <div className="db-table-wrap">
-        <table className="db-table">
+        <table className="db-table db-stack">
           <caption className="sr-only">{e.name}’s attendance, day by day, in {monthLabel(data.month)}</caption>
           <thead><tr><th scope="col">Day</th><th scope="col">Status</th><th scope="col">In</th><th scope="col">Out</th><th scope="col" className="num">Hours</th><th scope="col">Branch</th><th scope="col">Notes</th></tr></thead>
           <tbody>{[...att.days].reverse().filter((d) => d.kind !== 'upcoming').map((d) => {
             const r = byDate.get(d.date);
             return <tr key={d.date} className={d.kind === 'not-started' || d.kind === 'off' ? 'inactive' : ''}>
               <th scope="row">{formatDay(d.date)}</th>
-              <td><span className={`pill ${DAY_TONE[d.kind]}`}>{r?.status?.late ? 'Late' : DAY_LABEL[d.kind]}</span></td>
-              <td>{r ? formatTime(r.checkedInAt, timezone) : dash}</td>
-              <td>{r?.checkedOutAt ? formatTime(r.checkedOutAt, timezone) : r ? <span className="muted">No check-out</span> : dash}</td>
-              <td className="num">{r ? formatDuration(r.workMinutes) : dash}</td>
-              <td>{r?.siteName ?? dash}</td>
+              <td data-label="Status"><span className={`pill ${DAY_TONE[d.kind]}`}>{r?.status?.late ? 'Late' : DAY_LABEL[d.kind]}</span></td>
+              <td data-label="In">{r ? formatTime(r.checkedInAt, timezone) : dash}</td>
+              <td data-label="Out">{r?.checkedOutAt ? formatTime(r.checkedOutAt, timezone) : r ? <span className="db-quiet">No check-out</span> : dash}</td>
+              <td data-label="Hours" className="num">{r ? formatDuration(r.workMinutes) : dash}</td>
+              <td data-label="Branch">{r?.siteName ?? dash}</td>
               <td>{r ? <DayStatusTags record={r} compact /> : d.note ? <span className="muted small">{d.note}</span> : null}</td>
             </tr>;
           })}</tbody>
         </table>
       </div> : att.records.length ? <div className="db-table-wrap">
-        <table className="db-table">
+        <table className="db-table db-stack">
           <caption className="sr-only">{e.name}’s attendance in {monthLabel(data.month)}</caption>
           <thead><tr><th scope="col">Day</th><th scope="col">In</th><th scope="col">Out</th><th scope="col" className="num">Hours</th><th scope="col">Branch</th><th scope="col">Notes</th></tr></thead>
           <tbody>{att.records.map((r) => <tr key={r.id}>
             <th scope="row">{formatDay(r.date)}</th>
-            <td>{formatTime(r.checkedInAt, timezone)}</td>
-            <td>{r.checkedOutAt ? formatTime(r.checkedOutAt, timezone) : dash}</td>
-            <td className="num">{formatDuration(r.workMinutes)}</td>
-            <td>{r.siteName ?? dash}</td>
+            <td data-label="In">{formatTime(r.checkedInAt, timezone)}</td>
+            <td data-label="Out">{r.checkedOutAt ? formatTime(r.checkedOutAt, timezone) : dash}</td>
+            <td data-label="Hours" className="num">{formatDuration(r.workMinutes)}</td>
+            <td data-label="Branch">{r.siteName ?? dash}</td>
             <td><DayStatusTags record={r} compact /></td>
           </tr>)}</tbody>
         </table>

@@ -7,7 +7,7 @@ import type { Settings } from './RulesCard';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 interface Holiday { date: string; name: string }
-const dayLabel = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+const dayLabel = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
 /**
  * The salon's weekly days off and holidays. Nobody is counted absent on them, in the day view, employee profiles

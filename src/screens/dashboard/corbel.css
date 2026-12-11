@@ -304,3 +304,86 @@
 .inv-table th:nth-child(4) { width: 14%; }
 .inv-table th:nth-child(5) { width: 16%; }
 .inv-table td { overflow-wrap: anywhere; }
+
+/*
+ * Phones: one even grid for the page head and the figures, so nothing wraps into a ragged row.
+ * The head's controls sit two to a row at the same height; a date stepper or a lone button takes the whole row.
+ * The figures share one pane, two to a row, divided by hairlines.
+ */
+@media (max-width: 640px) {
+  .cb .db-header { gap: 14px; }
+  .cb .db-header-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; }
+  .cb .db-header-actions > * { min-width: 0; }
+  .cb .db-header-actions > :is(.db-datepicker, .btn:only-child, .db-datepicker + .btn:last-child) { grid-column: 1 / -1; }
+  .cb .db-header-actions > :not(label, .btn, .db-datepicker) { justify-self: start; }
+  .cb .db-header-actions :is(.btn, input) { width: 100%; min-height: var(--hit); justify-content: center; }
+  .cb .db-header-actions .db-datepicker label { flex: 1; min-width: 0; }
+  .cb .db-header-actions > :is(.cb-link, .link) { justify-self: start; min-height: var(--hit); }
+
+  .cb .db-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; overflow: hidden; border-radius: var(--cb-radius); background: var(--cb-glass); box-shadow: inset 0 0 0 1px var(--cb-rim); }
+  .cb .db-stats > div:nth-child(n) { gap: 6px; padding: 14px 16px; border-left: 0; border-top: 1px solid var(--cb-line); }
+  .cb .db-stats > div:nth-child(even) { border-left: 1px solid var(--cb-line); }
+  .cb .db-stats > div:nth-child(-n + 2) { border-top: 0; }
+  .cb .db-stats > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .cb .db-stats dd { font-size: 1.625rem; line-height: 1.05; letter-spacing: -.03em; }
+  .cb .db-stats dd.db-stat-note { margin-top: 0; font-size: .75rem; letter-spacing: 0; }
+}
+
+/*
+ * Phones: a table becomes a list. Each row is a block with the person or day on top and the other cells below in two
+ * even columns, each under its own label. Cells with nothing to say (a lone dash) are left out, so nothing scrolls
+ * sideways and no row is taller than what it holds.
+ */
+.db-quiet { color: var(--cb-muted); }
+@media (max-width: 640px) {
+  .cb .db-stack, .cb .db-stack tbody { display: block; }
+  .cb .db-stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cb .db-stack tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; padding: 14px 0; border-bottom: 1px solid var(--cb-line); }
+  .cb .db-stack tbody tr:last-child { border-bottom: 0; }
+  .cb .db-stack tbody tr > * { display: block; min-width: 0; padding: 0; box-shadow: none; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .cb .db-stack tbody tr > :is(th, td[colspan], .db-actions, .db-wide) { grid-column: 1 / -1; }
+  .cb .db-stack td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 3px; color: var(--cb-muted); font-size: .75rem; }
+  .cb .db-stack td:is(:empty, :has(> .db-dash)) { display: none; }
+  .cb .db-stack td:not([data-label]) { align-self: end; }
+  .cb .db-stack .db-span2 { grid-column: span 2; overflow-wrap: normal; }
+  .cb .db-header-actions > .link { padding-inline: 0; }
+  .cb .db-stack .db-paid { min-height: 32px; }
+  .cb .db-toolbar .db-search { flex: 1 1 100%; }
+  /* Filters stay on one line and scroll sideways, like the page tabs, instead of wrapping into uneven rows. */
+  .cb .db-toolbar { margin-top: 20px; }
+  .cb .db-filters { flex-wrap: nowrap; width: 100%; margin-right: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .cb .db-filters::-webkit-scrollbar { display: none; }
+  .cb .db-filters button { flex: none; min-height: 40px; }
+  .cb .db-stack .db-actions { text-align: left !important; }
+  .cb .db-stack .link { min-height: var(--hit); padding-inline: 0; margin: 0; }
+  .cb .db-stack .db-row-button { width: 100%; }
+}
+
+/* A note that is neither good nor bad news (attendance not started, pay still to set) is a quiet pane, not green. */
+.cb .notice.info { background: var(--cb-glass); color: var(--cb-muted); box-shadow: inset 0 0 0 1px var(--cb-rim); }
+.cb .notice.info :is(.link, .cb-link) { color: var(--cb-text); }
+
+/* Room under the figures, so the row never touches the note or filters that follow it. */
+.cb .db-stats { margin-bottom: 20px; }
+.cb .db-stats + .db-toolbar { margin-top: 28px; }
+/* The search gives way first, so the filters, sort and the checkbox stay on one line. */
+@media (min-width: 641px) {
+  .cb .db-toolbar .db-search { flex: 0 1 240px; }
+}
+/* Branches on a wide screen: the settings flow into two columns of even height, not one long column beside a short one. */
+@media (min-width: 1000px) {
+  .cb-tool .admin-columns:has(> .branch-settings) { display: block; columns: 2; column-gap: 16px; }
+  .cb-tool .admin-columns > .branch-settings { display: contents; }
+  .cb-tool .admin-columns:has(> .branch-settings) :is(.branch-settings > *, .branch-settings ~ *) { break-inside: avoid; margin: 0 0 16px; }
+}
+
+/* The dock: a count of requests waiting, and on phones a short label under each icon, since there is no hover there. */
+.cb .cb-dock-count { position: absolute; top: 2px; right: 0; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 999px; background: var(--cb-pill); color: var(--cb-on-pill); font-size: 10.5px; font-weight: 500; line-height: 17px; text-align: center; font-variant-numeric: tabular-nums; }
+.cb .cb-dock-label { display: none; }
+@media (max-width: 1023.98px) {
+  .cb .cb-floating-dock nav { width: 100%; max-width: 420px; }
+  .cb .cb-dock-btn { flex: 1 1 0; width: auto; min-width: 0; height: 50px; padding: 0 1px; border-radius: 16px; align-content: center; gap: 3px; }
+  .cb .cb-dock-label { display: block; font-size: 10px; line-height: 1; white-space: nowrap; }
+  .cb .cb-dock-btn[aria-current="page"]::after { content: none; }
+  .cb .cb-dock-count { right: 2px; }
+}

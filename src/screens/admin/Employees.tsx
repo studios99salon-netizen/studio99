@@ -11,7 +11,7 @@ import { DetailsDialog } from './EmployeeDetailsDialog';
 const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 const quantity = new Intl.NumberFormat('en-IN');
 const rupees = (paise: number) => currency.format(paise / 100);
-const monthLabel = (ym: string) => new Date(`${ym}-01T00:00:00`).toLocaleDateString([], { month: 'long', year: 'numeric' });
+const monthLabel = (ym: string) => new Date(`${ym}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 const percent = (done: number, of: number) => (of > 0 ? Math.round((done / of) * 100) : 0);
 
 type Sort = 'name' | 'salary' | 'progress' | 'age';

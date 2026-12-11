@@ -12,6 +12,7 @@ import Wordmark from '../../components/Wordmark';
 import Onboarding, { useOnboardingGate } from '../../components/Onboarding';
 import { Skeleton } from '../../components/Skeleton';
 import Tour, { startTour, type TourStep } from '../../components/Tour';
+import { useAdminRequests } from '../../work-data';
 import { Avatar, DUR, EXPO, PillTabs } from './corbel';
 
 export const DASHBOARD = '/dashboard/';
@@ -28,12 +29,12 @@ const NAV: { href: string; label: string }[] = [
   { href: '/dashboard/history/', label: 'History & control' },
 ];
 
-const TEAM_TOOLS: { href: string; label: string; icon: LucideIcon }[] = [
-  { href: '/dashboard/requests/', label: 'Requests', icon: Inbox },
-  { href: '/dashboard/tasks/', label: 'Tasks', icon: ListChecks },
-  { href: '/dashboard/messages/', label: 'Send a message', icon: MessageSquare },
-  { href: '/dashboard/branches/', label: 'Branches', icon: MapPin },
-  { href: '/dashboard/privacy/', label: 'Privacy & consent', icon: ShieldCheck },
+const TEAM_TOOLS: { href: string; label: string; short: string; icon: LucideIcon }[] = [
+  { href: '/dashboard/requests/', label: 'Requests', short: 'Requests', icon: Inbox },
+  { href: '/dashboard/tasks/', label: 'Tasks', short: 'Tasks', icon: ListChecks },
+  { href: '/dashboard/messages/', label: 'Send a message', short: 'Messages', icon: MessageSquare },
+  { href: '/dashboard/branches/', label: 'Branches', short: 'Branches', icon: MapPin },
+  { href: '/dashboard/privacy/', label: 'Privacy & consent', short: 'Privacy', icon: ShieldCheck },
 ];
 
 /** The first-visit guide to the dashboard: what each part answers, one sentence each. */
@@ -80,6 +81,13 @@ function OwnerOnly({ name, manager, onSignOut }: { name: string; manager: boolea
   </div></div>;
 }
 
+/** How many leave and other requests are waiting for the owner, as a count on the dock's Requests button. */
+function PendingRequests() {
+  const pending = useAdminRequests('pending').data?.counts.pending ?? 0;
+  if (!pending) return null;
+  return <span className="cb-dock-count">{pending > 9 ? '9+' : pending}<span className="sr-only"> waiting</span></span>;
+}
+
 const same = (a: string, b: string) => a.replace(/\/$/, '') === b.replace(/\/$/, '');
 
 export default function DashboardShell({ children }: { children: ReactNode }) {
@@ -112,14 +120,15 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DUR.base, ease: EXPO }}>
             {TEAM_TOOLS.map((t) => <Link key={t.href} href={t.href}
               aria-current={same(pathname, t.href) ? 'page' : undefined} aria-label={t.label} className="cb-dock-btn">
-              <t.icon size={18} aria-hidden="true" /><span className="cb-tipr">{t.label}</span>
+              <t.icon size={18} aria-hidden="true" /><span className="cb-dock-label" aria-hidden="true">{t.short}</span><span className="cb-tipr">{t.label}</span>
+              {t.href === '/dashboard/requests/' && <PendingRequests />}
             </Link>)}
             <button type="button" className="cb-dock-btn" onClick={() => startTour('dashboard')} aria-label="Take the tour">
-              <CircleHelp size={18} aria-hidden="true" /><span className="cb-tipr">Take the tour</span>
+              <CircleHelp size={18} aria-hidden="true" /><span className="cb-dock-label" aria-hidden="true">Tour</span><span className="cb-tipr">Take the tour</span>
             </button>
             <span className="mx-1 my-2.5 w-px shrink-0 bg-[var(--cb-line-2)] max-[375px]:mx-0 lg:mx-2.5 lg:my-1 lg:h-px lg:w-auto" aria-hidden="true" />
             <button type="button" className="cb-dock-btn" onClick={() => void logout()} aria-label="Sign out">
-              <LogOut size={18} aria-hidden="true" /><span className="cb-tipr">Sign out</span>
+              <LogOut size={18} aria-hidden="true" /><span className="cb-dock-label" aria-hidden="true">Sign out</span><span className="cb-tipr">Sign out</span>
             </button>
           </m.nav>
         </div>
