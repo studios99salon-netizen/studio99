@@ -367,7 +367,7 @@ describe('payroll', () => {
     expect(rows[0]).toContain('Net pay');
     const asha = rows.find((r) => r.includes('Asha Verma'))!;
     // November is before Asha's login was made, so she had no working days then.
-    expect(asha).toContain(',Stylist,Koramangala,0,0,0,0,0,20000.00,3000.00,23000.00,5000.00,18000.00,1 of 1,');
+    expect(asha).toContain(',Stylist,Koramangala,0,0,0,0,0,20000.00,666.67,3000.00,0.00,0.00,23000.00,5000.00,0.00,18000.00,1 of 1,');
     expect(asha).toContain('Salary advance: 5000.00');
     expect(asha).toMatch(/,yes,\d{4}-\d{2}-\d{2},Cash$/);
     expect((await call(`/api/admin/payroll.csv?month=${month}`, {}, staff)).status).toBe(403);

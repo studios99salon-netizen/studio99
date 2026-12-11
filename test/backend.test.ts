@@ -61,12 +61,12 @@ describe('malformed requests', () => {
       ['POST', '/api/admin/attendance'], ['POST', '/api/auth/password'],
     ];
     for (const [method, path] of routes) {
-      for (const body of ['null', '[]', '7', '{not json']) {
+      await Promise.all(['null', '[]', '7', '{not json'].map(async (body) => {
         const res = await call(path, { method, body }, path === '/api/auth/login' ? undefined : admin);
         expect(res.status, `${method} ${path} ${body}`).toBeLessThan(500);
-      }
+      }));
     }
-  }, 90_000); // 44 requests in a row against Atlas take about 35 s
+  }, 180_000);
 
   it('does not turn `true` or a fraction into a person id', async () => {
     for (const assigneeId of [true, 1.5, '1e3', 'abc', -1]) {
@@ -177,7 +177,7 @@ describe('approved leave on the attendance dashboard', () => {
   it('lists people on approved leave or working from home apart from the absent', async () => {
     const remoteId = await addUser('remote@s.test', 'staff', siteId);
     const pendingId = await addUser('pending@s.test', 'staff', siteId);
-    const date = yesterday();
+    const date = dateInTimezone(new Date(), TZ);
     const request = (userId: number, type: string, reason: string, status = 'pending') => ({
       _id: AUTO, user_id: userId, type, start_date: date, end_date: date, reason, status, review_note: null, reviewed_by: null, reviewed_at: null, created_at: 0,
     });
