@@ -1,14 +1,13 @@
 // Turns the sheets of an owner's staff spreadsheet into people to add: name, role, salary, phone, gender and age,
 // whichever columns it has. Each sheet is usually one branch, so the sheet name is kept to match a branch.
 import { AGE_RANGE, JOB_TITLES, type Gender } from './employee-details';
-import type { Sheet } from './spreadsheet';
 
 export interface ImportedPerson {
   name: string; sheet: string; jobTitle: string; salaryPaise: number | null; phone: string; gender: Gender; age: number | null;
 }
 
 const COLUMNS = {
-  name: /^(full\s*)?name|employee|staff|member/i,
+  name: /^(?:(?:employee|staff|team\s*member|member)\s*)?(?:full\s*)?name$|^(?:employee|staff|member)$/i,
   salary: /salary|pay|wage|ctc/i,
   jobTitle: /profile|role|designation|job|position|post|work/i,
   phone: /phone|mobile|contact|number/i,
@@ -64,7 +63,7 @@ function age(cell: string): number | null {
 }
 
 /** Everyone listed in the sheets, in order. Sheets without a "Name" column are skipped. */
-export function peopleIn(sheets: Sheet[]): ImportedPerson[] {
+export function peopleIn(sheets: { name: string; rows: string[][] }[]): ImportedPerson[] {
   return sheets.flatMap((sheet) => {
     const h = header(sheet.rows);
     if (!h) return [];

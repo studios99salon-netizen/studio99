@@ -6,7 +6,7 @@ import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import { admin } from './admin';
 import { attendance } from './attendance';
-import { auth } from './auth';
+import { auth, loginIdentifier } from './auth';
 import { compensation, compensationAdmin } from './compensation';
 import { consent, consentAdmin } from './consent';
 import { appGate, appStatus, controlAdmin } from './control';
@@ -116,8 +116,8 @@ const apiGateway = new Hono<AppEnv>();
 apiGateway.post('/api/auth/login',
   bodyLimit({ maxSize: MAX_JSON_BYTES, onError: (c) => c.json({ error: 'That request is too large' }, 413) }),
   async (c) => {
-    const body = await c.req.raw.clone().json<{ email?: unknown }>().catch(() => null);
-    if (typeof body?.email === 'string' && body.email.trim().toLowerCase() === DEMO_EMAIL) {
+    const body = await c.req.raw.clone().json<{ login?: unknown; email?: unknown }>().catch(() => null);
+    if (loginIdentifier(body) === DEMO_EMAIL) {
       return c.env.MONGO.getByName(DEMO_DATABASE).serveDemo(c.req.raw);
     }
     return app.fetch(c.req.raw, c.env, c.executionCtx);

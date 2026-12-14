@@ -57,11 +57,15 @@ export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
 
 export const auth = new Hono<AppEnv>();
 
+export function loginIdentifier(body: { login?: unknown; email?: unknown } | null): string {
+  const typed = typeof body?.login === 'string' ? body.login : body?.email;
+  return typeof typed === 'string' ? typed.trim().toLowerCase() : '';
+}
+
 auth.post('/login', sensitiveRateLimit('login'), async (c) => {
   // `login` is a username (such as "owner") or an email. Older pages send it as `email`.
   const body = await jsonBody<{ login: unknown; email: unknown; password: unknown }>(c);
-  const typed = typeof body.login === 'string' ? body.login : typeof body.email === 'string' ? body.email : '';
-  const email = typed.trim().toLowerCase();
+  const email = loginIdentifier(body);
   const password = typeof body.password === 'string' ? body.password : '';
   if (!email || !password) throw new HTTPException(400, { message: 'Username and password are required' });
   if (email.length > 254 || password.length > MAX_PASSWORD) throw new HTTPException(401, { message: WRONG });

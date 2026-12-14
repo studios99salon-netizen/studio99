@@ -112,8 +112,8 @@ export function zonedEpoch(ymd: string, hhmm: string, timeZone: string, addDays 
 export function shiftDate(at: Date, rules: Rules, timeZone: string): string {
   const date = dateInTimezone(at, timeZone);
   if (minutesOf(rules.shiftEnd) > minutesOf(rules.shiftStart)) return date;
-  const sinceMidnight = Math.floor(at.getTime() / 1000) - zonedEpoch(date, '00:00', timeZone);
-  if (sinceMidnight >= minutesOf(rules.shiftEnd) * 60) return date;
+  // Elapsed time since midnight diverges from the local clock on daylight-saving changes.
+  if (at.getTime() >= zonedEpoch(date, rules.shiftEnd, timeZone) * 1000) return date;
   const [y, m, d] = date.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
 }

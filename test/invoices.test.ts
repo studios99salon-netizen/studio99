@@ -200,8 +200,18 @@ describe('price list and invoice details', () => {
     expect(ok.status).toBe(200);
     expect(((await ok.json()) as { profile: { gstin: string } }).profile.gstin).toBe('29ABCDE1234F1Z5');
 
-    const { id } = (await (await send('POST', '/api/admin/invoices', visit({ discountPaise: 0, lines: [visit().lines[0]] }), tokens.owner)).json()) as { id: number };
-    const { invoice } = (await (await call(`/api/admin/invoices/${id}`, {}, tokens.owner)).json()) as { invoice: Invoice };
-    expect(invoice).toMatchObject({ subtotalPaise: 49_900, taxPercent: 18, taxPaise: 8_982, totalPaise: 58_882 });
+    const stale = await send('POST', '/api/admin/invoices', visit({ expectedTaxPercent: 0 }), tokens.owner);
+    expect(stale.status).toBe(409);
+    expect(await db().invoices.count({})).toBe(0);
+
+    const bill = visit({ expectedTaxPercent: 18, discountPaise: 0, lines: [visit().lines[0]] });
+    const { id } = await (await send('POST', '/api/admin/invoices', bill, tokens.owner)).json() as { id: number };
+    const changed = await send('PUT', '/api/admin/invoice-profile', { name: 'New salon', taxPercent: 5 }, tokens.owner);
+    expect(changed.status).toBe(200);
+    const reprint = await call(`/api/admin/invoices/${id}`, {}, tokens.owner);
+    expect(await reprint.json()).toMatchObject({
+      profile: { name: 'Studio99 Unisex Salon', address: 'Chikkajala', gstin: '29ABCDE1234F1Z5', taxPercent: 18 },
+      invoice: { subtotalPaise: 49_900, taxPercent: 18, taxPaise: 8_982, totalPaise: 58_882 },
+    });
   });
 });

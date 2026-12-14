@@ -87,6 +87,13 @@ describe('rules engine', () => {
     expect(late).toMatchObject({ late: true, lateMinutes: 150, earlyLeaveMinutes: 0 });
   });
 
+  it('ends overnight shifts at the local cutoff across both daylight-saving changes', () => {
+    const night = { ...DEFAULT_RULES, shiftStart: '22:00', shiftEnd: '06:00' };
+    const zone = 'America/New_York';
+    expect(shiftDate(new Date('2026-03-08T10:30:00Z'), night, zone)).toBe('2026-03-08');
+    expect(shiftDate(new Date('2026-11-01T10:30:00Z'), night, zone)).toBe('2026-10-31');
+  });
+
   it('flags a shift left open past the limit', () => {
     expect(evaluateDay({ date: '2026-11-06', checkedIn: at('10:00'), checkedOut: null }, DEFAULT_RULES, tz, at('10:00') + 17 * 3600).missedCheckout).toBe(true);
   });
