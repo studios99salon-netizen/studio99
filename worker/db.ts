@@ -123,6 +123,8 @@ export interface InvoiceLineDoc {
 export interface InvoiceDoc {
   [k: string]: unknown;
   _id: number; id: number; number: string; date: string; site_id: number | null; site_name: string | null;
+  /** Seller details at issue time. Older bills predate this snapshot. */
+  profile?: import('../src/invoices').InvoiceProfile;
   customer_name: string; customer_phone: string; lines: InvoiceLineDoc[];
   subtotal_paise: number; discount_paise: number; tax_percent: number; tax_paise: number; total_paise: number;
   payment: import('../src/invoices').PaymentMethod; notes: string; created_by: number; created_by_name: string; created_at: number;

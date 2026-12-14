@@ -29,7 +29,7 @@ export default function NewInvoice() {
 
   const [date, setDate] = useState(todayLocal());
   const [siteId, setSiteId] = useState('');
-  const [name, setName] = useState('');
+  const [typedName, setTypedName] = useState<string | null>(null);
   const [phone, setPhone] = useState('');
   const [lines, setLines] = useState<Draft[]>([]);
   const [search, setSearch] = useState('');
@@ -37,15 +37,14 @@ export default function NewInvoice() {
   const [payment, setPayment] = useState<PaymentMethod>('cash');
   const [notes, setNotes] = useState('');
   const [failure, setFailure] = useState<string | null>(null);
-  const [returning, setReturning] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const nextKey = useRef(1);
   const lastEmployee = useRef('');
-  const looked = useRef('');
 
   const staff = useMemo(() => (people.data?.users ?? []).filter((u) => u.active), [people.data]);
   const sites = branches.data?.sites ?? [];
-  const taxPercent = profile.data?.profile.taxPercent ?? 0;
+  const taxPercent = profile.error ? undefined : profile.data?.profile.taxPercent;
+  const canSave = !busy && !!catalog.data && taxPercent !== undefined;
 
   const matches = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -70,24 +69,18 @@ export default function NewInvoice() {
 
   const parsed = lines.map((l) => ({ quantity: Math.max(0, Math.floor(Number(l.quantity) || 0)), pricePaise: paiseFrom(l.price || '0') ?? 0 }));
   const discountPaise = paiseFrom(discount || '0') ?? 0;
-  const totals = totalsOf(parsed, discountPaise, taxPercent);
+  const totals = totalsOf(parsed, discountPaise, taxPercent ?? 0);
+  const totalLabel = taxPercent === undefined ? '—' : money(totals.totalPaise);
 
-  /** A returning customer: their name is filled in from their last invoice. */
-  const lookUp = async (value: string) => {
-    const number = mobileNumber(value);
-    setReturning(null);
-    if (!number || looked.current === number) return;
-    looked.current = number;
-    try {
-      const from = new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
-      const found = await api<InvoiceList>(`/api/admin/invoices?from=${from}&q=${number}`);
-      const last = found.invoices.find((i) => i.customerPhone === number);
-      if (!last) return;
-      const visits = found.invoices.filter((i) => i.customerPhone === number && !i.voided).length;
-      setReturning(`Returning customer · ${visits === 1 ? '1 visit' : `${visits} visits`} this year`);
-      setName((n) => n || last.customerName);
-    } catch { /* the lookup is a convenience */ }
-  };
+  // Derive autofill only from the current phone's results. A manual edit takes precedence.
+  const number = mobileNumber(phone);
+  const from = new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
+  const lookup = useSWR<InvoiceList>(number ? `/api/admin/invoices?from=${from}&q=${number}` : null, {
+    keepPreviousData: false, revalidateOnFocus: false, shouldRetryOnError: false,
+  });
+  const visits = lookup.data?.invoices.filter((i) => i.customerPhone === number && !i.voided) ?? [];
+  const name = typedName ?? visits[0]?.customerName ?? '';
+  const returning = visits.length ? `Returning customer · ${visits.length === 1 ? '1 visit' : `${visits.length} visits`} this year` : null;
 
   const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') { e.preventDefault(); if (matches[0]) add('service', matches[0]); }
@@ -95,7 +88,7 @@ export default function NewInvoice() {
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (busy) return;
+    if (!canSave) return;
     setFailure(null);
     if (!lines.some((l) => l.kind !== 'product')) { setFailure('Add at least one service, product sold or other item.'); return; }
     const missing = lines.find((l) => l.kind === 'service' && !l.employeeId);
@@ -109,12 +102,16 @@ export default function NewInvoice() {
       const { id } = await api<{ id: number }>('/api/admin/invoices', {
         method: 'POST',
         body: JSON.stringify({
-          date, siteId: siteId ? Number(siteId) : null, customerName: name, customerPhone: phone, discountPaise, payment, notes,
+          date, siteId: siteId ? Number(siteId) : null, customerName: name, customerPhone: phone, discountPaise, expectedTaxPercent: taxPercent, payment, notes,
           lines: lines.map((l, i) => ({ kind: l.kind, name: l.name, category: l.category, employeeId: l.employeeId ? Number(l.employeeId) : null, ...parsed[i] })),
         }),
       });
       router.push(invoiceHref(id));
-    } catch (err) { setFailure((err as ApiError).message); setBusy(false); }
+    } catch (err) {
+      setFailure((err as ApiError).message);
+      if (err instanceof ApiError && err.status === 409) await profile.mutate().catch(() => {});
+      setBusy(false);
+    }
   };
 
   const loadError = people.error ?? catalog.error ?? profile.error;
@@ -154,9 +151,12 @@ export default function NewInvoice() {
         <section aria-labelledby="inv-customer" className="grid gap-3">
           <h2 id="inv-customer" className="inv-heading">Customer</h2>
           <div className="when-fields two">
-            <label>Name<input required maxLength={80} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} placeholder="Customer’s name" /></label>
+            <label>Name<input required maxLength={80} autoComplete="off" value={name} onChange={(e) => setTypedName(e.target.value)} placeholder="Customer’s name" /></label>
             <label>Mobile number<input type="tel" inputMode="tel" maxLength={20} autoComplete="off" value={phone} placeholder="Optional"
-              onChange={(e) => { setPhone(e.target.value); void lookUp(e.target.value); }} />
+              onChange={(e) => {
+                setPhone(e.target.value);
+                if (typedName === '') setTypedName(null);
+              }} />
               {returning && <span className="small muted">{returning}</span>}</label>
           </div>
           <div className="when-fields two">
@@ -205,14 +205,16 @@ export default function NewInvoice() {
           <div><dt>Subtotal</dt><dd className="db-num">{money(totals.subtotalPaise)}</dd></div>
           <div><dt><label htmlFor="inv-discount">Discount ₹</label></dt>
             <dd><input id="inv-discount" className="inv-num-input" inputMode="decimal" value={discount} placeholder="0" onChange={(e) => setDiscount(e.target.value)} /></dd></div>
-          {taxPercent > 0 && <div><dt>GST {taxPercent}%</dt><dd className="db-num">{money(totals.taxPaise)}</dd></div>}
-          <div className="inv-total"><dt>Total</dt><dd className="db-num">{money(totals.totalPaise)}</dd></div>
+          {taxPercent !== undefined && taxPercent > 0 && <div><dt>GST {taxPercent}%</dt><dd className="db-num">{money(totals.taxPaise)}</dd></div>}
+          <div className="inv-total"><dt>Total</dt><dd className="db-num">{totalLabel}</dd></div>
         </dl>
         <div className="db-filters" role="group" aria-label="Paid by">
           {PAYMENT_METHODS.map((p) => <button type="button" key={p} className={payment === p ? 'active' : ''} aria-pressed={payment === p} onClick={() => setPayment(p)}>{PAYMENT_LABEL[p]}</button>)}
         </div>
         {failure && <p className="error" role="alert">{failure}</p>}
-        <button className="btn primary" disabled={busy || !catalog.data}>{busy ? 'Saving…' : `Save invoice · ${money(totals.totalPaise)}`}</button>
+        <button className="btn primary" disabled={!canSave}>
+          {busy ? 'Saving…' : taxPercent === undefined ? 'Save invoice' : `Save invoice · ${totalLabel}`}
+        </button>
         <p className="small muted">Saved invoices can be printed, sent on WhatsApp, or cancelled with a reason.</p>
       </aside>
     </div>

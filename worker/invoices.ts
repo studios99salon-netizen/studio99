@@ -227,13 +227,13 @@ invoices.get('/invoices/:id', async (c) => {
   const row = await database(c.env).invoices.findOne({ _id: idParam(c.req.param('id')) });
   if (!row) throw new HTTPException(404, { message: 'Invoice not found' });
   c.header('Cache-Control', 'no-store');
-  return c.json({ invoice: presentInvoice(row), profile: await getProfile(c.env) });
+  return c.json({ invoice: presentInvoice(row), profile: row.profile ?? await getProfile(c.env) });
 });
 
 invoices.post('/invoices', async (c) => {
   const me = c.get('user');
   const b = await jsonBody<{
-    date: unknown; siteId: unknown; customerName: unknown; customerPhone: unknown; lines: unknown; discountPaise: unknown; payment: unknown; notes: unknown;
+    date: unknown; siteId: unknown; customerName: unknown; customerPhone: unknown; lines: unknown; discountPaise: unknown; expectedTaxPercent?: unknown; payment: unknown; notes: unknown;
   }>(c);
   const db = database(c.env);
   const today = dateInTimezone(new Date(), await getTimezone(c.env));
@@ -276,6 +276,9 @@ invoices.post('/invoices', async (c) => {
   if (!PAYMENT_METHODS.includes(payment)) bad('Choose how the customer paid');
   const notes = text(b.notes ?? '', 'Note', { min: 0, max: 300 });
   const profile = await getProfile(c.env);
+  if (b.expectedTaxPercent !== undefined && b.expectedTaxPercent !== profile.taxPercent) {
+    throw new HTTPException(409, { message: 'The GST rate changed. Review the updated total before saving again.' });
+  }
   const totals = totalsOf(lines.map((l) => ({ quantity: l.quantity, pricePaise: l.price_paise })), discount, profile.taxPercent);
   if (discount > totals.subtotalPaise) bad('The discount is more than the bill');
 
@@ -290,7 +293,7 @@ invoices.post('/invoices', async (c) => {
   const number = invoiceNumber(date, await db.nextId(`invoice:${financialYear(date)}`));
   const doc = {
     _id: AUTO, number, date, site_id: siteId, site_name: site?.name ?? null, customer_name: customerName, customer_phone: customerPhone,
-    lines, subtotal_paise: totals.subtotalPaise, discount_paise: totals.discountPaise, tax_percent: profile.taxPercent,
+    profile, lines, subtotal_paise: totals.subtotalPaise, discount_paise: totals.discountPaise, tax_percent: profile.taxPercent,
     tax_paise: totals.taxPaise, total_paise: totals.totalPaise, payment, notes,
     created_by: me.id, created_by_name: me.name, created_at: nowSeconds(), voided_at: null, voided_by_name: null, void_reason: null,
   } satisfies Omit<InvoiceDoc, '_id' | 'id'> & { _id: typeof AUTO };
