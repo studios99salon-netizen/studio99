@@ -8,6 +8,7 @@ import Dialog from '../../components/Dialog';
 import Icon from '../../components/Icon';
 import { PAYMENT_LABEL, STATUS_LABEL, money, paiseFrom, readPriceList, serviceRows, type InvoiceList, type InvoiceProfile, type Service } from '../../invoices';
 import { readSpreadsheet } from '../../spreadsheet';
+import DinggImportDialog from './DinggImport';
 import { DashHeader, PersonCell, Section, StatRow, quantity, rupees } from './parts';
 
 export const INVOICES = '/dashboard/invoices/';
@@ -29,7 +30,7 @@ export default function Invoices() {
   const [preset, setPreset] = useState<Preset>('month');
   const [query, setQuery] = useState('');
   const [dueOnly, setDueOnly] = useState(false);
-  const [dialog, setDialog] = useState<'prices' | 'details' | null>(null);
+  const [dialog, setDialog] = useState<'prices' | 'details' | 'dingg' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const params = new URLSearchParams({ ...(range ?? {}), ...(query.trim() ? { q: query.trim() } : {}), ...(dueOnly ? { status: 'due' } : {}) }).toString();
@@ -64,6 +65,7 @@ export default function Invoices() {
     <DashHeader eyebrow={period || 'Invoices'} title="Invoices">
       <button className="link" onClick={() => setDialog('prices')}>Price list</button>
       <button className="link" onClick={() => setDialog('details')}>Invoice details</button>
+      <button className="link" onClick={() => setDialog('dingg')}>Import from Dingg</button>
       <button className="btn secondary compact" onClick={() => void exportCsv()} disabled={!data || exporting}><Icon name="doc" size={16} />{exporting ? 'Preparing…' : 'Export CSV'}</button>
       <Link className="btn primary compact" href={NEW_INVOICE}><Icon name="plus" size={16} />New invoice</Link>
     </DashHeader>
@@ -137,6 +139,7 @@ export default function Invoices() {
     </Section>}
 
     {dialog === 'prices' && <PriceListDialog onClose={() => setDialog(null)} onSaved={(m) => { setDialog(null); setNotice(m); }} />}
+    {dialog === 'dingg' && <DinggImportDialog onClose={() => setDialog(null)} onDone={(m) => { setDialog(null); setNotice(m); void mutate(); }} />}
     {dialog === 'details' && <ProfileDialog onClose={() => setDialog(null)} onSaved={() => { setDialog(null); setNotice('Invoice details saved. New invoices use them.'); }} />}
   </div>;
 }

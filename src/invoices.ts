@@ -75,7 +75,11 @@ export interface Bill extends Totals {
 }
 
 /** One payment toward a bill. */
-export interface Payment { method: PaymentMethod; amountPaise: number; at: number; by: string }
+export interface Payment {
+  method: PaymentMethod; amountPaise: number; at: number; by: string;
+  /** What an "other" payment was, on bills brought over from Dingg (Prepaid/voucher, Package…). */
+  note?: string;
+}
 /** Paid in full, partly paid, nothing paid yet, or cancelled. */
 export type InvoiceStatus = 'paid' | 'part' | 'due' | 'cancelled';
 export const STATUS_LABEL: Record<InvoiceStatus, string> = { paid: 'Paid', part: 'Part paid', due: 'Due', cancelled: 'Cancelled' };

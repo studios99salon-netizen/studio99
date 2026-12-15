@@ -60,7 +60,7 @@ function presentInvoice(d: InvoiceDoc): Invoice {
     subtotalPaise: d.subtotal_paise, discountPaise: d.discount_paise, lineDiscountPaise, billDiscountPaise,
     billDiscountPercent: d.bill_discount_percent ?? 0, netPaise: d.subtotal_paise - d.discount_paise,
     taxPercent: d.tax_percent, taxes, taxPaise: d.tax_paise, totalPaise: d.total_paise,
-    payments: payments.map((p) => ({ method: p.method, amountPaise: p.amount_paise, at: p.at * 1000, by: p.by_name })),
+    payments: payments.map((p) => ({ method: p.method, amountPaise: p.amount_paise, at: p.at * 1000, by: p.by_name, ...(p.note ? { note: p.note } : {}) })),
     paidPaise, duePaise: Math.max(0, d.total_paise - paidPaise), status: statusOf(d.total_paise, paidPaise, !!d.voided_at),
     notes: d.notes, createdBy: d.created_by_name, createdAt: d.created_at * 1000,
     voided: d.voided_at ? { at: d.voided_at * 1000, by: d.voided_by_name ?? '', reason: d.void_reason ?? '' } : null,
@@ -103,7 +103,7 @@ function validateProfile(b: Partial<Record<keyof InvoiceProfile, unknown>>): Inv
   };
 }
 
-async function getProfile(env: Env): Promise<InvoiceProfile> {
+export async function getProfile(env: Env): Promise<InvoiceProfile> {
   const row = await database(env).settings.findOne({ _id: PROFILE_KEY });
   if (!row) return DEFAULT_PROFILE;
   try { return { ...DEFAULT_PROFILE, ...(JSON.parse(row.value) as Partial<InvoiceProfile>) }; } catch { return DEFAULT_PROFILE; }
@@ -222,8 +222,9 @@ invoices.get('/invoices', async (c) => {
       else if (isProduct(l.kind)) productsPaise += l.amount_paise;
       else otherPaise += l.amount_paise;
       // Products used are not a sale, so they don't count toward anyone's figures.
-      if (l.kind === 'product' || (l.kind !== 'service' && l.employee_id === null)) continue;
-      const key = l.employee_id === null ? 'none' : String(l.employee_id);
+      if (l.kind === 'product' || (l.kind !== 'service' && l.employee_id === null && !l.employee_name)) continue;
+      // Someone not on the team (a name on a bill brought over from Dingg) is counted under their own name.
+      const key = l.employee_id === null ? `name:${l.employee_name ?? ''}` : String(l.employee_id);
       const s = staff.get(key) ?? { id: l.employee_id, name: l.employee_name ?? 'Not given', services: 0, amountPaise: 0 };
       if (l.kind === 'service') s.services += l.quantity;
       s.amountPaise += l.amount_paise;

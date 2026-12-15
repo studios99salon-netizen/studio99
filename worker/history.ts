@@ -22,7 +22,7 @@ history.use('*', requireAuth);
 const COLLECTION_LABELS: Record<string, string> = {
   users: 'Person', sites: 'Branch', settings: 'Setting', attendance: 'Attendance', requests: 'Request', tasks: 'Task',
   attendance_faces: 'Face reference', employee_invites: 'Invite', employee_pay: 'Pay & targets', employee_goals: 'Goal',
-  freezes: 'Freeze', invoices: 'Invoice',
+  freezes: 'Freeze', invoices: 'Invoice', customers: 'Customer',
 };
 
 /** History keeps no copy of these, so a change to them cannot be put back from here. */

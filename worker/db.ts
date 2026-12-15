@@ -122,7 +122,11 @@ export interface InvoiceLineDoc {
   amount_paise: number; discount_paise?: number; discount_percent?: number;
 }
 /** One payment toward a bill; `at` is in seconds. */
-export interface InvoicePaymentDoc { method: import('../src/invoices').PaymentMethod; amount_paise: number; at: number; by_name: string }
+export interface InvoicePaymentDoc {
+  method: import('../src/invoices').PaymentMethod; amount_paise: number; at: number; by_name: string;
+  /** What an "other" payment was, for bills brought over from Dingg (Prepaid/voucher, Package…). */
+  note?: string;
+}
 /** A customer's bill (worker/invoices.ts). `date` is the visit, YYYY-MM-DD in the salon's timezone. */
 export interface InvoiceDoc {
   [k: string]: unknown;
@@ -144,6 +148,14 @@ export interface InvoiceDoc {
   notes: string; created_by: number; created_by_name: string; created_at: number;
   /** Set when the invoice is cancelled; it stays on record. */
   voided_at: number | null; voided_by_name: string | null; void_reason: string | null;
+}
+/** A client of the salon. So far these come from Dingg (worker/dingg.ts); invoices still carry their own name and number. */
+export interface CustomerDoc {
+  [k: string]: unknown;
+  _id: number; id?: number; name: string;
+  /** Ten digits, or empty when Dingg had no usable number (then `dingg_code` identifies them). */
+  phone: string; gender: 'female' | 'male' | 'other' | null; dingg_code: string | null;
+  first_visit: string | null; member: boolean; source: 'dingg'; created_at: number; updated_at: number;
 }
 /** One entry of the owner's own price list; while there are none, invoices use the built-in list (src/salon-services.ts). */
 export interface ServiceDoc {
@@ -173,12 +185,13 @@ export interface Database extends Mongo {
   messages: Collection<MessageDoc>;
   invoices: Collection<InvoiceDoc>;
   services: Collection<ServiceDoc>;
+  customers: Collection<CustomerDoc>;
 }
 
 const NAMES = [
   'users', 'sessions', 'login_failures', 'sites', 'settings', 'attendance', 'requests', 'tasks', 'attendance_faces',
   'attendance_liveness', 'audit_log', 'idempotency_keys', 'employee_invites', 'employee_pay', 'employee_goals',
-  'change_log', 'freezes', 'messages', 'invoices', 'services',
+  'change_log', 'freezes', 'messages', 'invoices', 'services', 'customers',
 ] as const;
 
 export function database(env: Env): Database {
