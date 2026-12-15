@@ -117,7 +117,15 @@ export interface MessageDoc {
  *  invoice reads the same after a price or a name changes. */
 export interface InvoiceLineDoc {
   kind: import('../src/invoices').LineKind; name: string; category: string; employee_id: number | null; employee_name: string | null;
-  quantity: number; price_paise: number; amount_paise: number;
+  quantity: number; price_paise: number;
+  /** Quantity × price less the line's own discount (older lines have no discount, so it is quantity × price). */
+  amount_paise: number; discount_paise?: number; discount_percent?: number;
+}
+/** One payment toward a bill; `at` is in seconds. */
+export interface InvoicePaymentDoc {
+  method: import('../src/invoices').PaymentMethod; amount_paise: number; at: number; by_name: string;
+  /** What an "other" payment was, for bills brought over from Dingg (Prepaid/voucher, Package…). */
+  note?: string;
 }
 /** A customer's bill (worker/invoices.ts). `date` is the visit, YYYY-MM-DD in the salon's timezone. */
 export interface InvoiceDoc {
@@ -126,10 +134,28 @@ export interface InvoiceDoc {
   /** Seller details at issue time. Older bills predate this snapshot. */
   profile?: import('../src/invoices').InvoiceProfile;
   customer_name: string; customer_phone: string; lines: InvoiceLineDoc[];
+  /** `discount_paise` is every discount together; bills since split payments also keep the bill's own discount. */
   subtotal_paise: number; discount_paise: number; tax_percent: number; tax_paise: number; total_paise: number;
-  payment: import('../src/invoices').PaymentMethod; notes: string; created_by: number; created_by_name: string; created_at: number;
+  bill_discount_paise?: number; bill_discount_percent?: number;
+  /** GST per rate. Older bills had one rate added to everything (`tax_percent`). */
+  taxes?: { percent: number; included: boolean; taxable_paise: number; tax_paise: number }[];
+  /**
+   * Older bills were paid in full by one method (`payment`). Since split payments, `payments` lists each one and
+   * `payment` is the main method, or null while nothing is paid.
+   */
+  payment: import('../src/invoices').PaymentMethod | null;
+  payments?: InvoicePaymentDoc[]; paid_paise?: number;
+  notes: string; created_by: number; created_by_name: string; created_at: number;
   /** Set when the invoice is cancelled; it stays on record. */
   voided_at: number | null; voided_by_name: string | null; void_reason: string | null;
+}
+/** A client of the salon. So far these come from Dingg (worker/dingg.ts); invoices still carry their own name and number. */
+export interface CustomerDoc {
+  [k: string]: unknown;
+  _id: number; id?: number; name: string;
+  /** Ten digits, or empty when Dingg had no usable number (then `dingg_code` identifies them). */
+  phone: string; gender: 'female' | 'male' | 'other' | null; dingg_code: string | null;
+  first_visit: string | null; member: boolean; source: 'dingg'; created_at: number; updated_at: number;
 }
 /** One entry of the owner's own price list; while there are none, invoices use the built-in list (src/salon-services.ts). */
 export interface ServiceDoc {
@@ -159,12 +185,13 @@ export interface Database extends Mongo {
   messages: Collection<MessageDoc>;
   invoices: Collection<InvoiceDoc>;
   services: Collection<ServiceDoc>;
+  customers: Collection<CustomerDoc>;
 }
 
 const NAMES = [
   'users', 'sessions', 'login_failures', 'sites', 'settings', 'attendance', 'requests', 'tasks', 'attendance_faces',
   'attendance_liveness', 'audit_log', 'idempotency_keys', 'employee_invites', 'employee_pay', 'employee_goals',
-  'change_log', 'freezes', 'messages', 'invoices', 'services',
+  'change_log', 'freezes', 'messages', 'invoices', 'services', 'customers',
 ] as const;
 
 export function database(env: Env): Database {

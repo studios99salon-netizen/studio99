@@ -9,6 +9,8 @@ import type { AppEnv } from './types';
 
 export const MAX_JSON_BYTES = 32 * 1024;
 const MAX_UPLOAD_BYTES = 3 * 1024 * 1024; // a 2 MB selfie plus form fields
+/** A batch of bills or clients brought over from Dingg (worker/dingg.ts). */
+const MAX_IMPORT_BYTES = 1024 * 1024;
 
 function clientIp(c: Context<AppEnv>): string {
   return c.req.header('CF-Connecting-IP') ?? c.req.header('X-Forwarded-For')?.split(',')[0].trim() ?? 'local';
@@ -51,10 +53,16 @@ const uploadLimit = bodyLimit({
   onError: () => { throw new HTTPException(413, { message: 'That request is too large' }); },
 });
 
-/** Selfie and challenge uploads have a bounded multipart allowance. */
+const importLimit = bodyLimit({
+  maxSize: MAX_IMPORT_BYTES,
+  onError: () => { throw new HTTPException(413, { message: 'That batch is too large' }); },
+});
+
+/** Selfie and challenge uploads have a bounded multipart allowance; Dingg imports a larger JSON one. */
 export const bodySizeLimit = createMiddleware<AppEnv>(async (c, next) => {
   if (c.req.method === 'GET' || c.req.method === 'HEAD' || c.req.method === 'OPTIONS') return next();
   if (/^\/api\/(attendance\/(check-(in|out)|face|liveness\/[^/]+)|admin\/users\/[^/]+\/face)$/.test(c.req.path)) return uploadLimit(c, next);
+  if (/^\/api\/admin\/import\/dingg\/(invoices|customers)$/.test(c.req.path)) return importLimit(c, next);
   const declared = Number(c.req.header('Content-Length') ?? NaN);
   if (Number.isFinite(declared) && declared > MAX_JSON_BYTES) throw new HTTPException(413, { message: 'That request is too large' });
   await next();

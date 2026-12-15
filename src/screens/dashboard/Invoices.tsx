@@ -6,8 +6,9 @@ import useSWR from 'swr';
 import { ApiError, api, apiFetch } from '../../api';
 import Dialog from '../../components/Dialog';
 import Icon from '../../components/Icon';
-import { PAYMENT_LABEL, money, paiseFrom, readPriceList, serviceRows, type InvoiceList, type InvoiceProfile, type Service } from '../../invoices';
+import { PAYMENT_LABEL, STATUS_LABEL, money, paiseFrom, readPriceList, serviceRows, type InvoiceList, type InvoiceProfile, type Service } from '../../invoices';
 import { readSpreadsheet } from '../../spreadsheet';
+import DinggImportDialog from './DinggImport';
 import { DashHeader, PersonCell, Section, StatRow, quantity, rupees } from './parts';
 
 export const INVOICES = '/dashboard/invoices/';
@@ -28,10 +29,11 @@ export default function Invoices() {
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const [preset, setPreset] = useState<Preset>('month');
   const [query, setQuery] = useState('');
-  const [dialog, setDialog] = useState<'prices' | 'details' | null>(null);
+  const [dueOnly, setDueOnly] = useState(false);
+  const [dialog, setDialog] = useState<'prices' | 'details' | 'dingg' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
-  const params = new URLSearchParams({ ...(range ?? {}), ...(query.trim() ? { q: query.trim() } : {}) }).toString();
+  const params = new URLSearchParams({ ...(range ?? {}), ...(query.trim() ? { q: query.trim() } : {}), ...(dueOnly ? { status: 'due' } : {}) }).toString();
   const { data, error, mutate, isLoading } = useSWR<InvoiceList, ApiError>(`/api/admin/invoices${params ? `?${params}` : ''}`, { keepPreviousData: true });
   const today = data?.today ?? '';
 
@@ -63,6 +65,7 @@ export default function Invoices() {
     <DashHeader eyebrow={period || 'Invoices'} title="Invoices">
       <button className="link" onClick={() => setDialog('prices')}>Price list</button>
       <button className="link" onClick={() => setDialog('details')}>Invoice details</button>
+      <button className="link" onClick={() => setDialog('dingg')}>Import from Dingg</button>
       <button className="btn secondary compact" onClick={() => void exportCsv()} disabled={!data || exporting}><Icon name="doc" size={16} />{exporting ? 'Preparing…' : 'Export CSV'}</button>
       <Link className="btn primary compact" href={NEW_INVOICE}><Icon name="plus" size={16} />New invoice</Link>
     </DashHeader>
@@ -78,6 +81,11 @@ export default function Invoices() {
       { label: 'Products', value: t ? rupees(t.productsPaise) : '—', note: 'Before discount' },
       { label: 'Packages and other', value: t ? rupees(t.otherPaise ?? 0) : '—', note: 'Before discount' },
     ]} />
+    <StatRow label="Payments in this period" stats={[
+      { label: 'Collected', value: t ? rupees(t.collectedPaise) : '—' },
+      { label: 'Due', value: t ? rupees(t.duePaise) : '—', note: t?.dueCount ? `On ${quantity.format(t.dueCount)} ${t.dueCount === 1 ? 'invoice' : 'invoices'}` : undefined, tone: t?.duePaise ? 'bad' as const : undefined },
+      ...(t?.byMethod ?? []).slice(0, 4).map((m) => ({ label: PAYMENT_LABEL[m.method], value: rupees(m.amountPaise) })),
+    ]} />
 
     <div className="db-toolbar">
       <div className="db-filters" role="group" aria-label="Period">
@@ -88,6 +96,10 @@ export default function Invoices() {
         <label>From<input type="date" value={data.from} max={data.to} onChange={(e) => e.target.value && setRange({ from: e.target.value, to: data.to })} /></label>
         <label>To<input type="date" value={data.to} min={data.from} max={today} onChange={(e) => e.target.value && setRange({ from: data.from, to: e.target.value })} /></label>
       </div>}
+      <div className="db-filters" role="group" aria-label="Show">
+        <button className={dueOnly ? '' : 'active'} aria-pressed={!dueOnly} onClick={() => setDueOnly(false)}>All</button>
+        <button className={dueOnly ? 'active' : ''} aria-pressed={dueOnly} onClick={() => setDueOnly(true)}>Due only</button>
+      </div>
       <label className="db-search"><span className="sr-only">Search invoices</span><input type="search" placeholder="Search by customer, phone or number" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
     </div>
 
@@ -102,16 +114,16 @@ export default function Invoices() {
           {!data && !error && Array.from({ length: 5 }, (_, i) => <tr key={i} aria-hidden="true"><td colSpan={7}><span className="skeleton sk-line" style={{ width: `${70 - i * 8}%` }} /></td></tr>)}
           {data?.invoices.map((inv) => <tr key={inv.id} className={inv.voided ? 'inactive' : ''}>
             <th scope="row"><Link className="db-row-button" href={invoiceHref(inv.id)}><PersonCell person={{ name: inv.customerName }} meta={inv.customerPhone || 'No phone'} /></Link></th>
-            <td data-label="Invoice" className="db-span2"><Link className="link inline" href={invoiceHref(inv.id)}>{inv.number}</Link>{inv.voided && <> <span className="pill red">Cancelled</span></>}</td>
+            <td data-label="Invoice" className="db-span2"><Link className="link inline" href={invoiceHref(inv.id)}>{inv.number}</Link>{inv.status !== 'paid' && <> <span className={`pill ${inv.status === 'part' ? '' : 'red'}`}>{STATUS_LABEL[inv.status]}</span></>}</td>
             <td data-label="Date">{shortDate(inv.date)}</td>
             <td data-label="Items" className="db-wide inv-cell-wrap">{inv.services.slice(0, 2).join(', ')}{inv.services.length > 2 && <span className="muted"> +{inv.services.length - 2} more</span>}</td>
             <td data-label="Done by" className="db-wide inv-cell-wrap">{inv.staff.join(', ') || <span className="muted db-dash">—</span>}</td>
-            <td data-label="Payment">{PAYMENT_LABEL[inv.payment]}</td>
+            <td data-label="Payment">{inv.payments.map((m) => PAYMENT_LABEL[m]).join(' + ') || <span className="muted">Not paid</span>}{!inv.voided && inv.duePaise > 0 && inv.paidPaise > 0 && <span className="muted small"> · {money(inv.duePaise)} due</span>}</td>
             <td data-label="Total" className="num">{inv.voided ? <s className="muted">{money(inv.totalPaise)}</s> : money(inv.totalPaise)}</td>
           </tr>)}
         </tbody>
       </table>
-      {data && data.invoices.length === 0 && <p className="muted db-empty">{query ? 'No invoice matches this search.' : 'No invoices in this period yet. Make one with New invoice.'}</p>}
+      {data && data.invoices.length === 0 && <p className="muted db-empty">{dueOnly ? 'Nothing is due on invoices in this period.' : query ? 'No invoice matches this search.' : 'No invoices in this period yet. Make one with New invoice.'}</p>}
       {data && t && t.count + t.cancelled > data.invoices.length && <p className="small muted db-hint">Showing the latest {data.invoices.length}. Export CSV has every invoice in the period.</p>}
     </div>
 
@@ -127,6 +139,7 @@ export default function Invoices() {
     </Section>}
 
     {dialog === 'prices' && <PriceListDialog onClose={() => setDialog(null)} onSaved={(m) => { setDialog(null); setNotice(m); }} />}
+    {dialog === 'dingg' && <DinggImportDialog onClose={() => setDialog(null)} onDone={(m) => { setDialog(null); setNotice(m); void mutate(); }} />}
     {dialog === 'details' && <ProfileDialog onClose={() => setDialog(null)} onSaved={() => { setDialog(null); setNotice('Invoice details saved. New invoices use them.'); }} />}
   </div>;
 }
@@ -198,7 +211,7 @@ function ProfileDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () 
 }
 
 function ProfileForm({ profile, onClose, onSaved }: { profile: InvoiceProfile; onClose: () => void; onSaved: () => void }) {
-  const [form, setForm] = useState({ ...profile, taxPercent: String(profile.taxPercent) });
+  const [form, setForm] = useState({ ...profile, taxPercent: String(profile.taxPercent), productTaxPercent: String(profile.productTaxPercent) });
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -206,10 +219,11 @@ function ProfileForm({ profile, onClose, onSaved }: { profile: InvoiceProfile; o
     e.preventDefault();
     if (busy) return;
     const tax = paiseFrom(form.taxPercent || '0');
-    if (tax === null) { setFailure('Enter GST as a number, such as 18, or 0 for none.'); return; }
+    const productTax = paiseFrom(form.productTaxPercent || '0');
+    if (tax === null || productTax === null) { setFailure('Enter GST as a number, such as 5 or 18, or 0 for none.'); return; }
     setBusy(true); setFailure(null);
     try {
-      await api('/api/admin/invoice-profile', { method: 'PUT', body: JSON.stringify({ ...form, taxPercent: tax / 100 }) });
+      await api('/api/admin/invoice-profile', { method: 'PUT', body: JSON.stringify({ ...form, taxPercent: tax / 100, productTaxPercent: productTax / 100 }) });
       onSaved();
     } catch (err) { setFailure((err as ApiError).message); } finally { setBusy(false); }
   };
@@ -222,7 +236,17 @@ function ProfileForm({ profile, onClose, onSaved }: { profile: InvoiceProfile; o
       <label>Phone<input type="tel" maxLength={40} value={form.phone} onChange={set('phone')} /></label>
       <label>GSTIN<input maxLength={15} value={form.gstin} placeholder="Leave empty if not registered" onChange={set('gstin')} /></label>
     </div>
-    <label>GST added to each bill (%)<input inputMode="decimal" value={form.taxPercent} onChange={set('taxPercent')} /><span className="small muted">0 if prices already include tax or the salon isn’t registered for GST.</span></label>
+    <div className="when-fields two">
+      <label>GST on services (%)<input inputMode="decimal" value={form.taxPercent} onChange={set('taxPercent')} />
+        </label>
+      <label>GST on products (%)<input inputMode="decimal" value={form.productTaxPercent} onChange={set('productTaxPercent')} />
+        </label>
+    </div>
+    <div className="when-fields two">
+      <label className="check"><input type="checkbox" checked={form.serviceTaxIncluded} onChange={(e) => setForm((f) => ({ ...f, serviceTaxIncluded: e.target.checked }))} />Service prices already include GST</label>
+      <label className="check"><input type="checkbox" checked={form.productTaxIncluded} onChange={(e) => setForm((f) => ({ ...f, productTaxIncluded: e.target.checked }))} />Product prices already include GST</label>
+    </div>
+    <p className="small muted">As in Dingg: 5% added to services, 18% already in product prices. Use 0 if the salon isn’t registered for GST. Packages and other charges follow services.</p>
     <label>Note at the bottom<input maxLength={200} value={form.footer} onChange={set('footer')} /></label>
     {failure && <p className="error" role="alert">{failure}</p>}
     <button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save details'}</button>

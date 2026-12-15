@@ -1,6 +1,9 @@
 import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { MAX_SERVICES, defaultServices, financialYear, invoiceNumber, mobileNumber, readPriceList, serviceRows, totalsOf, type Invoice, type InvoiceList, type Service } from '../src/invoices';
+import {
+  MAX_SERVICES, billOf, defaultServices, discountFrom, financialYear, gstHalves, invoiceNumber, mobileNumber, readPriceList, serviceRows, statusOf, totalsOf,
+  type Invoice, type InvoiceList, type Service,
+} from '../src/invoices';
 import { hashPassword } from '../worker/crypto';
 import { app } from '../worker/index';
 import { forgetPolicy } from '../worker/settings';
@@ -72,6 +75,60 @@ describe('invoice arithmetic', () => {
   });
 });
 
+describe('the bill, worked out as Dingg does', () => {
+  const dingg = { services: { percent: 5, included: false }, products: { percent: 18, included: true } };
+
+  it('adds 5% GST to a service, in CGST and SGST halves that add up', () => {
+    // Dingg: ₹299 haircut → ₹313.95, but it prints CGST ₹7.48 + SGST ₹7.48 = ₹14.96.
+    const b = billOf([{ kind: 'service', quantity: 1, pricePaise: 29_900 }], {}, dingg);
+    expect(b).toMatchObject({ subtotalPaise: 29_900, netPaise: 29_900, taxPaise: 1_495, addedTaxPaise: 1_495, totalPaise: 31_395 });
+    expect(b.taxes).toEqual([{ percent: 5, included: false, taxablePaise: 29_900, taxPaise: 1_495 }]);
+    expect(gstHalves(1_495)).toEqual([747, 748]);
+    // A five-service visit from Dingg: ₹4,295 → ₹4,509.75.
+    expect(billOf([49_900, 139_900, 99_900, 79_900, 59_900].map((p) => ({ kind: 'service' as const, quantity: 1, pricePaise: p })), {}, dingg).totalPaise).toBe(450_975);
+  });
+
+  it('takes 18% GST out of a product price instead of adding it', () => {
+    const b = billOf([{ kind: 'service', quantity: 1, pricePaise: 29_900 }, { kind: 'retail', quantity: 1, pricePaise: 114_000 }], {}, dingg);
+    expect(b.taxes).toEqual([
+      { percent: 5, included: false, taxablePaise: 29_900, taxPaise: 1_495 },
+      { percent: 18, included: true, taxablePaise: 96_610, taxPaise: 17_390 },
+    ]);
+    expect(b.totalPaise).toBe(29_900 + 1_495 + 114_000);
+  });
+
+  it('takes line discounts, then the bill discount, before GST', () => {
+    const b = billOf([
+      { kind: 'service', quantity: 2, pricePaise: 50_000, discountPercent: 10 },
+      { kind: 'service', quantity: 1, pricePaise: 33_333, discountPaise: 3_333 },
+      { kind: 'retail', quantity: 1, pricePaise: 11_800 },
+    ], { discountPercent: 10 }, dingg);
+    expect(b.lines.map((l) => [l.grossPaise, l.discountPaise, l.amountPaise])).toEqual([[100_000, 10_000, 90_000], [33_333, 3_333, 30_000], [11_800, 0, 11_800]]);
+    expect(b.billDiscountPaise).toBe(13_180);
+    expect(b.lines.reduce((n, l) => n + l.billDiscountPaise, 0)).toBe(13_180);
+    expect(b.lines.map((l) => l.netPaise)).toEqual([81_000, 27_000, 10_620]);
+    expect(b).toMatchObject({ subtotalPaise: 145_133, lineDiscountPaise: 13_333, discountPaise: 26_513, netPaise: 118_620 });
+    expect(b.taxes).toEqual([
+      { percent: 5, included: false, taxablePaise: 108_000, taxPaise: 5_400 },
+      { percent: 18, included: true, taxablePaise: 9_000, taxPaise: 1_620 },
+    ]);
+    expect(b.totalPaise).toBe(118_620 + 5_400);
+    // A flat bill discount is shared in whole paise and never more than the bill.
+    const odd = billOf([1, 1, 1].map(() => ({ kind: 'service' as const, quantity: 1, pricePaise: 100 })), { discountPaise: 100 }, dingg);
+    expect(odd.lines.map((l) => l.billDiscountPaise)).toEqual([34, 33, 33]);
+    expect(billOf([{ kind: 'service', quantity: 1, pricePaise: 100 }], { discountPaise: 999 }, dingg).totalPaise).toBe(0);
+  });
+
+  it('reads discounts as typed and says how much is paid', () => {
+    expect(discountFrom('')).toEqual({ paise: 0, percent: 0 });
+    expect(discountFrom('₹50')).toEqual({ paise: 5_000, percent: 0 });
+    expect(discountFrom('12.5 %')).toEqual({ paise: 0, percent: 12.5 });
+    expect(discountFrom('120%')).toBeNull();
+    expect(discountFrom('lots')).toBeNull();
+    expect([statusOf(100, 100, false), statusOf(100, 40, false), statusOf(100, 0, false), statusOf(100, 100, true)]).toEqual(['paid', 'part', 'due', 'cancelled']);
+  });
+});
+
 describe('invoices', () => {
   it('makes an invoice with who did each service, and works the bill out on the server', async () => {
     const res = await send('POST', '/api/admin/invoices', { ...visit(), lines: visit().lines.map((l) => ({ ...l, amountPaise: 1 })) }, tokens.owner);
@@ -82,8 +139,9 @@ describe('invoices', () => {
     const { invoice, profile } = (await (await call(`/api/admin/invoices/${id}`, {}, tokens.owner)).json()) as { invoice: Invoice; profile: { name: string } };
     expect(profile.name).toBe('Studio99 Unisex Salon');
     expect(invoice).toMatchObject({
-      number, date: '2026-12-10', branch: 'Chikkajala', customerName: 'Meera Rao', customerPhone: '9845012345', payment: 'upi',
+      number, date: '2026-12-10', branch: 'Chikkajala', customerName: 'Meera Rao', customerPhone: '9845012345',
       subtotalPaise: 169_600, discountPaise: 10_000, taxPaise: 0, totalPaise: 159_600, createdBy: 'Owner', voided: null,
+      payments: [{ method: 'upi', amountPaise: 159_600, by: 'Owner' }], paidPaise: 159_600, duePaise: 0, status: 'paid', taxes: [],
     });
     expect(invoice.lines.map((l) => [l.name, l.employeeName, l.amountPaise])).toEqual([
       ['Hair Cut-Female', 'Asha', 49_900], ['Streaks (Per Streak)-Female', 'Ravi', 119_700], ['L’Oreal Majirel 6.0', null, 0],
@@ -136,7 +194,10 @@ describe('invoices', () => {
 
     const list = (await (await call('/api/admin/invoices?from=2026-12-01&to=2026-12-31', {}, tokens.owner)).json()) as InvoiceList;
     expect(list.invoices).toHaveLength(3);
-    expect(list.totals).toEqual({ count: 2, totalPaise: 159_600 + 229_900, servicesPaise: 169_600 + 24_900, productsPaise: 35_000, otherPaise: 170_000, cancelled: 1 });
+    expect(list.totals).toEqual({
+      count: 2, totalPaise: 159_600 + 229_900, servicesPaise: 169_600 + 24_900, productsPaise: 35_000, otherPaise: 170_000, cancelled: 1,
+      collectedPaise: 159_600 + 229_900, duePaise: 0, dueCount: 0, byMethod: [{ method: 'upi', amountPaise: 159_600 + 229_900 }],
+    });
     // Services done and things sold count for the employee; products used on the customer don't.
     expect(list.byStaff).toEqual([
       { id: ids.asha, name: 'Asha', services: 1, amountPaise: 49_900 + 150_000 },
@@ -163,6 +224,79 @@ describe('invoices', () => {
     expect((await send('POST', '/api/admin/freezes', { collection: 'invoices', month: '2026-12', reason: 'Books closed' }, tokens.owner)).status).toBe(201);
     const res = await send('POST', `/api/admin/invoices/${id}/void`, { reason: 'Too late' }, tokens.owner);
     expect(res.status).toBe(423);
+  });
+});
+
+describe('payments and dues', () => {
+  const bill = (over: Record<string, unknown> = {}) => visit({ discountPaise: 0, lines: [visit().lines[0]], ...over });
+
+  it('splits a bill between methods, keeps the rest due, and takes it later', async () => {
+    const made = await send('POST', '/api/admin/invoices', bill({ payments: [{ method: 'cash', amountPaise: 20_000 }, { method: 'upi', amountPaise: 9_900 }] }), tokens.owner);
+    expect(made.status).toBe(201);
+    const { id } = (await made.json()) as { id: number };
+    const full = ((await (await call(`/api/admin/invoices/${id}`, {}, tokens.owner)).json()) as { invoice: Invoice }).invoice;
+    expect(full).toMatchObject({ totalPaise: 49_900, paidPaise: 29_900, duePaise: 20_000, status: 'part' });
+    expect(full.payments.map((p) => [p.method, p.amountPaise])).toEqual([['cash', 20_000], ['upi', 9_900]]);
+
+    expect((await send('POST', `/api/admin/invoices/${id}/payments`, { method: 'card', amountPaise: 20_001 }, tokens.owner)).status).toBe(400);
+    expect((await send('POST', `/api/admin/invoices/${id}/payments`, { method: 'card', amountPaise: 20_000 }, tokens.manager)).status).toBe(403);
+    const paid = await send('POST', `/api/admin/invoices/${id}/payments`, { method: 'card', amountPaise: 20_000 }, tokens.owner);
+    expect(paid.status).toBe(200);
+    expect(((await paid.json()) as { invoice: Invoice }).invoice).toMatchObject({ paidPaise: 49_900, duePaise: 0, status: 'paid' });
+    expect(((await (await send('POST', `/api/admin/invoices/${id}/payments`, { method: 'cash', amountPaise: 1 }, tokens.owner)).json()) as { error: string }).error).toMatch(/already paid/);
+  });
+
+  it('saves a bill with nothing paid as due, and lists what is owed', async () => {
+    const { id } = (await (await send('POST', '/api/admin/invoices', bill({ payments: [] }), tokens.owner)).json()) as { id: number };
+    await send('POST', '/api/admin/invoices', bill({ customerName: 'Paid up', payments: [{ method: 'online', amountPaise: 49_900 }] }), tokens.owner);
+    const list = (await (await call('/api/admin/invoices?from=2026-12-01&to=2026-12-31', {}, tokens.owner)).json()) as InvoiceList;
+    expect(list.totals).toMatchObject({ count: 2, totalPaise: 99_800, collectedPaise: 49_900, duePaise: 49_900, dueCount: 1, byMethod: [{ method: 'online', amountPaise: 49_900 }] });
+    expect(list.invoices.find((i) => i.id === id)).toMatchObject({ status: 'due', payments: [], duePaise: 49_900 });
+    const due = (await (await call('/api/admin/invoices?from=2026-12-01&to=2026-12-31&status=due', {}, tokens.owner)).json()) as InvoiceList;
+    expect(due.invoices.map((i) => i.id)).toEqual([id]);
+    const csv = await (await call('/api/admin/invoices.csv?from=2026-12-01&to=2026-12-31', {}, tokens.owner)).text();
+    expect(csv).toContain(',0.00,499.00,,Due,');
+
+    // A cancelled bill can't take a payment.
+    await send('POST', `/api/admin/invoices/${id}/void`, { reason: 'Customer left' }, tokens.owner);
+    expect((await send('POST', `/api/admin/invoices/${id}/payments`, { method: 'cash', amountPaise: 100 }, tokens.owner)).status).toBe(400);
+  });
+
+  it('refuses payments that are more than the bill or not a payment', async () => {
+    const cases: [unknown, RegExp][] = [
+      [[{ method: 'upi', amountPaise: 49_901 }], /more than the bill/],
+      [[{ method: 'cheque', amountPaise: 100 }], /how the customer paid/],
+      [[{ method: 'cash', amountPaise: 0 }], /needs an amount/],
+      [[{ method: 'cash', amountPaise: -5 }], /in rupees/],
+      [Array.from({ length: 9 }, () => ({ method: 'cash', amountPaise: 1 })), /up to 8 payments/],
+    ];
+    for (const [payments, error] of cases) {
+      const res = await send('POST', '/api/admin/invoices', bill({ payments }), tokens.owner);
+      expect(res.status, JSON.stringify(payments)).toBe(400);
+      expect(((await res.json()) as { error: string }).error).toMatch(error);
+    }
+    expect(await db().invoices.count({})).toBe(0);
+  });
+
+  it('charges GST the way the salon set it up in Dingg, and keeps line discounts', async () => {
+    expect((await send('PUT', '/api/admin/invoice-profile', { name: 'Studio99', gstin: '29AJVPK3567E1ZN', taxPercent: 5, productTaxPercent: 18, productTaxIncluded: true }, tokens.owner)).status).toBe(200);
+    const stale = await send('POST', '/api/admin/invoices', bill({ expectedTax: '0a/0i' }), tokens.owner);
+    expect(stale.status).toBe(409);
+    const res = await send('POST', '/api/admin/invoices', bill({
+      expectedTax: '5a/18i', discountPercent: 10, payments: [{ method: 'upi', amountPaise: 101_916 }],
+      lines: [
+        { kind: 'service', name: 'Hair Cut-Female', employeeId: ids.asha, quantity: 1, pricePaise: 49_900, discountPaise: 4_900 },
+        { kind: 'retail', name: 'Shampoo', employeeId: ids.ravi, quantity: 1, pricePaise: 70_800 },
+      ],
+    }), tokens.owner);
+    expect(res.status).toBe(201);
+    const { invoice } = (await (await call(`/api/admin/invoices/${((await res.json()) as { id: number }).id}`, {}, tokens.owner)).json()) as { invoice: Invoice };
+    expect(invoice).toMatchObject({
+      subtotalPaise: 120_700, lineDiscountPaise: 4_900, billDiscountPaise: 11_580, billDiscountPercent: 10, discountPaise: 16_480, netPaise: 104_220,
+      taxes: [{ percent: 5, included: false, taxablePaise: 40_500, taxPaise: 2_025 }, { percent: 18, included: true, taxablePaise: 54_000, taxPaise: 9_720 }],
+      taxPaise: 11_745, totalPaise: 106_245, paidPaise: 101_916, duePaise: 4_329, status: 'part',
+    });
+    expect(invoice.lines.map((l) => [l.name, l.discountPaise, l.amountPaise])).toEqual([['Hair Cut-Female', 4_900, 45_000], ['Shampoo', 0, 70_800]]);
   });
 });
 

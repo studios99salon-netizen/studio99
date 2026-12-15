@@ -4,15 +4,15 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import {
-  DEFAULT_PROFILE, KIND, LINE_KINDS, MAX_LINE_PAISE, isProduct, MAX_LINES, MAX_SERVICES, PAYMENT_LABEL, PAYMENT_METHODS, defaultServices, financialYear, invoiceNumber,
-  mobileNumber, totalsOf, type Invoice, type InvoiceList, type InvoiceProfile, type InvoiceSummary, type LineKind,
-  type PaymentMethod, type Service, type StaffSales,
+  DEFAULT_PROFILE, KIND, LINE_KINDS, MAX_LINE_PAISE, MAX_PAYMENTS, isProduct, MAX_LINES, MAX_SERVICES, PAYMENT_LABEL, PAYMENT_METHODS, STATUS_LABEL,
+  billOf, defaultServices, financialYear, invoiceNumber, mobileNumber, statusOf, taxKey, taxRules, type Invoice, type InvoiceList,
+  type InvoiceProfile, type InvoiceSummary, type LineKind, type PaymentMethod, type Service, type StaffSales, type TaxLine,
 } from '../src/invoices';
 import { requireCap } from './access';
 import { idParam } from './attendance';
 import { audit } from './audit';
 import { requireAuth } from './auth';
-import { byId, database, nowSeconds, type InvoiceDoc } from './db';
+import { byId, database, nowSeconds, type InvoiceDoc, type InvoicePaymentDoc } from './db';
 import { DEMO_DATABASE } from './demo';
 import { dateInTimezone, isValidDate } from './geo';
 import { AUTO } from './mongo';
@@ -31,16 +31,38 @@ function bad(message: string): never {
 
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** The payments on a bill. Older bills were paid in full, by one method, when they were made. */
+function paymentsOf(d: InvoiceDoc): InvoicePaymentDoc[] {
+  if (d.payments) return d.payments;
+  return d.payment ? [{ method: d.payment, amount_paise: d.total_paise, at: d.created_at, by_name: d.created_by_name }] : [];
+}
+const paidOf = (d: InvoiceDoc) => d.paid_paise ?? paymentsOf(d).reduce((n, p) => n + p.amount_paise, 0);
+/** GST per rate. Older bills had one rate added on top of everything. */
+function taxesOf(d: InvoiceDoc): TaxLine[] {
+  if (d.taxes) return d.taxes.map((t) => ({ percent: t.percent, included: t.included, taxablePaise: t.taxable_paise, taxPaise: t.tax_paise }));
+  return d.tax_paise > 0 ? [{ percent: d.tax_percent, included: false, taxablePaise: d.subtotal_paise - d.discount_paise, taxPaise: d.tax_paise }] : [];
+}
+
 function presentInvoice(d: InvoiceDoc): Invoice {
+  const taxes = taxesOf(d);
+  const payments = paymentsOf(d);
+  const paidPaise = paidOf(d);
+  const lineDiscountPaise = d.lines.reduce((n, l) => n + (l.discount_paise ?? 0), 0);
+  const billDiscountPaise = d.bill_discount_paise ?? d.discount_paise - lineDiscountPaise;
   return {
     id: d.id, number: d.number, date: d.date, branch: d.site_name, siteId: d.site_id,
     customerName: d.customer_name, customerPhone: d.customer_phone,
     lines: d.lines.map((l) => ({
       kind: l.kind, name: l.name, category: l.category, employeeId: l.employee_id, employeeName: l.employee_name,
-      quantity: l.quantity, pricePaise: l.price_paise, amountPaise: l.amount_paise,
+      quantity: l.quantity, pricePaise: l.price_paise, discountPaise: l.discount_paise ?? 0, discountPercent: l.discount_percent ?? 0,
+      amountPaise: l.amount_paise,
     })),
-    subtotalPaise: d.subtotal_paise, discountPaise: d.discount_paise, taxPercent: d.tax_percent, taxPaise: d.tax_paise,
-    totalPaise: d.total_paise, payment: d.payment, notes: d.notes, createdBy: d.created_by_name, createdAt: d.created_at * 1000,
+    subtotalPaise: d.subtotal_paise, discountPaise: d.discount_paise, lineDiscountPaise, billDiscountPaise,
+    billDiscountPercent: d.bill_discount_percent ?? 0, netPaise: d.subtotal_paise - d.discount_paise,
+    taxPercent: d.tax_percent, taxes, taxPaise: d.tax_paise, totalPaise: d.total_paise,
+    payments: payments.map((p) => ({ method: p.method, amountPaise: p.amount_paise, at: p.at * 1000, by: p.by_name, ...(p.note ? { note: p.note } : {}) })),
+    paidPaise, duePaise: Math.max(0, d.total_paise - paidPaise), status: statusOf(d.total_paise, paidPaise, !!d.voided_at),
+    notes: d.notes, createdBy: d.created_by_name, createdAt: d.created_at * 1000,
     voided: d.voided_at ? { at: d.voided_at * 1000, by: d.voided_by_name ?? '', reason: d.void_reason ?? '' } : null,
   };
 }
@@ -48,17 +70,24 @@ function presentInvoice(d: InvoiceDoc): Invoice {
 function summary(d: InvoiceDoc): InvoiceSummary {
   // What was charged: everything but products used on the customer.
   const services = d.lines.filter((l) => l.kind !== 'product');
+  const paidPaise = paidOf(d);
   return {
     id: d.id, number: d.number, date: d.date, customerName: d.customer_name, customerPhone: d.customer_phone,
-    totalPaise: d.total_paise, payment: d.payment, voided: !!d.voided_at,
+    totalPaise: d.total_paise, payments: [...new Set(paymentsOf(d).map((p) => p.method))], paidPaise,
+    duePaise: Math.max(0, d.total_paise - paidPaise), status: statusOf(d.total_paise, paidPaise, !!d.voided_at), voided: !!d.voided_at,
     services: services.map((l) => l.name),
     staff: [...new Set(d.lines.map((l) => l.employee_name).filter((n): n is string => !!n))],
   };
 }
 
+/** A GST rate as typed in the invoice details: 0 to 28%. */
+function taxPercent(raw: unknown, label: string): number {
+  const tax = Number(raw ?? 0);
+  if (!Number.isFinite(tax) || tax < 0 || tax > 28) bad(`${label} must be between 0 and 28%`);
+  return Math.round(tax * 100) / 100;
+}
+
 function validateProfile(b: Partial<Record<keyof InvoiceProfile, unknown>>): InvoiceProfile {
-  const tax = Number(b.taxPercent ?? 0);
-  if (!Number.isFinite(tax) || tax < 0 || tax > 28) bad('GST must be between 0 and 28%');
   const gstin = text(b.gstin ?? '', 'GSTIN', { min: 0, max: 15 }).toUpperCase();
   if (gstin && !/^\d{2}[A-Z0-9]{13}$/.test(gstin)) bad('A GSTIN has 15 letters and numbers, starting with the state code');
   return {
@@ -66,12 +95,15 @@ function validateProfile(b: Partial<Record<keyof InvoiceProfile, unknown>>): Inv
     address: text(b.address ?? '', 'Address', { min: 0, max: 200 }),
     phone: text(b.phone ?? '', 'Phone', { min: 0, max: 40 }),
     gstin,
-    taxPercent: Math.round(tax * 100) / 100,
+    taxPercent: taxPercent(b.taxPercent, 'GST on services'),
+    serviceTaxIncluded: b.serviceTaxIncluded === true,
+    productTaxPercent: taxPercent(b.productTaxPercent, 'GST on products'),
+    productTaxIncluded: b.productTaxIncluded === undefined ? DEFAULT_PROFILE.productTaxIncluded : b.productTaxIncluded === true,
     footer: text(b.footer ?? '', 'Note at the bottom', { min: 0, max: 200 }),
   };
 }
 
-async function getProfile(env: Env): Promise<InvoiceProfile> {
+export async function getProfile(env: Env): Promise<InvoiceProfile> {
   const row = await database(env).settings.findOne({ _id: PROFILE_KEY });
   if (!row) return DEFAULT_PROFILE;
   try { return { ...DEFAULT_PROFILE, ...(JSON.parse(row.value) as Partial<InvoiceProfile>) }; } catch { return DEFAULT_PROFILE; }
@@ -172,18 +204,27 @@ invoices.get('/invoices', async (c) => {
   const today = dateInTimezone(new Date(), await getTimezone(c.env));
   const { from, to } = range(c, today);
   const db = database(c.env);
-  const rows = await db.invoices.find({ date: { $gte: from, $lte: to }, ...searchFilter(c.req.query('q')) }, { sort: { date: -1, _id: -1 } });
-  const live = rows.filter((r) => !r.voided_at);
+  const all = await db.invoices.find({ date: { $gte: from, $lte: to }, ...searchFilter(c.req.query('q')) }, { sort: { date: -1, _id: -1 } });
+  // "Due only" lists the bills still owed; the totals below always cover the whole period.
+  const dueOnly = c.req.query('status') === 'due';
+  const rows = dueOnly ? all.filter((r) => !r.voided_at && paidOf(r) < r.total_paise) : all;
+  const live = all.filter((r) => !r.voided_at);
   const staff = new Map<string, StaffSales>();
-  let servicesPaise = 0, productsPaise = 0, otherPaise = 0;
+  const methods = new Map<PaymentMethod, number>();
+  let servicesPaise = 0, productsPaise = 0, otherPaise = 0, collectedPaise = 0, duePaise = 0, dueCount = 0;
   for (const inv of live) {
+    for (const p of paymentsOf(inv)) methods.set(p.method, (methods.get(p.method) ?? 0) + p.amount_paise);
+    const paid = paidOf(inv);
+    collectedPaise += paid;
+    if (paid < inv.total_paise) { duePaise += inv.total_paise - paid; dueCount++; }
     for (const l of inv.lines) {
       if (l.kind === 'service') servicesPaise += l.amount_paise;
       else if (isProduct(l.kind)) productsPaise += l.amount_paise;
       else otherPaise += l.amount_paise;
       // Products used are not a sale, so they don't count toward anyone's figures.
-      if (l.kind === 'product' || (l.kind !== 'service' && l.employee_id === null)) continue;
-      const key = l.employee_id === null ? 'none' : String(l.employee_id);
+      if (l.kind === 'product' || (l.kind !== 'service' && l.employee_id === null && !l.employee_name)) continue;
+      // Someone not on the team (a name on a bill brought over from Dingg) is counted under their own name.
+      const key = l.employee_id === null ? `name:${l.employee_name ?? ''}` : String(l.employee_id);
       const s = staff.get(key) ?? { id: l.employee_id, name: l.employee_name ?? 'Not given', services: 0, amountPaise: 0 };
       if (l.kind === 'service') s.services += l.quantity;
       s.amountPaise += l.amount_paise;
@@ -192,12 +233,18 @@ invoices.get('/invoices', async (c) => {
   }
   const list: InvoiceList = {
     invoices: rows.slice(0, LIST_LIMIT).map(summary), from, to, today,
-    totals: { count: live.length, totalPaise: live.reduce((n, r) => n + r.total_paise, 0), servicesPaise, productsPaise, otherPaise, cancelled: rows.length - live.length },
+    totals: {
+      count: live.length, totalPaise: live.reduce((n, r) => n + r.total_paise, 0), servicesPaise, productsPaise, otherPaise,
+      cancelled: all.length - live.length, collectedPaise, duePaise, dueCount,
+      byMethod: [...methods].map(([method, amountPaise]) => ({ method, amountPaise })).sort((a, b) => b.amountPaise - a.amountPaise),
+    },
     byStaff: [...staff.values()].sort((a, b) => b.amountPaise - a.amountPaise),
   };
   c.header('Cache-Control', 'no-store');
   return c.json(list);
 });
+
+const rupeesCell = (paise: number) => (paise / 100).toFixed(2);
 
 /** One row per line, so a spreadsheet can total sales by employee, service or day. */
 invoices.get('/invoices.csv', async (c) => {
@@ -207,13 +254,21 @@ invoices.get('/invoices.csv', async (c) => {
   const db = database(c.env);
   const rows = await db.invoices.find({ date: { $gte: from, $lte: to } }, { sort: { date: 1, _id: 1 } });
   const lines = [
-    ['Invoice', 'Date', 'Branch', 'Customer', 'Phone', 'Type', 'Item', 'Category', 'Employee', 'Quantity', 'Rate (₹)', 'Amount (₹)', 'Invoice subtotal (₹)', 'Discount (₹)', 'GST (₹)', 'Invoice total (₹)', 'Payment', 'Cancelled'].join(','),
-    ...rows.flatMap((r) => r.lines.map((l, i) => [
-      r.number, r.date, r.site_name ?? '', r.customer_name, r.customer_phone, KIND[l.kind]?.label ?? l.kind, l.name, l.category,
-      l.employee_name ?? '', l.quantity, (l.price_paise / 100).toFixed(2), (l.amount_paise / 100).toFixed(2),
-      ...(i === 0 ? [(r.subtotal_paise / 100).toFixed(2), (r.discount_paise / 100).toFixed(2), (r.tax_paise / 100).toFixed(2), (r.total_paise / 100).toFixed(2)] : ['', '', '', '']),
-      PAYMENT_LABEL[r.payment], r.voided_at ? `yes: ${r.void_reason ?? ''}` : '',
-    ].map(csvCell).join(','))),
+    ['Invoice', 'Date', 'Branch', 'Customer', 'Phone', 'Type', 'Item', 'Category', 'Employee', 'Quantity', 'Rate (₹)', 'Line discount (₹)', 'Amount (₹)',
+      'Invoice subtotal (₹)', 'Discount (₹)', 'GST (₹)', 'Invoice total (₹)', 'Paid (₹)', 'Due (₹)', 'Payment', 'Status', 'Cancelled'].join(','),
+    ...rows.flatMap((r) => {
+      const paid = paidOf(r);
+      const status = STATUS_LABEL[statusOf(r.total_paise, paid, !!r.voided_at)];
+      const payments = paymentsOf(r).map((p) => `${PAYMENT_LABEL[p.method]} ${rupeesCell(p.amount_paise)}`).join('; ');
+      return r.lines.map((l, i) => [
+        r.number, r.date, r.site_name ?? '', r.customer_name, r.customer_phone, KIND[l.kind]?.label ?? l.kind, l.name, l.category,
+        l.employee_name ?? '', l.quantity, rupeesCell(l.price_paise), rupeesCell(l.discount_paise ?? 0), rupeesCell(l.amount_paise),
+        ...(i === 0
+          ? [rupeesCell(r.subtotal_paise), rupeesCell(r.discount_paise), rupeesCell(r.tax_paise), rupeesCell(r.total_paise), rupeesCell(paid), rupeesCell(Math.max(0, r.total_paise - paid)), payments, status]
+          : ['', '', '', '', '', '', '', '']),
+        r.voided_at ? `yes: ${r.void_reason ?? ''}` : '',
+      ].map(csvCell).join(','));
+    }),
   ];
   if (c.env.MONGODB_DB !== DEMO_DATABASE) {
     await audit(db, me, { action: 'invoice.export', entity: 'export', summary: `Exported ${rows.length} invoices, ${from} to ${to}`, after: { from, to, invoices: rows.length } });
@@ -227,13 +282,39 @@ invoices.get('/invoices/:id', async (c) => {
   const row = await database(c.env).invoices.findOne({ _id: idParam(c.req.param('id')) });
   if (!row) throw new HTTPException(404, { message: 'Invoice not found' });
   c.header('Cache-Control', 'no-store');
-  return c.json({ invoice: presentInvoice(row), profile: row.profile ?? await getProfile(c.env) });
+  return c.json({ invoice: presentInvoice(row), profile: { ...DEFAULT_PROFILE, ...(row.profile ?? await getProfile(c.env)) } });
 });
+
+/** An amount of money sent by the form, in whole paise. */
+function paise(raw: unknown, message: string): number {
+  const n = Number(raw ?? 0);
+  if (!Number.isSafeInteger(n) || n < 0) bad(message);
+  return n;
+}
+/** A percentage sent by the form, 0 to 100. */
+function percent(raw: unknown, message: string): number {
+  const n = Number(raw ?? 0);
+  if (!Number.isFinite(n) || n < 0 || n > 100) bad(message);
+  return Math.round(n * 100) / 100;
+}
+/** One payment as the form sends it. */
+function payment(raw: unknown, by: string, at: number): InvoicePaymentDoc {
+  const p = (raw ?? {}) as { method?: unknown; amountPaise?: unknown };
+  const method = String(p.method ?? '') as PaymentMethod;
+  if (!PAYMENT_METHODS.includes(method)) bad('Choose how the customer paid');
+  const amount = paise(p.amountPaise, 'Enter each payment in rupees');
+  if (amount === 0) bad('A payment needs an amount');
+  return { method, amount_paise: amount, at, by_name: by };
+}
+/** The method most of the bill was paid by, for older screens and exports; null while nothing is paid. */
+const mainMethod = (payments: InvoicePaymentDoc[]) =>
+  payments.reduce<InvoicePaymentDoc | null>((best, p) => (!best || p.amount_paise > best.amount_paise ? p : best), null)?.method ?? null;
 
 invoices.post('/invoices', async (c) => {
   const me = c.get('user');
   const b = await jsonBody<{
-    date: unknown; siteId: unknown; customerName: unknown; customerPhone: unknown; lines: unknown; discountPaise: unknown; expectedTaxPercent?: unknown; payment: unknown; notes: unknown;
+    date: unknown; siteId: unknown; customerName: unknown; customerPhone: unknown; lines: unknown; discountPaise: unknown; discountPercent?: unknown;
+    expectedTaxPercent?: unknown; expectedTax?: unknown; payment?: unknown; payments?: unknown; notes: unknown;
   }>(c);
   const db = database(c.env);
   const today = dateInTimezone(new Date(), await getTimezone(c.env));
@@ -251,7 +332,7 @@ invoices.post('/invoices', async (c) => {
   if (b.lines.length > MAX_LINES) bad(`An invoice can have up to ${MAX_LINES} lines`);
   const employeeIds = (b.lines as { employeeId?: unknown }[]).map((l) => (l?.employeeId === null || l?.employeeId === undefined || l?.employeeId === '' ? null : positiveId(l.employeeId)));
   const people = await byId(db.users, employeeIds);
-  const lines = (b.lines as Record<string, unknown>[]).map((l, i) => {
+  const inputs = (b.lines as Record<string, unknown>[]).map((l, i) => {
     const kind = l?.kind as LineKind;
     if (!LINE_KINDS.includes(kind)) bad('Each line is a service, a product sold or used, a package or another charge');
     const name = text(l.name, KIND[kind].label, { max: 120 });
@@ -259,28 +340,39 @@ invoices.post('/invoices', async (c) => {
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) bad(`Check the quantity of ${name}`);
     const price = Number(l.pricePaise);
     if (!Number.isSafeInteger(price) || price < 0 || price > MAX_LINE_PAISE) bad(`Check the price of ${name}`);
+    const discountPaise = paise(l.discountPaise, `Check the discount on ${name}`);
+    const discountPercent = percent(l.discountPercent, `A discount on ${name} is 0 to 100%`);
+    if (!discountPercent && discountPaise > quantity * price) bad(`The discount on ${name} is more than the line`);
     const rawEmployee = l.employeeId;
     const employeeId = employeeIds[i];
     if (rawEmployee !== null && rawEmployee !== undefined && rawEmployee !== '' && (employeeId === null || !people.has(employeeId))) bad(`Choose who did ${name} from the list`);
     if (kind === 'service' && employeeId === null) bad(`Choose who did ${name}`);
-    return {
-      kind, name, category: text(l.category ?? '', 'Category', { min: 0, max: 80 }),
-      employee_id: employeeId, employee_name: employeeId === null ? null : people.get(employeeId)!.name,
-      quantity, price_paise: price, amount_paise: Math.round(quantity * price),
-    };
+    return { kind, name, category: text(l.category ?? '', 'Category', { min: 0, max: 80 }), employeeId, quantity, pricePaise: price, discountPaise, discountPercent };
   });
 
-  const discount = Number(b.discountPaise ?? 0);
-  if (!Number.isSafeInteger(discount) || discount < 0) bad('Enter the discount in rupees');
-  const payment = String(b.payment ?? 'cash') as PaymentMethod;
-  if (!PAYMENT_METHODS.includes(payment)) bad('Choose how the customer paid');
+  const discountPaise = paise(b.discountPaise, 'Enter the discount in rupees');
+  const discountPercent = percent(b.discountPercent, 'A discount is 0 to 100%');
   const notes = text(b.notes ?? '', 'Note', { min: 0, max: 300 });
   const profile = await getProfile(c.env);
-  if (b.expectedTaxPercent !== undefined && b.expectedTaxPercent !== profile.taxPercent) {
+  if ((b.expectedTaxPercent !== undefined && b.expectedTaxPercent !== profile.taxPercent) || (b.expectedTax !== undefined && b.expectedTax !== taxKey(profile))) {
     throw new HTTPException(409, { message: 'The GST rate changed. Review the updated total before saving again.' });
   }
-  const totals = totalsOf(lines.map((l) => ({ quantity: l.quantity, pricePaise: l.price_paise })), discount, profile.taxPercent);
-  if (discount > totals.subtotalPaise) bad('The discount is more than the bill');
+  const bill = billOf(inputs, { discountPaise, discountPercent }, taxRules(profile));
+  if (!discountPercent && discountPaise > bill.subtotalPaise - bill.lineDiscountPaise) bad('The discount is more than the bill');
+
+  // Payments taken now. Older forms sent one method for the whole bill; none at all leaves the bill due.
+  const now = nowSeconds();
+  let payments: InvoicePaymentDoc[];
+  if (b.payments === undefined) {
+    const method = String(b.payment ?? 'cash') as PaymentMethod;
+    if (!PAYMENT_METHODS.includes(method)) bad('Choose how the customer paid');
+    payments = bill.totalPaise > 0 ? [{ method, amount_paise: bill.totalPaise, at: now, by_name: me.name }] : [];
+  } else {
+    if (!Array.isArray(b.payments) || b.payments.length > MAX_PAYMENTS) bad(`A bill takes up to ${MAX_PAYMENTS} payments`);
+    payments = (b.payments as unknown[]).map((p) => payment(p, me.name, now));
+  }
+  const paid = payments.reduce((n, p) => n + p.amount_paise, 0);
+  if (paid > bill.totalPaise) bad(`The payments come to ₹${(paid / 100).toLocaleString('en-IN')}, more than the bill of ₹${(bill.totalPaise / 100).toLocaleString('en-IN')}`);
 
   let siteId: number | null = b.siteId === null || b.siteId === undefined || b.siteId === '' ? null : positiveId(b.siteId);
   if (b.siteId !== null && b.siteId !== undefined && b.siteId !== '' && siteId === null) bad('Choose a branch from the list');
@@ -289,19 +381,60 @@ invoices.post('/invoices', async (c) => {
   const site = siteId === null ? null : sites.find((s) => s.id === siteId);
   if (siteId !== null && !site) bad('Choose a branch from the list');
 
+  const lines = inputs.map((l, i) => ({
+    kind: l.kind, name: l.name, category: l.category, employee_id: l.employeeId, employee_name: l.employeeId === null ? null : people.get(l.employeeId)!.name,
+    quantity: l.quantity, price_paise: l.pricePaise, amount_paise: bill.lines[i].amountPaise,
+    discount_paise: bill.lines[i].discountPaise, discount_percent: l.discountPercent,
+  }));
   // Numbered one after another within each financial year (April to March), as GST invoices are.
   const number = invoiceNumber(date, await db.nextId(`invoice:${financialYear(date)}`));
   const doc = {
     _id: AUTO, number, date, site_id: siteId, site_name: site?.name ?? null, customer_name: customerName, customer_phone: customerPhone,
-    profile, lines, subtotal_paise: totals.subtotalPaise, discount_paise: totals.discountPaise, tax_percent: profile.taxPercent,
-    tax_paise: totals.taxPaise, total_paise: totals.totalPaise, payment, notes,
-    created_by: me.id, created_by_name: me.name, created_at: nowSeconds(), voided_at: null, voided_by_name: null, void_reason: null,
+    profile, lines, subtotal_paise: bill.subtotalPaise, discount_paise: bill.discountPaise,
+    bill_discount_paise: bill.billDiscountPaise, bill_discount_percent: discountPercent,
+    tax_percent: profile.taxPercent, tax_paise: bill.taxPaise, total_paise: bill.totalPaise,
+    taxes: bill.taxes.map((t) => ({ percent: t.percent, included: t.included, taxable_paise: t.taxablePaise, tax_paise: t.taxPaise })),
+    payment: mainMethod(payments), payments, paid_paise: paid, notes,
+    created_by: me.id, created_by_name: me.name, created_at: now, voided_at: null, voided_by_name: null, void_reason: null,
   } satisfies Omit<InvoiceDoc, '_id' | 'id'> & { _id: typeof AUTO };
+  const due = bill.totalPaise - paid;
   const [{ insertedId }] = await db.batch([
     db.invoices.insertOne(doc),
-    audit(db, me, { action: 'invoice.create', entity: 'invoice', summary: `${me.name} made invoice ${number} for ${customerName}, ₹${(totals.totalPaise / 100).toLocaleString('en-IN')}`, after: { number, customer: customerName, total: totals.totalPaise } }),
+    audit(db, me, {
+      action: 'invoice.create', entity: 'invoice',
+      summary: `${me.name} made invoice ${number} for ${customerName}, ₹${(bill.totalPaise / 100).toLocaleString('en-IN')}${due > 0 ? `, ₹${(due / 100).toLocaleString('en-IN')} due` : ''}`,
+      after: { number, customer: customerName, total: bill.totalPaise, paid },
+    }),
   ]);
   return c.json({ id: insertedId, number }, 201);
+});
+
+/** Takes a payment toward a bill that still has something due, such as the rest of a part-paid bill. */
+invoices.post('/invoices/:id/payments', async (c) => {
+  const me = c.get('user');
+  const id = idParam(c.req.param('id'));
+  const db = database(c.env);
+  const row = await db.invoices.findOne({ _id: id });
+  if (!row) throw new HTTPException(404, { message: 'Invoice not found' });
+  if (row.voided_at) bad('This invoice is cancelled');
+  const p = payment(await jsonBody<{ method: unknown; amountPaise: unknown }>(c), me.name, nowSeconds());
+  const before = paymentsOf(row);
+  const paid = paidOf(row);
+  const due = row.total_paise - paid;
+  if (due <= 0) bad('This invoice is already paid');
+  if (p.amount_paise > due) bad(`Only ₹${(due / 100).toLocaleString('en-IN')} is due on this invoice`);
+  if (before.length >= MAX_PAYMENTS) bad(`A bill takes up to ${MAX_PAYMENTS} payments`);
+  const payments = [...before, p];
+  // Matches only if nobody took a payment on it in the meantime, so two people can't both collect the same due.
+  await db.batch([
+    db.invoices.updateOne({ _id: id, voided_at: null, paid_paise: row.paid_paise ?? null }, { $set: { payments, paid_paise: paid + p.amount_paise, payment: mainMethod(payments) } }).require(),
+    audit(db, me, {
+      action: 'invoice.payment', entity: 'invoice', entityId: id,
+      summary: `${me.name} took ₹${(p.amount_paise / 100).toLocaleString('en-IN')} by ${PAYMENT_LABEL[p.method]} on invoice ${row.number}`,
+      after: { method: p.method, amount: p.amount_paise, due: due - p.amount_paise },
+    }),
+  ]);
+  return c.json({ invoice: presentInvoice({ ...row, payments, paid_paise: paid + p.amount_paise, payment: mainMethod(payments) }) });
 });
 
 /** Cancels an invoice that was a mistake. It stays on record, marked cancelled, and leaves the totals. */

@@ -8,7 +8,7 @@
 /** Collections with a full history. Sign-in sessions, retry keys, counters and the logs themselves are left out. */
 export const JOURNALED: ReadonlySet<string> = new Set([
   'users', 'sites', 'settings', 'attendance', 'requests', 'tasks', 'attendance_faces', 'employee_invites',
-  'employee_pay', 'employee_goals', 'freezes', 'invoices',
+  'employee_pay', 'employee_goals', 'freezes', 'invoices', 'customers',
 ]);
 
 /**

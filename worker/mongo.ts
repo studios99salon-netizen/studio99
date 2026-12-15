@@ -86,8 +86,9 @@ const INDEXES: Record<string, IndexSpec[]> = {
   employee_pay: [{ key: { user_id: 1, month: 1 }, unique: true }],
   employee_goals: [{ key: { user_id: 1, done_at: 1, created_at: 1 } }],
   attendance_liveness: [{ key: { expires_at: 1 } }],
-  invoices: [{ key: { number: 1 }, unique: true }, { key: { date: -1, _id: -1 } }, { key: { customer_phone: 1 } }],
+  invoices: [{ key: { number: 1 }, unique: true }, { key: { date: -1, _id: -1 } }, { key: { customer_phone: 1 } }, { key: { source: 1, date: 1 } }],
   services: [{ key: { position: 1 } }],
+  customers: [{ key: { phone: 1 } }, { key: { dingg_code: 1 } }],
   messages: [{ key: { recipient_ids: 1, created_at: -1 } }, { key: { audience: 1, created_at: -1 } }, { key: { sender_id: 1, created_at: -1 } }],
   // The change journal (worker/journal.ts). Ids sort by time, so the newest come first on `_id: -1`.
   change_log: [{ key: { c: 1, doc_id: 1, _id: -1 } }, { key: { user_id: 1, _id: -1 } }, { key: { actor_id: 1, _id: -1 } }, { key: { batch: 1 } }],
@@ -96,7 +97,7 @@ const INDEXES: Record<string, IndexSpec[]> = {
 const COLLECTIONS = [
   'counters', 'users', 'sessions', 'login_failures', 'sites', 'settings', 'attendance', 'requests', 'tasks',
   'attendance_faces', 'attendance_liveness', 'audit_log', 'idempotency_keys', 'employee_invites', 'employee_pay',
-  'employee_goals', 'change_log', 'freezes', 'messages', 'invoices', 'services',
+  'employee_goals', 'change_log', 'freezes', 'messages', 'invoices', 'services', 'customers',
 ] as const;
 
 async function ensureIndexes(db: Db) {
