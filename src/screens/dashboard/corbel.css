@@ -253,7 +253,7 @@
 .inv-matches b { font-weight: 500; }
 .inv-matches button:hover, .inv-matches button:focus-visible { background: var(--cb-soft); }
 .inv-lines { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.inv-line { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(150px, 200px) 64px 100px 104px 44px; align-items: start; gap: 10px; padding: 12px; border-radius: var(--cb-radius); background: var(--cb-glass); box-shadow: inset 0 0 0 1px var(--cb-line); }
+.inv-line { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(150px, 200px) 64px 100px 88px 104px 44px; align-items: start; gap: 10px; padding: 12px; border-radius: var(--cb-radius); background: var(--cb-glass); box-shadow: inset 0 0 0 1px var(--cb-line); }
 .inv-cell { display: grid; gap: 4px; min-width: 0; }
 .inv-mini { overflow: hidden; color: var(--cb-muted); font-size: 12px; line-height: 16px; white-space: nowrap; text-overflow: ellipsis; }
 .cb .inv-line :is(input, select) { height: 44px; min-height: 44px; padding-block: 0; padding-inline: 12px; font-size: .9375rem; }
@@ -274,9 +274,9 @@
 .inv-totals .inv-total dt { color: var(--cb-text); }
 /* Narrower: the name and the remove button on the first row, the rest below. */
 @media (max-width: 1100px) {
-  .inv-line { grid-template-columns: minmax(0, 1fr) 64px 100px 96px; }
-  .inv-c-name { grid-column: 1 / 4; }
-  .inv-c-remove { grid-column: 4; grid-row: 1; }
+  .inv-line { grid-template-columns: minmax(0, 1fr) 64px 100px 88px 96px; }
+  .inv-c-name { grid-column: 1 / 5; }
+  .inv-c-remove { grid-column: 5; grid-row: 1; }
 }
 @media (max-width: 600px) {
   .inv-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; }
@@ -285,6 +285,7 @@
   .inv-c-who { grid-column: 1 / -1; }
   .inv-c-qty { grid-column: 1; }
   .inv-c-rate { grid-column: 2 / -1; }
+  .inv-c-disc { grid-column: 1 / -1; }
   .inv-c-amount { grid-column: 1 / -1; grid-auto-flow: column; align-items: center; justify-content: space-between; }
   .inv-c-amount .inv-amount { height: auto; }
 }
@@ -335,12 +336,33 @@
 .inv-add-row { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 /* Every table on the invoice shares the same columns, so they line up down the page. */
 .inv-table { table-layout: fixed; }
-.inv-table th:nth-child(1) { width: 40%; }
-.inv-table th:nth-child(2) { width: 22%; }
-.inv-table th:nth-child(3) { width: 8%; }
-.inv-table th:nth-child(4) { width: 14%; }
-.inv-table th:nth-child(5) { width: 16%; }
+.inv-table th:nth-child(1) { width: 5%; }
+.inv-table th:nth-child(2) { width: 12%; }
+.inv-table th:nth-child(3) { width: 31%; }
+.inv-table th:nth-child(4) { width: 11%; }
+.inv-table th:nth-child(5) { width: 6%; }
+.inv-table th:nth-child(6) { width: 11%; }
+.inv-table th:nth-child(7) { width: 11%; }
+.inv-table th:nth-child(8) { width: 13%; }
 .inv-table td { overflow-wrap: anywhere; }
+/* Phones keep the columns that matter to the customer: what, how many, the discount and the amount. Print keeps all eight. */
+@media screen and (max-width: 600px) {
+  .inv-table :is(th, td):is(:nth-child(2), :nth-child(4), :nth-child(6)) { display: none; }
+  .inv-table th:nth-child(1) { width: 8%; }
+  .inv-table th:nth-child(3) { width: 40%; }
+  .inv-table th:nth-child(5) { width: 10%; }
+  .inv-table th:nth-child(7) { width: 20%; }
+  .inv-table th:nth-child(8) { width: 22%; }
+}
+.inv-table .inv-who { display: block; color: var(--cb-muted); font-size: .75rem; }
+/* Payments on the bill: one row per payment, the method's name and its amount. */
+.inv-pay { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.inv-pay li { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: .875rem; }
+.inv-pay li > span { color: var(--cb-muted); }
+.inv-pay .inv-pay-amount { display: flex; align-items: center; gap: 4px; }
+.cb .inv-pay input { width: 120px; height: 40px; min-height: 40px; padding: 0 12px; font-size: .9375rem; }
+.inv-pay .icon-button { width: 44px; height: 44px; }
+.inv-totals .inv-due dd, .inv-totals .inv-due dt { color: var(--cb-down); }
 
 /*
  * Phones: one even grid for the page head and the figures, so nothing wraps into a ragged row.
