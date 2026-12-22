@@ -23,6 +23,7 @@ export interface UserDoc {
   /** The Cloudflare Email Routing rule that forwards this person's company address (worker/mail.ts), once made. */
   mail_rule_id?: string | null;
   /** What this person agreed to in onboarding (worker/consent.ts). Missing until they first go through it. */
+  usual_hours?: { start: string; end: string };
   consent?: ConsentDoc;
 }
 /** Each answer with when it was given. The change journal keeps every earlier version, which is the consent record. */

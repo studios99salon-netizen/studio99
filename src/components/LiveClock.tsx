@@ -2,10 +2,8 @@
 
 import { useEffect, useState } from 'react';
 
-const pad = (n: number) => String(n).padStart(2, '0');
-
 /** Hours and minutes only, so it re-renders once a minute (on the minute), not every second. */
-export default function LiveClock({ className = 'hero-time' }: { className?: string }) {
+export default function LiveClock({ className = 'hero-time', timeZone }: { className?: string; timeZone?: string }) {
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
     let interval = 0;
@@ -16,5 +14,6 @@ export default function LiveClock({ className = 'hero-time' }: { className?: str
     }, 60_000 - (Date.now() % 60_000) + 50);
     return () => { window.clearTimeout(timeout); window.clearInterval(interval); };
   }, []);
-  return <time className={className} aria-label="Current time" dateTime={now ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : undefined}>{now ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : '--:--'}</time>;
+  const clock = now?.toLocaleTimeString('en-GB', { timeZone, hour: '2-digit', minute: '2-digit' });
+  return <time className={className} aria-label="Current time" dateTime={clock}>{clock ?? '--:--'}</time>;
 }

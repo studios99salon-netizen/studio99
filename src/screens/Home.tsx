@@ -27,7 +27,10 @@ export default function Home({ preview = false }: { preview?: boolean }) {
   const user = preview ? previewUser : signedInUser;
   // One address for everyone: owners opening it in a browser go on to the dashboard (landing.ts).
   useEffect(() => {
-    if (!preview && signedInUser && landingFor(signedInUser) !== '/') router.replace(landingFor(signedInUser));
+    if (preview || !signedInUser) return;
+    const destination = landingFor(signedInUser);
+    if (destination === '/attendance/' && (window.location.search === '?home' || window.location.search === '?tour')) return;
+    if (destination !== '/') router.replace(destination);
   }, [preview, signedInUser, router]);
   const requests = useMyRequests(null, !preview);
   const tasks = useMyTasks(!preview);

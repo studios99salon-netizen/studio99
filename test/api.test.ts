@@ -66,6 +66,21 @@ beforeEach(async () => {
   await insertSite('Office', OFFICE.lat, OFFICE.lng, 150);
 });
 
+it('saves usual hours for this employee only and leaves salon rules intact', async () => {
+  const staff = await login('staff@studio99.test', 'staff-pass-1');
+  const admin = await login('admin@studio99.test', 'admin-pass-1');
+  const save = (start: string, end: string) => call('/api/attendance/hours', {
+    method: 'POST', body: JSON.stringify({ start, end, userId: 1 }),
+  }, staff);
+  const today = async (token: string) => (await call('/api/attendance/today', {}, token)).json() as Promise<{ rules: unknown }>;
+  const { rules } = await today(staff);
+  expect((await save('25:00', '06:00')).status).toBe(400);
+  expect((await save('09:00', '09:00')).status).toBe(400);
+  expect((await save('21:00', '06:00')).status).toBe(200);
+  expect(await today(staff)).toMatchObject({ usualHours: { start: '21:00', end: '06:00' }, rules, record: null });
+  expect(await today(admin)).toMatchObject({ usualHours: null });
+});
+
 describe('auth', () => {
   it('rejects a wrong password and accepts the right one', async () => {
     const bad = await call('/api/auth/login', { method: 'POST', body: JSON.stringify({ email: 'staff@studio99.test', password: 'nope' }) });
@@ -337,6 +352,11 @@ describe('check-in', () => {
     const leave = await post('/api/attendance/check-out', clockForm([me, me], { shiftId: String(record.id) }));
     expect(leave.status).toBe(200);
     expect(await leave.json()).toMatchObject({ record: { hasCheckoutPhoto: true } });
+    const owner = await login('admin@studio99.test', 'admin-pass-1');
+    const dashboard = await call('/api/admin/attendance', {}, owner);
+    expect(await dashboard.json()).toMatchObject({
+      present: [{ record: { id: record.id, checkedInAt: expect.any(Number), checkedOutAt: expect.any(Number) } }],
+    });
   });
 
   it('a server face reference does not count as a phone face scan', async () => {

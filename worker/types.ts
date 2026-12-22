@@ -5,6 +5,7 @@ export type Role = 'admin' | 'staff';
 export type AccessLevel = 'admin' | 'manager' | 'staff';
 
 export interface SessionUser {
+  usualHours?: { start: string; end: string };
   id: number;
   email: string;
   /** Their sign-in name; null for someone who signs in with their email. */
