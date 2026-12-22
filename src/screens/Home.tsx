@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../auth';
-import { landingFor } from '../landing';
+import { goTo, landingFor } from '../landing';
 import { todayLocal } from '../format';
 import TaskCards from '../components/TaskCards';
 import { RequestGridSkeleton } from '../components/Skeleton';
@@ -30,7 +30,7 @@ export default function Home({ preview = false }: { preview?: boolean }) {
     if (preview || !signedInUser) return;
     const destination = landingFor(signedInUser);
     if (destination === '/attendance/' && (window.location.search === '?home' || window.location.search === '?tour')) return;
-    if (destination !== '/') router.replace(destination);
+    if (destination !== '/') goTo(destination, router.replace);
   }, [preview, signedInUser, router]);
   const requests = useMyRequests(null, !preview);
   const tasks = useMyTasks(!preview);

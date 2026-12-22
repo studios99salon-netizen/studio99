@@ -2,7 +2,7 @@
 
 ## Current direction (November 2026): editorial register
 
-The root README defines the [design principles](../README.md#design-principles) for new features. The shared tokens live in [the stylesheet](../src/styles.css).
+The root README defines the [design principles](../README.md#design-principles) for new features. The app's tokens live in [its stylesheet](../src/styles.css); the dashboard has [its own](../src/screens/dashboard/dashboard.css).
 
 The attendance clock uses three blue states. Clock-in `01 (CI)` uses deep blue with white text, at work `02 (AW)` uses sky blue with navy text, and day complete `03 (DC)` uses a navy-to-night gradient. Home groups request counts and open tasks under labeled hairlines. The white dock and active deep-blue pill carry across both themes.
 

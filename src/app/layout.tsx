@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import Providers from '../components/Providers';
 import { themeScript } from '../theme-script';
-import '../generated.css';
 
 export const metadata: Metadata = {
   title: 'Studio99 Attendance',

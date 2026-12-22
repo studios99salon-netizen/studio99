@@ -21,7 +21,7 @@
     "db:restore-check": "node scripts/restore-check.mjs",
     "dev:web": "next dev --turbopack --hostname 127.0.0.1 --port 5173",
     "typecheck": "next typegen && tsc --noEmit && tsc -p tsconfig.worker.json",
-    "styles": "tailwindcss -i src/styles.css -o src/generated.css --minify",
+    "styles": "tailwindcss -i src/styles.css -o src/generated.css --minify && tailwindcss -i src/screens/dashboard/dashboard.css -o src/dashboard.generated.css --minify",
     "predev:web": "node scripts/copy-mediapipe.mjs && node scripts/copy-dotlottie.mjs && npm run styles",
     "test:performance": "node --experimental-strip-types --test test/*.test.mjs",
     "db:copy-from-d1": "node scripts/copy-d1-to-mongo.mjs",

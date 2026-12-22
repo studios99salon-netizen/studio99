@@ -8,7 +8,7 @@ import Onboarding from '../components/Onboarding';
 import { ApiError } from '../api';
 import { useAuth } from '../auth';
 import Wordmark from '../components/Wordmark';
-import { landingFor } from '../landing';
+import { goTo, landingFor } from '../landing';
 import FlashText from '../motion/FlashText';
 import { useReveal } from '../motion/useReveal';
 
@@ -16,7 +16,7 @@ const DemoAttendance = dynamic(() => import('./CheckIn'), { ssr: false });
 
 /**
  * The one sign-in for everyone: staff, branch managers and the owner. New staff can join with an owner-issued branch code.
- * After signing in, each person lands where they work (see landing.ts). It uses the dashboard's warm look.
+ * After signing in, each person lands where they work (see landing.ts).
  */
 export default function Login() {
   const { user, login } = useAuth();
@@ -39,7 +39,7 @@ export default function Login() {
   const submitting = useRef(false);
   const fields = useReveal({ items: true, delay: 0.3 });
 
-  useEffect(() => { if (user) router.replace(landingFor(user)); }, [user, router]);
+  useEffect(() => { if (user) goTo(landingFor(user), router.replace); }, [user, router]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();

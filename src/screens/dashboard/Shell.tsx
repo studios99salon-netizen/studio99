@@ -82,7 +82,7 @@ function OwnerOnly({ name, manager, onSignOut }: { name: string; manager: boolea
     <p className="muted">{manager
       ? `${name}, your branch’s attendance, requests, tasks and messages are in the attendance app, where you also clock in.`
       : `${name}, your account is a staff account. Clock in, see your hours and your targets in the attendance app.`}</p>
-    <div className="db-staff-actions"><Link className="btn primary compact" href="/">Open the attendance app</Link><button className="btn secondary compact" onClick={onSignOut}>Sign out</button></div>
+    <div className="db-staff-actions"><a className="btn primary compact" href="/">Open the attendance app</a><button className="btn secondary compact" onClick={onSignOut}>Sign out</button></div>
   </div></div>;
 }
 
@@ -111,8 +111,8 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
   const onboarding = useOnboardingGate(user);
 
   useEffect(() => {
-    if (!onLogin && !loading && !user) router.replace(LOGIN);
-  }, [onLogin, loading, user, router]);
+    if (!onLogin && !loading && !user) window.location.replace(LOGIN);
+  }, [onLogin, loading, user]);
 
   if (onLogin) return <Canvas>{children}</Canvas>;
   if (loading || !user) return <Canvas><ShellSkeleton /></Canvas>;
