@@ -12,7 +12,7 @@ import dynamic from 'next/dynamic';
 import type { GeoFix } from '../components/CameraCapture';
 import type { FaceCaptureResult } from '../components/LiveFaceCapture';
 import { loadFaceDetector, loadFaceLandmarker } from '../face';
-import { formatClock, formatDuration, formatTime, todayLocal } from '../format';
+import { formatClock, formatDay, formatDuration, formatTime, todayLocal } from '../format';
 import UsualHours from '../components/UsualHours';
 import TodayTimes from '../components/TodayTimes';
 import LiveClock from '../components/LiveClock';
@@ -263,7 +263,7 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
 
   const record = today?.record;
   const finished = !!record?.checkedOutAt;
-  const dateLabel = new Date(`${today?.date ?? (preview ? '2026-01-26' : todayLocal())}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const dateLabel = formatDay(today?.date ?? todayLocal());
   const rules = liveToday?.rules;
   const timeZone = liveToday?.timezone;
   const hours = liveToday?.usualHours;
@@ -274,7 +274,7 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
   return (
     <div className="attendance-page">
       <PageHeader title="Attendance" action={demo ? <button className="text-button" onClick={() => { clearDemo(); demo.endDemo(); }}>End demo</button> : <Link className="text-button" href={preview ? '/preview/history' : '/history'}>History</Link>} />
-      {demo && <p className="page-intro">Employee demo · {demo.name} · {demo.start}–{demo.end}</p>}
+      {demo && <p className="demo-identity"><span>{demo.name}</span><span>{demo.start}–{demo.end}</span></p>}
       {!demo && !preview && accessOf(user) !== 'staff' && <Link className="link-arrow" href="/admin/">Team attendance</Link>}
       {setup ? schedule : <>
       <section className="clock-panel" data-state={today ? (finished ? 'done' : record ? 'in' : optedOut ? 'off' : 'out') : undefined} aria-busy={!today && !loadError}>
@@ -288,8 +288,7 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
             : <>Not clocked in yet<span className="muted">{hours ? 'Look at the camera at your work location' : rules ? `Shift ${formatClock(rules.shiftStart)}–${formatClock(rules.shiftEnd)} · clock in at your work location` : 'Take a selfie at your work location to clock in'}</span></>}
         </p>
         {record && <DayStatusTags record={record} />}
-        {!today ? null
-          : finished ? <button className="btn secondary block" disabled><Icon name="check" size={20} />Day complete</button>
+        {!today || finished ? null
           : optedOut ? <Link className="link-arrow" href="/settings/privacy">Change in Privacy</Link>
           : <button className="btn primary block" onClick={start}><Icon name="camera" size={20} />{needsScan ? (record ? 'Save face and clock out' : 'Save face and clock in') : record ? 'Clock out' : 'Clock in'}</button>}
       </section>
@@ -302,7 +301,7 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
           : <SelfieReceipt path={preview ? undefined : `/api/attendance/photo/${record.id}`} title="Check-in saved" detail={preview ? 'Sample attendance' : `${record.siteName ?? 'Work location'} · ${record.distanceM} m away`} />)}
         {!demo && record?.hasCheckoutPhoto && <SelfieReceipt path={preview ? undefined : `/api/attendance/photo/${record.id}?kind=checkout`} title="Check-out saved" detail={preview ? 'Sample attendance' : formatTime(record.checkedOutAt!, timeZone)} />}
         <div className="attendance-today"><span className="eyebrow">Today</span><TodayTimes record={record} timeZone={timeZone} /></div>
-        {demo ? <p className="muted small">This demo checks your face and GPS on this phone. It skips the branch boundary. End demo to erase your scan and times.</p> : <AttendanceLog preview={preview} />}
+        {demo ? <p className="demo-note muted small">Demo only. Face and GPS checks run on this phone without a branch boundary. End demo to erase your scan and times.</p> : <AttendanceLog preview={preview} />}
       </>}
       {capture && <Dialog label={capture.enroll ? 'Face scan' : capture.action === 'out' ? 'Face check to clock out' : 'Face check to clock in'} className="camera-dialog" onClose={cancel} dismissible={!busy}>
         {basic

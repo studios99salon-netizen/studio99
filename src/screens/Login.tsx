@@ -30,6 +30,7 @@ export default function Login() {
     setSignup(null);
     window.scrollTo(0, 0);
   };
+  useEffect(() => { window.scrollTo(0, 0); }, [signup, profile, allowed]);
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -64,9 +65,9 @@ export default function Login() {
       <button className="btn primary" onClick={() => setAllowed(null)}>Review choices</button>
       <button className="text-button" onClick={endDemo}>End demo</button>
     </div></main>;
-    return <main className="content"><DemoAttendance demo={{ ...profile, endDemo }} /></main>;
+    return <main className="content demo-content"><DemoAttendance demo={{ ...profile, endDemo }} /></main>;
   }
-  return <div data-theme="light" className="cb min-h-[100dvh] w-full min-w-0">
+  return <div data-theme="light" className="employee-login">
     <div className="db-login-screen">
       <div className="db-login">
         <section className="db-login-brand">

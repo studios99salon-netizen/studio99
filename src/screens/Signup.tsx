@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { api, setToken, type User } from '../api';
 import { useAuth } from '../auth';
 import { AGE_RANGE, GENDERS } from '../employee-details';
@@ -9,6 +9,7 @@ export type DemoProfile = { name: string; username: string; start: string; end: 
 export default function Signup({ onBack, onDemo }: { onBack: () => void; onDemo?: (profile: DemoProfile) => void }) {
   const { applyUser } = useAuth();
   const [details, setDetails] = useState(false);
+  useEffect(() => { window.scrollTo(0, 0); }, [details]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -35,9 +36,9 @@ export default function Signup({ onBack, onDemo }: { onBack: () => void; onDemo?
     }
   };
   return <section className="db-login-form">
-    {onDemo && <p className="eyebrow">Employee demo</p>}
+    <div className="signup-step"><span>{onDemo ? 'Employee demo' : 'Join Studio 99'}</span><span>Step {details ? 2 : 1} of 2</span></div>
     <h1>{details ? 'Your details' : 'Create account'}</h1>
-    <p className="muted">{details ? 'Enter your usual hours in salon time. You’ll clock in and out each day.' : onDemo ? 'Use the sample login or enter test details. Nothing is sent to your team.' : 'Ask your owner for a one-time branch code and choose your own login.'}</p>
+    <p className="muted">{details ? 'Enter your usual hours in salon time.' : onDemo ? 'Use the sample login to try attendance. Your team won’t see any demo data.' : 'Ask your owner for a one-time branch code and choose your own login.'}</p>
     <form onSubmit={submit}>
       <div hidden={details}><div className="dialog-form">
         <label>Branch code<input name="code" defaultValue={onDemo ? "DEMO" : ""} readOnly={!!onDemo} required autoComplete="off" autoCapitalize="characters" maxLength={32} placeholder="XXXX XXXX XXXX" /></label>
@@ -46,7 +47,7 @@ export default function Signup({ onBack, onDemo }: { onBack: () => void; onDemo?
       </div></div>
       <div hidden={!details}><div className="dialog-form">
         <label>Full name<input name="name" autoComplete="name" required={details} maxLength={100} /></label>
-        <div className="when-fields two">
+        <div className="when-fields two personal-fields">
           <label>Age<input type="number" name="age" inputMode="numeric" required={details} min={AGE_RANGE.min} max={AGE_RANGE.max} /></label>
           <label>Gender<select name="gender" required={details}><option value="">Choose</option>{GENDERS.map(g => <option key={g.value} value={g.value}>{g.label}</option>)}</select></label>
         </div>

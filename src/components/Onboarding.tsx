@@ -148,11 +148,11 @@ export default function Onboarding({ surface, onDone, demoUser, onExit }: {
 
   return <div className="onboard-screen" data-surface={surface}>
     <main className="onboard" key={step}>
-      {demoUser && <p className="muted small">Employee demo · Choices and face data stay on this phone until you end the demo. The camera and location are real.</p>}
+      {demoUser && <p className="onboard-demo muted small">Employee demo · Real camera and GPS. Your demo data stays on this phone until you end the demo.</p>}
       <Progress index={index} total={steps.length} />
 
       {step === 'terms' && <>
-        <FlashText as="h1" text="Agree to Studio99’s terms and policies" />
+        <FlashText as="h1" text="Terms and policies" />
         <div className="onboard-body">
           <p>Studio99 Attendance records your working time{contact?.studio ? ` at ${contact.studio}` : ''}. Your data is handled under India’s Digital Personal Data Protection Act, 2023.</p>
           <p>By tapping <b>I agree</b>, you confirm you are 18 or older and agree to the <DocLink doc="terms" open={setDoc} />, <DocLink doc="privacy" open={setDoc} /> and <DocLink doc="policies" open={setDoc} />{team && <>, and, because you can see other people’s records, the <DocLink doc="team" open={setDoc} /></>}.</p>
@@ -167,28 +167,29 @@ export default function Onboarding({ surface, onDone, demoUser, onExit }: {
       </>}
 
       {step === 'choices' && <>
-        <FlashText as="h1" text="Review how the app works for you" />
+        <FlashText as="h1" text="Face and location" />
         <ul className="onboard-rows">
           <Choice name="face" icon="scan" title="Face check" value={face} onChange={setFace}>
-            Your face is matched to your face scan each time you clock in, so no one can clock in for you. The scan is kept only while this is allowed.
+            {demoUser ? 'Scan your face at clock-in and match it at clock-out.' : 'Your face is matched to your face scan each time you clock in, so no one can clock in for you. The scan is kept only while this is allowed.'}
           </Choice>
           <Choice name="location" icon="pin" title="Location" value={location} onChange={setLocation}>
-            Read only for the few seconds you clock in or out, to check you are at your branch. Never tracked in the background.
+            {demoUser ? 'Try GPS when clocking in and out. The demo works away from the branch.' : 'Read only for the few seconds you clock in or out, to check you are at your branch. Never tracked in the background.'}
           </Choice>
-          <li className="onboard-row">
+          {!demoUser && <li className="onboard-row">
             <Icon name="clipboard" size={22} />
             <div>
               <h3>Records for your job</h3>
               <p>Your hours, pay, targets, requests, devices and a history of changes. These are part of your employment, so they are kept either way. <button type="button" className="text-link" onClick={() => setDoc('privacy')}>Learn more</button></p>
             </div>
-          </li>
+          </li>}
         </ul>
         <div className="onboard-actions">
           {(face === false || location === false) && <p className="onboard-note" role="status">You won’t be able to clock in from the app. Your manager will add your attendance by hand instead.</p>}
           {error && <p className="error" role="alert">{error}</p>}
-          {demoUser ? footer : <p className="small muted">You can change these at any time in Profile → Privacy.</p>}
+          {!demoUser && <p className="small muted">You can change these at any time in Profile → Privacy.</p>}
           <button className="btn primary big" disabled={!!busy || face === null || location === null} onClick={() => void choose()}>{busy ?? 'Next'}</button>
           {face === null || location === null ? <p className="small muted">Choose Allow or Don’t allow for each to continue.</p> : null}
+          {demoUser && footer}
         </div>
       </>}
 
