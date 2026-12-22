@@ -8,8 +8,8 @@ import Dialog from '../../components/Dialog';
 import Icon from '../../components/Icon';
 import { PAYMENT_LABEL, STATUS_LABEL, money, paiseFrom, readPriceList, serviceRows, type InvoiceList, type InvoiceProfile, type Service } from '../../invoices';
 import { readSpreadsheet } from '../../spreadsheet';
-import DinggImportDialog from './DinggImport';
-import { DashHeader, PersonCell, Section, StatRow, quantity, rupees } from './parts';
+import { DownloadIcon } from './icons';
+import { quantity, rupees } from './parts';
 
 export const INVOICES = '/dashboard/invoices/';
 export const invoiceHref = (id: number) => `${INVOICES}view/?id=${id}`;
@@ -30,7 +30,6 @@ export default function Invoices() {
   const [preset, setPreset] = useState<Preset>('month');
   const [query, setQuery] = useState('');
   const [dueOnly, setDueOnly] = useState(false);
-  const [dialog, setDialog] = useState<'prices' | 'details' | 'dingg' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const params = new URLSearchParams({ ...(range ?? {}), ...(query.trim() ? { q: query.trim() } : {}), ...(dueOnly ? { status: 'due' } : {}) }).toString();
@@ -62,90 +61,65 @@ export default function Invoices() {
   const period = data ? (data.from === data.to ? shortDate(data.from) : `${shortDate(data.from)} to ${shortDate(data.to)}`) : '';
 
   return <div className="db-page">
-    <DashHeader eyebrow={period || 'Invoices'} title="Invoices">
-      <button className="link" onClick={() => setDialog('prices')}>Price list</button>
-      <button className="link" onClick={() => setDialog('details')}>Invoice details</button>
-      <button className="link" onClick={() => setDialog('dingg')}>Import from Dingg</button>
-      <button className="btn secondary compact" onClick={() => void exportCsv()} disabled={!data || exporting}><Icon name="doc" size={16} />{exporting ? 'Preparing…' : 'Export CSV'}</button>
-      <Link className="btn primary compact" href={NEW_INVOICE}><Icon name="plus" size={16} />New invoice</Link>
-    </DashHeader>
-
-    {notice && <p className="notice" role="status">{notice}</p>}
-    {error && <div className="error" role="alert">{error.message}<button className="link" onClick={() => void mutate()}>Try again</button></div>}
-
-    <StatRow label="Sales in this period" stats={[
-      { label: 'Sales', value: t ? rupees(t.totalPaise) : '—' },
-      { label: 'Invoices', value: t ? quantity.format(t.count) : '—' },
-      { label: 'Average bill', value: t?.count ? rupees(Math.round(t.totalPaise / t.count)) : '—' },
-      { label: 'Services', value: t ? rupees(t.servicesPaise) : '—', note: 'Before discount' },
-      { label: 'Products', value: t ? rupees(t.productsPaise) : '—', note: 'Before discount' },
-      { label: 'Packages and other', value: t ? rupees(t.otherPaise ?? 0) : '—', note: 'Before discount' },
-    ]} />
-    <StatRow label="Payments in this period" stats={[
-      { label: 'Collected', value: t ? rupees(t.collectedPaise) : '—' },
-      { label: 'Due', value: t ? rupees(t.duePaise) : '—', note: t?.dueCount ? `On ${quantity.format(t.dueCount)} ${t.dueCount === 1 ? 'invoice' : 'invoices'}` : undefined, tone: t?.duePaise ? 'bad' as const : undefined },
-      ...(t?.byMethod ?? []).slice(0, 4).map((m) => ({ label: PAYMENT_LABEL[m.method], value: rupees(m.amountPaise) })),
-    ]} />
-
-    <div className="db-toolbar">
-      <div className="db-filters" role="group" aria-label="Period">
-        {([['today', 'Today'], ['yesterday', 'Yesterday'], ['month', 'This month'], ['custom', 'Choose dates']] as const).map(([value, label]) =>
-          <button key={value} className={preset === value ? 'active' : ''} aria-pressed={preset === value} onClick={() => choose(value)}>{label}</button>)}
+    <h1 className="sr-only">Previous invoices</h1>
+    <div className="cb-pane dg-card">
+      <div className="dg-toolbar">
+        <label className="db-search dg-search"><span className="sr-only">Search invoices</span><input type="search" placeholder="Search by name, mobile or invoice no." value={query} onChange={(e) => setQuery(e.target.value)} /></label>
+        <select className="db-select" aria-label="Period" value={preset} onChange={(e) => choose(e.target.value as Preset)}>
+          <option value="today">Today</option><option value="yesterday">Yesterday</option><option value="month">This month</option><option value="custom">Custom range</option>
+        </select>
+        <select className="db-select" aria-label="Show" value={dueOnly ? 'due' : 'all'} onChange={(e) => setDueOnly(e.target.value === 'due')}>
+          <option value="all">All invoices</option><option value="due">Due only</option>
+        </select>
+        <button className="dg-export dg-end" onClick={() => void exportCsv()} disabled={!data || exporting}><DownloadIcon size={13} />{exporting ? 'Preparing…' : 'Export'}</button>
       </div>
       {preset === 'custom' && data && <div className="when-fields two inv-range">
         <label>From<input type="date" value={data.from} max={data.to} onChange={(e) => e.target.value && setRange({ from: e.target.value, to: data.to })} /></label>
         <label>To<input type="date" value={data.to} min={data.from} max={today} onChange={(e) => e.target.value && setRange({ from: data.from, to: e.target.value })} /></label>
       </div>}
-      <div className="db-filters" role="group" aria-label="Show">
-        <button className={dueOnly ? '' : 'active'} aria-pressed={!dueOnly} onClick={() => setDueOnly(false)}>All</button>
-        <button className={dueOnly ? 'active' : ''} aria-pressed={dueOnly} onClick={() => setDueOnly(true)}>Due only</button>
+      {notice && <p className="notice" role="status">{notice}</p>}
+      {error && <div className="error" role="alert">{error.message}<button className="link" onClick={() => void mutate()}>Try again</button></div>}
+
+      <dl className="dg-tiles" aria-label={`Totals, ${period}`}>
+        {[
+          ['Invoice total', t && rupees(t.totalPaise)], ['Collection', t && rupees(t.collectedPaise)], ['Due', t && rupees(t.duePaise)],
+          ...(t?.byMethod ?? []).map((m) => [PAYMENT_LABEL[m.method], rupees(m.amountPaise)]),
+        ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? '—'}</dd></div>)}
+        <div className="plain"><dt>Bills</dt><dd>{t ? quantity.format(t.count) : '—'}</dd></div>
+        <div className="plain"><dt>Cancelled</dt><dd>{t ? quantity.format(t.cancelled) : '—'}</dd></div>
+      </dl>
+
+      <div className="db-table-wrap" aria-busy={isLoading}>
+        <table className="db-table db-stack">
+          <caption className="sr-only">Invoices, {period}</caption>
+          <thead><tr>
+            <th scope="col">Invoice no.</th><th scope="col">Date</th><th scope="col">Client</th><th scope="col">Mobile</th><th scope="col">Items</th>
+            <th scope="col" className="num">Total</th><th scope="col" className="num">Current due</th><th scope="col">Payment</th><th scope="col">Status</th>
+          </tr></thead>
+          <tbody>
+            {!data && !error && Array.from({ length: 5 }, (_, i) => <tr key={i} aria-hidden="true"><td colSpan={9}><span className="skeleton sk-line" style={{ width: `${70 - i * 8}%` }} /></td></tr>)}
+            {data?.invoices.map((inv) => <tr key={inv.id} className={inv.voided ? 'inactive' : ''}>
+              <th scope="row" className="dg-number"><Link className="link inline" href={invoiceHref(inv.id)}>{inv.number}</Link></th>
+              <td data-label="Date">{shortDate(inv.date)}</td>
+              <td data-label="Client">{inv.customerName}</td>
+              <td data-label="Mobile">{inv.customerPhone || '—'}</td>
+              <td data-label="Items" className="db-wide inv-cell-wrap">{inv.services.slice(0, 2).join(', ')}{inv.services.length > 2 && <span className="muted"> +{inv.services.length - 2} more</span>}</td>
+              <td data-label="Total" className="num">{inv.voided ? <s className="muted">{money(inv.totalPaise)}</s> : money(inv.totalPaise)}</td>
+              <td data-label="Current due" className="num">{money(inv.voided ? 0 : inv.duePaise)}</td>
+              <td data-label="Payment">{inv.payments.map((m) => PAYMENT_LABEL[m]).join(' + ') || '—'}</td>
+              <td data-label="Status"><span className={`pill ${inv.status === 'paid' ? 'green' : inv.status === 'part' ? '' : 'red'}`}>{STATUS_LABEL[inv.status]}</span></td>
+            </tr>)}
+          </tbody>
+        </table>
+        {data && data.invoices.length === 0 && <p className="dg-empty">{dueOnly ? 'Nothing is due on invoices in this period.' : query ? 'No invoice matches this search.' : 'No invoices in this period yet.'}</p>}
+        {data && t && t.count + t.cancelled > data.invoices.length && <p className="small muted db-hint">Showing the latest {data.invoices.length}. Export has every invoice in the period.</p>}
       </div>
-      <label className="db-search"><span className="sr-only">Search invoices</span><input type="search" placeholder="Search by customer, phone or number" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
     </div>
-
-    <div className="db-table-wrap" aria-busy={isLoading}>
-      <table className="db-table db-stack">
-        <caption className="sr-only">Invoices, {period}</caption>
-        <thead><tr>
-          <th scope="col">Customer</th><th scope="col">Invoice</th><th scope="col">Date</th><th scope="col">Items</th>
-          <th scope="col">Done by</th><th scope="col">Payment</th><th scope="col" className="num">Total</th>
-        </tr></thead>
-        <tbody>
-          {!data && !error && Array.from({ length: 5 }, (_, i) => <tr key={i} aria-hidden="true"><td colSpan={7}><span className="skeleton sk-line" style={{ width: `${70 - i * 8}%` }} /></td></tr>)}
-          {data?.invoices.map((inv) => <tr key={inv.id} className={inv.voided ? 'inactive' : ''}>
-            <th scope="row"><Link className="db-row-button" href={invoiceHref(inv.id)}><PersonCell person={{ name: inv.customerName }} meta={inv.customerPhone || 'No phone'} /></Link></th>
-            <td data-label="Invoice" className="db-span2"><Link className="link inline" href={invoiceHref(inv.id)}>{inv.number}</Link>{inv.status !== 'paid' && <> <span className={`pill ${inv.status === 'part' ? '' : 'red'}`}>{STATUS_LABEL[inv.status]}</span></>}</td>
-            <td data-label="Date">{shortDate(inv.date)}</td>
-            <td data-label="Items" className="db-wide inv-cell-wrap">{inv.services.slice(0, 2).join(', ')}{inv.services.length > 2 && <span className="muted"> +{inv.services.length - 2} more</span>}</td>
-            <td data-label="Done by" className="db-wide inv-cell-wrap">{inv.staff.join(', ') || <span className="muted db-dash">—</span>}</td>
-            <td data-label="Payment">{inv.payments.map((m) => PAYMENT_LABEL[m]).join(' + ') || <span className="muted">Not paid</span>}{!inv.voided && inv.duePaise > 0 && inv.paidPaise > 0 && <span className="muted small"> · {money(inv.duePaise)} due</span>}</td>
-            <td data-label="Total" className="num">{inv.voided ? <s className="muted">{money(inv.totalPaise)}</s> : money(inv.totalPaise)}</td>
-          </tr>)}
-        </tbody>
-      </table>
-      {data && data.invoices.length === 0 && <p className="muted db-empty">{dueOnly ? 'Nothing is due on invoices in this period.' : query ? 'No invoice matches this search.' : 'No invoices in this period yet. Make one with New invoice.'}</p>}
-      {data && t && t.count + t.cancelled > data.invoices.length && <p className="small muted db-hint">Showing the latest {data.invoices.length}. Export CSV has every invoice in the period.</p>}
-    </div>
-
-    {data && data.byStaff.length > 0 && <Section label="Sales by employee" count={data.byStaff.length}>
-      <div className="db-table-wrap"><table className="db-table db-stack">
-        <caption className="sr-only">Services done and items sold by each employee, {period}</caption>
-        <thead><tr><th scope="col">Employee</th><th scope="col" className="num">Services done</th><th scope="col" className="num">Amount, services and sales</th></tr></thead>
-        <tbody>{data.byStaff.map((s) => <tr key={s.id ?? 'none'}>
-          <th scope="row"><PersonCell person={{ name: s.name }} /></th>
-          <td data-label="Services done" className="num">{quantity.format(s.services)}</td><td data-label="Amount" className="num">{rupees(s.amountPaise)}</td>
-        </tr>)}</tbody>
-      </table></div>
-    </Section>}
-
-    {dialog === 'prices' && <PriceListDialog onClose={() => setDialog(null)} onSaved={(m) => { setDialog(null); setNotice(m); }} />}
-    {dialog === 'dingg' && <DinggImportDialog onClose={() => setDialog(null)} onDone={(m) => { setDialog(null); setNotice(m); void mutate(); }} />}
-    {dialog === 'details' && <ProfileDialog onClose={() => setDialog(null)} onSaved={() => { setDialog(null); setNotice('Invoice details saved. New invoices use them.'); }} />}
   </div>;
 }
 
 /** The services the invoice form offers, with their prices. The owner replaces it by importing their sheet. */
-function PriceListDialog({ onClose, onSaved }: { onClose: () => void; onSaved: (message: string) => void }) {
+export function PriceListDialog({ onClose, onSaved }: { onClose: () => void; onSaved: (message: string) => void }) {
   const { data, error } = useSWR<{ services: Service[]; custom: boolean }, ApiError>('/api/admin/services');
   const [pending, setPending] = useState<{ services: Service[]; skipped: number; file: string } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -202,7 +176,7 @@ function PriceListDialog({ onClose, onSaved }: { onClose: () => void; onSaved: (
 }
 
 /** The salon's name, address, phone, GSTIN and GST rate, printed on every invoice. */
-function ProfileDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+export function ProfileDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const { data, error } = useSWR<{ profile: InvoiceProfile }, ApiError>('/api/admin/invoice-profile');
   return <Dialog label="Invoice details" onClose={onClose}>
     {data ? <ProfileForm profile={data.profile} onClose={onClose} onSaved={onSaved} />

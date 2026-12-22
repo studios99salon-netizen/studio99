@@ -14,6 +14,9 @@
  * curve and one short duration for every movement, only opacity and transform animated, native scrolling, and pages
  * that crossfade under a still header and dock (the view transition at the end of this file).
  *
+ * Since December 2026 the frame, page layouts and colours follow Dingg, the billing app the salon already knows, at the
+ * owner's request: amber primary buttons, a menu down the left, tabs above the page (the `.dg-` rules at the end).
+ *
  * Tokens live on `.cb`; a tile re-points the tokens its contents read. Light theme only. Component classes sit in the
  * components layer so utilities win.
  */
@@ -22,20 +25,20 @@
   --cb-ease: cubic-bezier(.16, 1, .3, 1); --cb-dur: .26s; --cb-dur-fast: .16s;
   --default-transition-timing-function: var(--cb-ease); --default-transition-duration: var(--cb-dur-fast);
   /* Surfaces are solid and warm: the "glass" names stay so existing pages keep reading them, but nothing is translucent. */
-  --cb-bg: #f4f3ef;
-  --cb-glass: #fcfcfb; --cb-glass-2: #fcfcfb; --cb-glass-3: #f2f1ed; --cb-rim: rgba(17,17,16,.09);
+  --cb-bg: #f8f9fa;
+  --cb-glass: #fff; --cb-glass-2: #fff; --cb-glass-3: #f1f3f5; --cb-rim: rgba(17,17,16,.09);
   /* Ink at 7%: the one soft fill, for selected tabs and segments, avatars and quiet chips. */
   --cb-soft: rgba(17,17,16,.07);
-  --cb-radius: 12px; --cb-radius-sm: 8px; --cb-radius-xs: 5px;
-  --cb-float: #fcfcfb; --cb-surface: #fcfcfb; --cb-surface-2: #f2f1ed;
+  --cb-radius: 8px; --cb-radius-sm: 6px; --cb-radius-xs: 5px;
+  --cb-float: #fcfcfb; --cb-surface: #fcfcfb; --cb-surface-2: #f1f3f5;
   --cb-well: rgba(17,17,16,.05); --cb-line: rgba(17,17,16,.09); --cb-line-2: rgba(17,17,16,.18);
   /* Panes sit flat on the canvas. Floating things (the dock, tooltips, dialogs) get a faint wide blur plus a tight
      contact shadow. */
   --cb-shadow: 0 0 #0000;
   --cb-shadow-pop: 0 10px 32px rgba(17,17,16,.08), 0 1px 5px rgba(17,17,16,.03), 0 0 0 1px rgba(17,17,16,.06);
-  --cb-text: #111110; --cb-muted: #5e5e5e; --cb-faint: #6b6b68;
+  --cb-text: #212529; --cb-muted: #5c636a; --cb-faint: #6b6b68;
   --cb-primary: #111110; --cb-primary-2: #8a8984; --cb-primary-ink: #111110; --cb-primary-soft: #e8e7e2;
-  --cb-pill: #111110; --cb-on-pill: #fcfcfb; --cb-dock: #fcfcfb; --cb-on-dock: #5e5e5e;
+  --cb-pill: #f2a93b; --cb-on-pill: #212529; --cb-dock: #fcfcfb; --cb-on-dock: #5e5e5e;
   /* Chart series: ink for the figure that matters, then greys light enough to sit behind it. */
   --cb-c1: #111110; --cb-c2: #cfcec8; --cb-c3: #5e5e5e; --cb-c4: #9a9993; --cb-c5: #e3e2dd;
   --cb-hatch: rgba(17,17,16,.15); --cb-hatch-bg: rgba(17,17,16,.03);
@@ -46,7 +49,7 @@
   --bg: var(--cb-bg); --surface: var(--cb-glass-2); --surface-raised: var(--cb-float); --text: var(--cb-text);
   --ink-rgb: 17 17 16; --muted: var(--cb-muted); --faint: var(--cb-faint);
   --accent: var(--cb-primary); --accent-text: var(--cb-text); --accent-soft: var(--cb-soft);
-  --primary: var(--cb-pill); --primary-hover: #2b2b29; --on-primary: var(--cb-on-pill); --strong: var(--cb-pill); --on-strong: var(--cb-on-pill);
+  --primary: var(--cb-pill); --primary-hover: #e0962a; --on-primary: var(--cb-on-pill); --strong: var(--cb-pill); --on-strong: var(--cb-on-pill);
   /* The brand blues are re-pointed too, so shared pieces that name them (the tour, onboarding, heading reveals) follow
      the dashboard. Only the wordmark keeps the real blue (below). */
   --brand-blue: #111110; --brand-blue-deep: #111110; --brand-blue-night: #111110; --brand-blue-light: #8a8984; --brand-blue-mist: var(--cb-soft);
@@ -66,10 +69,10 @@
   .cb-faint { color: var(--cb-faint); }
   .cb-pane { position: relative; min-width: 0; border-radius: var(--cb-radius); background: var(--cb-glass); box-shadow: inset 0 0 0 1px var(--cb-rim); }
   .cb-well { background: var(--cb-well); }
-  .cb-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 40px; padding: 0 16px; border-radius: 999px; background: var(--cb-glass-2); box-shadow: inset 0 0 0 1px var(--cb-line-2); color: var(--cb-text); font-weight: 500; font-size: 13.5px; white-space: nowrap; transition: background-color var(--cb-dur-fast) var(--cb-ease), color var(--cb-dur-fast) var(--cb-ease); }
+  .cb-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 40px; padding: 0 16px; border-radius: 6px; background: var(--cb-glass-2); box-shadow: inset 0 0 0 1px var(--cb-line-2); color: var(--cb-text); font-weight: 500; font-size: 13.5px; white-space: nowrap; transition: background-color var(--cb-dur-fast) var(--cb-ease), color var(--cb-dur-fast) var(--cb-ease); }
   .cb-btn:hover { background: var(--cb-glass-3); }
   .cb-btn-ink { background: var(--cb-pill); color: var(--cb-on-pill); box-shadow: none; }
-  .cb-btn-ink:hover { background: #2b2b29; }
+  .cb-btn-ink:hover { background: #e0962a; }
   .cb-btn:disabled { opacity: .55; }
   .cb-av { display: inline-grid; place-items: center; flex: none; border-radius: 50%; font-weight: 500; letter-spacing: .02em; background: var(--cb-soft); color: var(--cb-text); }
   /* A secondary action: plain text with an arrow, never a second button competing with the primary one. */
@@ -179,7 +182,7 @@
 
 /* Dashboard fields, table controls and dialogs: visible hairlines on off-white panes and desktop-sized fields. */
 .cb :is(.cb-pane, .cb-tool, .dialog, .db-page) :is(input:not([type=checkbox], [type=radio], [type=file]), select, textarea) {
-  background: var(--cb-glass);
+  background-color: var(--cb-glass);
   border-color: var(--cb-line-2);
 }
 .cb :is(.cb-pane, .cb-tool, .dialog, .db-page) :is(input:not([type=checkbox], [type=radio], [type=file]), select, textarea):focus {
@@ -220,7 +223,7 @@
 @media (hover: hover) {
   .cb .tour-skip:hover { color: var(--cb-text); }
   .cb .tour-back:hover { background: rgba(17,17,16,.11); }
-  .cb .tour-next:hover { background: #2b2b29; }
+  .cb .tour-next:hover { background: #e0962a; }
 }
 
 /*
@@ -451,4 +454,220 @@
   .cb .cb-dock-label { display: block; font-size: 10px; line-height: 1; white-space: nowrap; }
   .cb .cb-dock-btn[aria-current="page"]::after { content: none; }
   .cb .cb-dock-count { right: 2px; }
+}
+
+/*
+ * The layout the salon knows from Dingg: a white bar across the top, the menu down the left (open, or icons only), and
+ * white cards on pale grey. Amber marks where you are and the main action; as Dingg uses it.
+ */
+.dg { --dg-amber: #ffa300; --dg-amber-text: #ffa300; --dg-menu: 180px; --dg-bar: 72px; --pill: 6px; display: grid; grid-template: calc(var(--dg-bar) + var(--safe-top)) minmax(0, 1fr) / var(--dg-menu) minmax(0, 1fr); height: 100dvh; }
+.dg[data-menu="icons"] { --dg-menu: 60px; }
+.dg-top { grid-column: 1 / -1; z-index: 30; display: flex; align-items: center; gap: 12px; padding: var(--safe-top) 20px 0 8px; background: #fff; box-shadow: 0 1px 6px rgba(33,37,41,.1); }
+.dg-gap { flex: 1; }
+.dg-brand { display: inline-flex; }
+.dg-icon { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 6px; background: transparent; color: var(--cb-text); cursor: pointer; }
+.dg-icon:hover { background: var(--cb-soft); }
+.dg-user { position: relative; }
+.dg-user summary { display: flex; align-items: center; gap: 8px; min-height: 44px; list-style: none; cursor: pointer; }
+.dg-user summary::-webkit-details-marker { display: none; }
+.dg-user summary span:not(.cb-av) { display: grid; line-height: 1.2; }
+.dg-user small { color: var(--cb-muted); }
+.dg-user > div { position: absolute; right: 0; top: calc(100% + 4px); display: grid; min-width: 170px; padding: 4px; border-radius: 8px; background: #fff; box-shadow: var(--cb-shadow-pop); }
+.dg-user > div button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.dg-user > div button:hover { background: var(--cb-soft); }
+.dg-menu { z-index: 20; overflow: hidden auto; padding: 10px 0; background: #fff; box-shadow: 1px 0 4px rgba(33,37,41,.06); }
+.dg-menu a { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 16px; border-left: 3px solid transparent; color: var(--cb-muted); font-size: 15px; white-space: nowrap; }
+.dg-menu a svg { flex: none; }
+.dg-menu a:hover { background: var(--cb-soft); color: var(--cb-text); }
+.dg-menu a[aria-current] { border-left-color: var(--dg-amber); color: var(--dg-amber-text); font-weight: 560; }
+.cb .dg-menu a:focus-visible { outline-offset: -3px; }
+.dg-main { min-width: 0; overflow-y: auto; padding: 14px 16px calc(32px + var(--safe-bottom)); }
+.dg-scrim { display: none; }
+.dg-tabs { display: flex; gap: 24px; margin-bottom: 14px; padding: 0 20px; overflow-x: auto; }
+.dg-tabs a { display: grid; align-items: center; min-height: 46px; border-bottom: 2px solid transparent; text-transform: uppercase; white-space: nowrap; }
+.dg-tabs a[aria-current] { border-bottom-color: var(--cb-text); font-weight: 560; }
+.cb .dg-tabs a:focus-visible { outline-offset: -3px; }
+.dg-card { display: grid; align-content: start; gap: 16px; padding: 18px; }
+.dg-card label { min-width: 0; }
+.cb .dg-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; }
+.dg-toolbar .db-select { width: auto; }
+.dg-search { flex: 0 1 400px; max-width: 400px; width: 100%; }
+.dg-end { margin-left: auto; }
+/* Drop-downs show an arrow, so they don't read as text boxes. */
+.cb.dg select { padding-right: 32px; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%235c636a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; text-overflow: ellipsis; }
+.dg-tiles { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.dg-tiles > div { display: grid; min-width: 130px; padding: 6px 12px; border-radius: 4px; background: #2f6fb3; color: #fff; text-align: center; }
+.dg-tiles dt { order: 2; font-size: 12px; }
+.dg-tiles dd { margin: 0; font-size: 18px; }
+.dg-tiles > .plain { background: #fff; color: var(--cb-text); box-shadow: inset 0 0 0 1px var(--cb-line-2); }
+.cb .db-table tbody .dg-number { min-width: 0; white-space: nowrap; }
+.dg-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.dg-counts button { display: grid; gap: 4px; padding: 8px; border: 0; border-left: 2px solid var(--tone); border-radius: 4px; background: #fff; box-shadow: 0 1px 5px rgba(33,37,41,.13); color: var(--tone); font: inherit; cursor: pointer; }
+.dg-counts button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--tone); }
+.dg-counts b { color: var(--cb-text); font-size: 20px; }
+.dg-counts [data-tone="red"] { --tone: #c0392b; } .dg-counts [data-tone="sky"] { --tone: #1f73a8; } .dg-counts [data-tone="green"] { --tone: #2f7d32; } .dg-counts [data-tone="amber"] { --tone: #8a5200; }
+.dg-pager { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.cb .dg-size { display: flex; flex-direction: row; align-items: center; gap: 8px; margin-left: auto; }
+.dg-size select { width: auto; min-height: 40px; padding-block: 0; }
+.dg-report { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.dg-card + .dg-report { margin-top: 16px; }
+.dg-chart { margin: 0; text-align: center; }
+.dg-chart > div { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: 12px; min-height: 230px; }
+.dg-chart > div > div { display: grid; justify-items: center; gap: 6px; }
+.dg-chart i { width: min(64px, 70%); border-radius: 4px 4px 0 0; background: #2f6fb3; }
+.dg-chart span, .dg-chart figcaption { color: var(--cb-muted); font-size: 13px; }
+.dg-chart figcaption { margin-top: 12px; }
+.dg-settings { padding: 8px 0 24px; }
+.dg-settings + .dg-settings { padding-top: 20px; border-top: 1px solid var(--cb-line); }
+.dg-settings h2 { margin: 0 0 12px; font-size: 16px; font-weight: 560; }
+.dg-settings > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.dg-settings :is(a, button) { display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 12px; border: 0; border-radius: 8px; background: #fff; box-shadow: inset 0 0 0 1px var(--cb-line); color: var(--cb-text); font: inherit; text-align: left; cursor: pointer; }
+.dg-settings :is(a, button):hover { box-shadow: inset 0 0 0 1px var(--dg-amber); }
+.dg-settings i { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 4px; background: #e9ecef; }
+.dg-settings span { display: grid; }
+.dg-settings b { font-size: 15px; font-weight: 560; }
+.dg-settings small { color: var(--cb-muted); font-size: 12.5px; }
+/* Billing: the bill and item picker on the left, the client and payment on the right. */
+.dg-bill { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); align-items: start; gap: 12px; }
+.dg-bill-main { display: grid; gap: 12px; min-width: 0; }
+.dg-bill-main > .dg-card { min-height: 260px; }
+.dg-bill-head { display: grid; grid-template-columns: minmax(200px, 2fr) repeat(auto-fit, minmax(140px, 1fr)); gap: 14px; }
+.dg-find { position: relative; min-width: 0; }
+.dg-find .inv-matches { position: absolute; z-index: 5; inset: calc(100% + 4px) 0 auto; background: #fff; box-shadow: var(--cb-shadow-pop); }
+.dg-empty { margin: 0; padding: 56px 0; color: var(--cb-muted); text-align: center; }
+.dg-bill-low { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 320px); align-items: start; gap: 12px; }
+.dg-pick { display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 10px; }
+.dg-bill-main .inv-line { grid-template-columns: minmax(0, 1fr) 64px 100px 100px 96px; }
+.dg-bill-main .inv-c-name { grid-column: 1 / 5; }
+.dg-bill-main .inv-c-remove { grid-column: 5; grid-row: 1; }
+@media (max-width: 1180px) {
+  .dg-bill, .dg-bill-low { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 1023.98px) {
+  .dg, .dg[data-menu="icons"] { --dg-menu: 0px; }
+  .dg-top { padding-right: 12px; }
+  .dg-user summary span:not(.cb-av) { display: none; }
+  .dg-menu { position: fixed; inset: calc(var(--dg-bar) + var(--safe-top)) auto 0 0; width: 240px; visibility: hidden; transform: translateX(-100%); transition: transform var(--cb-dur) var(--cb-ease), visibility var(--cb-dur); }
+  .dg[data-drawer] .dg-menu { visibility: visible; transform: none; }
+  .dg[data-drawer] .dg-scrim { position: fixed; inset: calc(var(--dg-bar) + var(--safe-top)) 0 0; z-index: 15; display: block; border: 0; background: var(--scrim); }
+  .dg-main { grid-column: 1 / -1; }
+}
+@media (min-width: 1024px) { .dg[data-menu="icons"] .dg-menu a span { display: none; } }
+@media (max-width: 700px) {
+  .dg-main { padding-inline: 10px; }
+  .dg-report, .dg-bill-head, .dg-pick { grid-template-columns: minmax(0, 1fr); }
+  .dg-bill-main .inv-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; }
+  .dg-bill-main .inv-c-name { grid-column: 1 / 3; }
+  .dg-bill-main .inv-c-remove { grid-column: 3; }
+}
+@media (prefers-reduced-motion: reduce) { .dg-menu { transition: none; } }
+@media print { .dg { display: block; } }
+
+/*
+ * Component measurements read off Dingg's own screens (December 2026): Muli 14/21, 12px field labels, 38px and 31px
+ * fields with #ced4da borders and 4px corners, 10px cards with a faint shadow, 12px bold raised buttons in #ffa300,
+ * #dee2e6 table rules. Phones keep 44px tap targets instead.
+ */
+.cb.dg { --cb-radius: 10px; --cb-pill: #ffa300; --cb-on-pill: #212529; --cb-muted: #666; --cb-line: #dee2e6; --cb-line-2: #ced4da; --cb-rim: transparent; --font-weight-normal: 400; --font-weight-medium: 600; --font-weight-semibold: 600; --font-weight-bold: 700; font-family: var(--font-dash), Muli, sans-serif; font-size: 14px; font-weight: 400; line-height: 1.5; letter-spacing: normal; }
+.dg :is(input, select, textarea, button) { font-family: inherit; letter-spacing: normal; }
+.cb.dg .cb-pane { box-shadow: 0 0 10px rgba(0,0,0,.043); }
+.cb.dg .db-page { max-width: none; }
+.cb.dg .db-header h1 { font-size: 20px; font-weight: 700; letter-spacing: normal; line-height: 1.4; }
+.dg-top { padding-right: 24px; box-shadow: 0 5px 10px rgba(0,0,0,.035); }
+.dg-menu { padding: 4px 0 30px; box-shadow: none; }
+.dg-menu a { gap: 0; min-height: 43px; margin: 0 6px; padding: 0 5px 0 11px; color: #666; font-weight: 600; }
+.dg-menu a i { display: grid; flex: none; width: 19px; margin-right: 8px; margin-left: 8px; place-items: center; }
+.dg-menu a:hover { background: transparent; color: var(--dg-amber); }
+.dg-menu a[aria-current] { font-weight: 600; }
+.dg-main { padding: 16px 10px calc(32px + var(--safe-bottom)); }
+.dg-tabs { align-items: center; gap: 8px; margin-bottom: 16px; padding: 0 16px; }
+.dg-tabs a { min-height: 36px; margin: 2px 0 9px; padding: 8px; color: #00234a; font-size: 14px; }
+.dg-tabs a[aria-current] { border-bottom-color: #000; color: #000; font-weight: 700; }
+.dg-tab-actions { display: flex; gap: 8px; margin-left: auto; }
+.dg-outline { display: inline-flex; align-items: center; gap: 6px; min-height: 31px; padding: 4px 8px; border: 1px solid #ff8400; border-radius: 3.2px; background: transparent; color: #212529; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.dg-outline:hover:enabled { background: #ff8400; }
+.dg-outline:disabled, .dg-export:disabled { opacity: .55; cursor: default; }
+.dg-export { display: inline-flex; align-items: center; gap: 6px; min-height: 31px; padding: 4px 8px; border: 1px solid #ffc107; border-radius: 3.2px; background: #ffc107; color: #212529; font-size: 14px; cursor: pointer; }
+/* Dingg's small raised buttons. */
+.cb.dg :is(.dg-chip, .db-filters button) { min-height: 28px; padding: 5px; border: 0; border-radius: 5px; background: #fff; box-shadow: 0 0 8px rgba(0,0,0,.1); color: #212529; font-size: 12px; font-weight: 700; line-height: 18px; cursor: pointer; }
+.cb.dg .db-filters button.active { color: var(--dg-amber); }
+.cb.dg .dg-chip:enabled { color: var(--dg-amber); }
+.dg-chip:disabled { opacity: .55; cursor: default; }
+/* Fields. */
+.cb.dg .db-page :is(label, .inv-mini) { color: #212529; font-size: 12px; font-weight: 400; line-height: 18px; }
+.cb.dg .db-page .check { font-size: 14px; }
+.cb.dg .db-page :is(input:not([type=checkbox], [type=radio], [type=file]), select, textarea) { min-height: 38px; height: auto; padding: 6px 12px; border: 1px solid #ced4da; border-radius: 4px; color: #495057; font-size: 16px; line-height: 24px; }
+.cb.dg .db-page :is(input, select, textarea):focus { border-color: #80bdff; box-shadow: 0 0 0 3px rgba(0,123,255,.25); outline: 0; }
+.cb.dg .db-page input:disabled { background-color: #e9ecef; opacity: 1; }
+.cb.dg .db-page select { padding-right: 28px; background-position: right 10px center; }
+.cb.dg .db-page :is(.dg-toolbar, .dg-pick, .db-toolbar, .dg-size, .inv-line, .inv-totals, .inv-pay, .dg-facts, .db-search) :is(input:not([type=checkbox], [type=radio], [type=file]), select) { min-height: 31px; padding-block: 4px; padding-left: 8px; font-size: 14px; line-height: 21px; }
+.cb.dg .db-page :is(.db-search, .dg-pick) input[type=search] { padding-left: 38px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23adb5bd' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='M11 11l4 4'/%3E%3C/svg%3E"); background-position: 12px center; background-size: 14px; background-repeat: no-repeat; }
+.dg-group { display: flex; margin-top: 8px; }
+.dg-group > span { display: grid; flex: none; place-items: center; padding: 0 8px; border: 1px solid #ced4da; border-radius: 4px 0 0 4px; background: #fff; color: #495057; font-size: 16px; }
+.cb.dg .db-page .dg-group input { flex: 1; min-width: 0; margin: 0 0 0 -1px; border-radius: 0 4px 4px 0; }
+.cb.dg .dg-bill-head > label > :is(input, select) { margin-top: 8px; }
+/* Tables. */
+.cb.dg .db-table :is(th, td) { padding: 12px; font-size: 14px; line-height: 21px; }
+.cb.dg .db-table thead th { background: #fff; color: #212529; font-size: 14px; font-weight: 700; box-shadow: inset 0 -2px 0 #dee2e6; }
+.cb.dg .db-table tbody tr > * { box-shadow: inset 0 -1px 0 #dee2e6; font-weight: 400; }
+.dg-card { gap: 16px; padding: 20px; }
+.dg-empty { display: grid; justify-items: center; gap: 8px; padding: 60px 0; color: #767676; font-weight: 700; }
+/* Tiles. */
+.dg-tiles > div { min-width: 150px; min-height: 46px; padding: 2px 8px; background: #1b6fae; box-shadow: 0 2px 4px rgba(0,0,0,.075); }
+.dg-tiles dt { font-size: 11.2px; font-weight: 700; line-height: 16.8px; }
+.dg-tiles dd { font-size: 17px; line-height: 24px; }
+.dg-tiles > .plain { box-shadow: 0 2px 4px rgba(0,0,0,.075), inset 0 0 0 1px #ffa700; }
+.dg-chart i { background: #1b6fae; }
+.dg-counts button { gap: 12px; min-height: 65px; padding: 4px 8px; border-radius: 5px; box-shadow: 5px 5px 12px #f0f0f0, -5px -5px 12px #fff; font-size: 14px; line-height: 18px; }
+.dg-counts b { font-size: 20px; font-weight: 700; }
+/* Settings. */
+.dg-settings h2 { margin: 10px 0 5px 22px; font-size: 16px; font-weight: 700; }
+.dg-settings > div { grid-template-columns: repeat(auto-fill, minmax(281px, 281px)); gap: 16px 61px; padding: 0 20px; }
+.dg-settings :is(a, button) { min-height: 79px; gap: 20px; padding: 10px; border-radius: 10px; box-shadow: inset 0 0 0 1px #e8ecf4, 0 0 10px rgba(0,0,0,.043); color: #00234a; }
+.dg-settings i { width: 38px; height: 38px; border-radius: 5px; }
+.dg-settings b { font-size: 16px; font-weight: 700; line-height: 24px; }
+.dg-settings small { color: #707070; font-size: 11px; line-height: 16.5px; }
+/* Billing. */
+.dg-bill { gap: 15px; }
+.dg-bill-head { grid-template-columns: minmax(200px, 2fr) minmax(130px, 1fr) minmax(150px, 1fr) minmax(190px, 1.3fr); }
+.dg-bill-main, .dg-bill-low { gap: 8px; }
+.dg-bill-main > .dg-card { min-height: 318px; padding-top: 10px; }
+.dg-facts { display: grid; gap: 8px; }
+.dg-facts p { margin: 0; }
+.dg-facts b { font-size: 14px; font-weight: 700; }
+.cb.dg .db-page .dg-facts label { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 0; }
+.cb.dg .db-page .dg-facts input { flex: 1; width: auto; min-width: 0; margin: 0; }
+/* Room for the arrow, whichever compact rule set the padding. */
+.cb.dg .db-page select.db-select, .cb.dg .db-page select { padding-right: 30px !important; }
+.dg-pick { grid-template-columns: 125px 125px minmax(0, 1fr); gap: 8px; }
+@media (min-width: 1181px) {
+  .dg-bill { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); }
+  .dg-bill-main .inv-line { grid-template-columns: 130px minmax(0, 1fr) 52px 84px 84px 90px 36px; gap: 8px; padding: 8px 0; border-radius: 0; box-shadow: inset 0 -1px 0 #dee2e6; }
+  .dg-bill-main .inv-c-name { grid-column: auto; }
+  .dg-bill-main .inv-c-who { order: -1; }
+  .dg-bill-main .inv-c-remove { grid-column: auto; grid-row: auto; }
+  .dg-save-small { display: none; }
+}
+/* Today's figures across the top of the dashboard. */
+.dg-strip { display: flex; gap: 22px; padding: 4px 0 8px; overflow-x: auto; }
+.dg-strip > div { flex: 1 0 auto; padding: 16px 16px 14px; }
+.dg-strip h2 { margin: 0 0 4px; color: #666; font-size: 12px; font-weight: 400; }
+.dg-strip dl { display: flex; justify-content: space-between; gap: 14px; margin: 0; }
+.dg-strip dl > div { display: grid; justify-items: center; }
+.dg-strip dd { order: -1; margin: 0; font-size: 16px; font-weight: 700; }
+.dg-strip dt { color: #b36b00; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.dg-strip dl > div:nth-child(4n+2) dt { color: #0000c8; }
+.dg-strip dl > div:nth-child(4n+3) dt { color: #2b7a0b; }
+.dg-strip dl > div:nth-child(4n) dt { color: #d9231c; }
+@media (max-width: 1023.98px) {
+  .cb.dg :is(.dg-chip, .db-filters button, .dg-outline, .dg-export) { min-height: 44px; padding-inline: 12px; }
+  .cb.dg .db-page :is(input:not([type=checkbox], [type=radio], [type=file]), select), .cb.dg .db-page :is(.dg-toolbar, .dg-pick, .db-toolbar, .dg-size, .inv-line, .inv-totals, .inv-pay, .dg-facts, .db-search) :is(input:not([type=checkbox], [type=radio], [type=file]), select) { min-height: 44px; font-size: 16px; }
+  .dg-menu a { min-height: 46px; }
+  .dg-tabs a { min-height: 44px; }
+}
+@media (max-width: 700px) {
+  .dg-tabs { flex-wrap: wrap; }
+  .dg-tab-actions:not(:empty) { width: 100%; margin: 0 0 10px; }
+  .dg-pick, .dg-bill-head { grid-template-columns: minmax(0, 1fr); }
+  .dg-settings > div { grid-template-columns: minmax(0, 1fr); padding: 0; }
 }

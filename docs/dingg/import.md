@@ -1,7 +1,7 @@
 # Bringing the salon's history over from Dingg
 
 Studio99 can take the bills and clients the salon has in Dingg, so the old visits, sales and dues are in one place.
-The owner does it in **Dashboard → Invoices → Import from Dingg**. Nothing talks to Dingg directly: the owner
+The owner does it in **Dashboard → Settings → Import from Dingg**. Nothing talks to Dingg directly: the owner
 exports Dingg's own reports and picks the files.
 
 ## 1. Export from Dingg
@@ -23,6 +23,11 @@ The salon's Dingg bills start on 27 June 2024. So the full history is:
 
 The files come out of Dingg as `.xlsx` even with CSV chosen; either works. They hold customers' names and mobile
 numbers, so keep them out of shared folders and never add them to this repository.
+
+Check the branch first: the name is at the top of Dingg, and in every report's **Location** column. The salon uses
+**Chikkajala, North Bengaluru**. Two branches number their bills and clients the same way (`V/2026-27/0022`), so
+files from another branch would be skipped or mixed up with this one's. If a wrong branch was imported, undo it in
+**History & control** before importing the right one.
 
 ## 2. Import
 
