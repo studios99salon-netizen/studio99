@@ -675,3 +675,9 @@
   .dg-pick, .dg-bill-head { grid-template-columns: minmax(0, 1fr); }
   .dg-settings > div { grid-template-columns: minmax(0, 1fr); padding: 0; }
 }
+/* What was done on each visit, one item a line. */
+.cb .db-table .dg-done { min-width: 180px; white-space: normal; }
+.dg-done ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+/* Names and bill numbers that open a record read as links, as in Dingg. */
+.cb :is(.db-table, .dg-facts) a.link { color: #1b6fae; }
+.cb :is(.db-table, .dg-facts) a.link:hover { text-decoration: underline; }

@@ -22,7 +22,7 @@ const shift = (ymd: string, days: number) => {
   return d.toISOString().slice(0, 10);
 };
 
-type Preset = 'today' | 'yesterday' | 'month' | 'custom';
+type Preset = 'today' | 'yesterday' | 'month' | 'all' | 'custom';
 
 /** Every invoice in a date range, with the period's sales and what each employee brought in. */
 export default function Invoices() {
@@ -32,7 +32,7 @@ export default function Invoices() {
   const [dueOnly, setDueOnly] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
-  const params = new URLSearchParams({ ...(range ?? {}), ...(query.trim() ? { q: query.trim() } : {}), ...(dueOnly ? { status: 'due' } : {}) }).toString();
+  const params = new URLSearchParams({ ...(preset === 'all' ? { period: 'all' } : range ?? {}), ...(query.trim() ? { q: query.trim() } : {}), ...(dueOnly ? { status: 'due' } : {}) }).toString();
   const { data, error, mutate, isLoading } = useSWR<InvoiceList, ApiError>(`/api/admin/invoices${params ? `?${params}` : ''}`, { keepPreviousData: true });
   const today = data?.today ?? '';
 
@@ -41,32 +41,40 @@ export default function Invoices() {
     if (!today) return;
     if (p === 'today') setRange({ from: today, to: today });
     if (p === 'yesterday') setRange({ from: shift(today, -1), to: shift(today, -1) });
-    if (p === 'month') setRange(null);
+    if (p === 'month' || p === 'all') setRange(null);
+    // Leaving "All dates" for a custom range starts from this month, not from the first bill ever.
+    if (p === 'custom' && preset === 'all') setRange({ from: `${today.slice(0, 8)}01`, to: today });
+  };
+  // A bill can be from any date, so a search looks through all of them unless a period was picked.
+  const search = (q: string) => {
+    setQuery(q);
+    if (q.trim() && preset === 'month') choose('all');
+    if (!q.trim() && preset === 'all') choose('month');
   };
 
   const exportCsv = async () => {
     if (!data || exporting) return;
     setExporting(true);
     try {
-      const blob = await (await apiFetch(`/api/admin/invoices.csv?from=${data.from}&to=${data.to}`)).blob();
+      const blob = await (await apiFetch(`/api/admin/invoices.csv?${preset === 'all' ? 'period=all' : `from=${data.from}&to=${data.to}`}`)).blob();
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `invoices-${data.from}-to-${data.to}.csv`;
+      a.download = preset === 'all' ? `invoices-all-to-${data.to}.csv` : `invoices-${data.from}-to-${data.to}.csv`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     } catch (err) { setNotice((err as ApiError).message); } finally { setExporting(false); }
   };
 
   const t = data?.totals;
-  const period = data ? (data.from === data.to ? shortDate(data.from) : `${shortDate(data.from)} to ${shortDate(data.to)}`) : '';
+  const period = preset === 'all' ? 'all dates' : data ? (data.from === data.to ? shortDate(data.from) : `${shortDate(data.from)} to ${shortDate(data.to)}`) : '';
 
   return <div className="db-page">
     <h1 className="sr-only">Previous invoices</h1>
     <div className="cb-pane dg-card">
       <div className="dg-toolbar">
-        <label className="db-search dg-search"><span className="sr-only">Search invoices</span><input type="search" placeholder="Search by name, mobile or invoice no." value={query} onChange={(e) => setQuery(e.target.value)} /></label>
+        <label className="db-search dg-search"><span className="sr-only">Search invoices</span><input type="search" placeholder="Search by name, mobile or invoice no." value={query} onChange={(e) => search(e.target.value)} /></label>
         <select className="db-select" aria-label="Period" value={preset} onChange={(e) => choose(e.target.value as Preset)}>
-          <option value="today">Today</option><option value="yesterday">Yesterday</option><option value="month">This month</option><option value="custom">Custom range</option>
+          <option value="today">Today</option><option value="yesterday">Yesterday</option><option value="month">This month</option><option value="all">All dates</option><option value="custom">Custom range</option>
         </select>
         <select className="db-select" aria-label="Show" value={dueOnly ? 'due' : 'all'} onChange={(e) => setDueOnly(e.target.value === 'due')}>
           <option value="all">All invoices</option><option value="due">Due only</option>
