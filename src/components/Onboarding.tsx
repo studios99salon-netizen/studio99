@@ -144,11 +144,16 @@ export default function Onboarding({ surface, onDone, demoUser, onExit }: {
 
   if (!user || !step || settled) return null;
   const contact = info?.contact ?? null;
-  const footer = demoUser ? <button type="button" className="text-link" onClick={onExit}>End demo</button> : <p className="onboard-signout small muted">Signed in as {signInName(user)}. <button type="button" className="text-link" onClick={() => void logout()}>Not you? Sign out</button></p>;
+  const footer = demoUser ? null : <p className="onboard-signout small muted">Signed in as {signInName(user)}. <button type="button" className="text-link" onClick={() => void logout()}>Not you? Sign out</button></p>;
 
   return <div className="onboard-screen" data-surface={surface}>
     <main className="onboard" key={step}>
-      {demoUser && <p className="onboard-demo muted small">Employee demo · Real camera and GPS. Your demo data stays on this phone until you end the demo.</p>}
+      {demoUser && <div className="onboard-demo">
+        <div className="section-heading"><span className="eyebrow">Employee demo</span>
+          <button type="button" className="text-button" disabled={!!busy} onClick={onExit}>End demo</button>
+        </div>
+        <p className="muted small">Real camera and GPS. Demo data stays on this phone until you end the demo.</p>
+      </div>}
       <Progress index={index} total={steps.length} />
 
       {step === 'terms' && <>
@@ -187,9 +192,8 @@ export default function Onboarding({ surface, onDone, demoUser, onExit }: {
           {(face === false || location === false) && <p className="onboard-note" role="status">You won’t be able to clock in from the app. Your manager will add your attendance by hand instead.</p>}
           {error && <p className="error" role="alert">{error}</p>}
           {!demoUser && <p className="small muted">You can change these at any time in Profile → Privacy.</p>}
-          <button className="btn primary big" disabled={!!busy || face === null || location === null} onClick={() => void choose()}>{busy ?? 'Next'}</button>
           {face === null || location === null ? <p className="small muted">Choose Allow or Don’t allow for each to continue.</p> : null}
-          {demoUser && footer}
+          <button className="btn primary big" disabled={!!busy || face === null || location === null} onClick={() => void choose()}>{busy ?? 'Next'}</button>
         </div>
       </>}
 
