@@ -4,9 +4,13 @@ description: "Studio99's design language, adapted from reason.bot's design princ
 ---
 
 > **The dashboard follows Dingg's layout (owner's decision, December 2026).** The salon knows Dingg, so `/dashboard`
-> uses its frame and colours: a white top bar, the menu down the left, tabs above the page, white cards on pale grey,
-> amber primary buttons with dark text and 6px corners. The rules are the `.dg-` classes at the end of `corbel.css`.
-> Where this guide's shapes, colours or navigation differ, Dingg's layout wins in the dashboard; the rest still holds.
+> keeps its arrangement: a bar across the top, the menu down the left, tabs above the page, amber primary actions. The
+> owner wants that arrangement with a **modern finish**: Figtree, floating glass bar and menu, frosted white cards with
+> 20px corners on a soft tinted backdrop, capsule buttons, fields and tabs, and short opacity/transform motion. Don't go
+> back to Dingg's square corners. Only the bar, menu and pop-ups blur; cards are translucent white. Entrance animations
+> use `backwards` fill, so they leave no stacking context over pop-ups. The rules are the `.dg-` classes in
+> `corbel.css`; its last block is the finish and wins. Desktop is what matters here. Where this guide's shapes, colours,
+> type or navigation differ, the above wins in the dashboard; the rest still holds.
 
 
 # Quiet design

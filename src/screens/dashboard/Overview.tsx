@@ -18,7 +18,6 @@ import {
 } from './corbel';
 import { DashHeader, longDate, monthLabel, percent, quantity, rupees } from './parts';
 import { PAYMENT_LABEL, PAYMENT_METHODS, type InvoiceList } from '../../invoices';
-import SetupChecklist from './SetupChecklist';
 
 /** GET /api/admin/trends: the history behind the charts. */
 interface Trends {
@@ -164,7 +163,6 @@ export default function Overview() {
     </m.div>
     {exportError && <p className="text-[12.5px] font-semibold text-[var(--cb-down)]" role="alert">{exportError}</p>}
     {day.error && <ErrorBar error={day.error} retry={() => void day.mutate()} />}
-    {isAdmin && <SetupChecklist month={month.data} />}
 
     <div className="@container">
       <div className="grid grid-cols-12 gap-4 max-sm:gap-3">

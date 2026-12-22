@@ -15,7 +15,8 @@
  * that crossfade under a still header and dock (the view transition at the end of this file).
  *
  * Since December 2026 the frame, page layouts and colours follow Dingg, the billing app the salon already knows, at the
- * owner's request: amber primary buttons, a menu down the left, tabs above the page (the `.dg-` rules at the end).
+ * owner's request: amber primary buttons, a menu down the left, tabs above the page (the `.dg-` rules), under a modern
+ * finish of glass panels, capsules and round corners in Figtree (the last block of this file, which wins).
  *
  * Tokens live on `.cb`; a tile re-points the tokens its contents read. Light theme only. Component classes sit in the
  * components layer so utilities win.
@@ -630,6 +631,10 @@
 /* Billing. */
 .dg-bill { gap: 15px; }
 .dg-bill-head { grid-template-columns: minmax(200px, 2fr) minmax(130px, 1fr) minmax(150px, 1fr) minmax(190px, 1.3fr); }
+/* With one branch there is no branch to choose, so the other three fields share the row. */
+@media (min-width: 701px) {
+  .dg-bill-head:not(:has(select)) { grid-template-columns: minmax(200px, 2fr) minmax(150px, 1fr) minmax(190px, 1.3fr); }
+}
 .dg-bill-main, .dg-bill-low { gap: 8px; }
 .dg-bill-main > .dg-card { min-height: 318px; padding-top: 10px; }
 .dg-facts { display: grid; gap: 8px; }
@@ -670,4 +675,148 @@
   .dg-tab-actions:not(:empty) { width: 100%; margin: 0 0 10px; }
   .dg-pick, .dg-bill-head { grid-template-columns: minmax(0, 1fr); }
   .dg-settings > div { grid-template-columns: minmax(0, 1fr); padding: 0; }
+}
+
+/*
+ * The modern finish over Dingg's layout (owner's request, December 2026): everything stays where Dingg has it, but the
+ * bar and menu are floating glass panels, cards are frosted, controls are capsules and corners are round. The cards'
+ * glass is translucent white over a still backdrop, which looks frosted without a blur per card; only the bar, menu
+ * and pop-ups really blur. Motion is opacity and transform only, and off when the system asks for less.
+ */
+@media screen {
+  .cb.dg {
+    --cb-radius: 20px; --cb-radius-sm: 12px; --cb-radius-xs: 8px; --r: 16px; --r-lg: 24px; --pill: 999px;
+    --dg-glass: rgba(255,255,255,.66); --dg-glass-strong: rgba(255,255,255,.9); --dg-edge: rgba(255,255,255,.9); --dg-field: rgba(255,255,255,.8);
+    --dg-lift: 0 1px 2px rgba(28,39,60,.04), 0 10px 30px rgba(28,39,60,.06);
+    --cb-line: rgba(28,39,60,.1); --cb-line-2: rgba(28,39,60,.18); --cb-muted: #596070;
+    background:
+      radial-gradient(60rem 36rem at 88% -8%, rgba(255,190,92,.34), transparent 70%),
+      radial-gradient(52rem 40rem at -6% 42%, rgba(142,178,240,.32), transparent 70%),
+      radial-gradient(50rem 34rem at 72% 108%, rgba(178,214,206,.38), transparent 70%),
+      #f3f5f9;
+  }
+  /* The bar and the menu float over the backdrop. */
+  .dg-top, .dg-menu { border: 1px solid var(--dg-edge); background: var(--dg-glass); box-shadow: var(--dg-lift); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); }
+  .dg-icon { border-radius: 50%; transition: background-color var(--cb-dur-fast) var(--cb-ease), transform var(--cb-dur-fast) var(--cb-ease); }
+  .dg-icon:active { transform: scale(.94); }
+  .dg-user summary { padding: 3px 10px 3px 4px; border-radius: 999px; transition: background-color var(--cb-dur-fast) var(--cb-ease); }
+  .dg-user summary:hover { background: var(--cb-soft); }
+  .dg-user > div, .dg-find .inv-matches { padding: 6px; border-radius: 18px; background: var(--dg-glass-strong); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); animation: dg-pop var(--cb-dur-fast) var(--cb-ease) backwards; }
+  /* Inside the glass bar a second blur has nothing to work on, so this menu is solid. */
+  .dg-user > div { background: #fff; }
+  .dg-user > div button, .inv-matches button { border-radius: 12px; }
+  .dg-menu a { position: relative; border-left: 0; border-radius: 999px; color: var(--cb-muted); transition: color var(--cb-dur-fast) var(--cb-ease), background-color var(--cb-dur-fast) var(--cb-ease); }
+  .dg-menu a:hover { background: var(--cb-soft); color: var(--cb-text); }
+  .dg-menu a[aria-current] { background: transparent; color: var(--cb-on-pill); }
+  .dg-here { position: absolute; inset: 10px 8px auto; height: 44px; border-radius: 999px; background: var(--cb-pill); box-shadow: 0 6px 16px rgba(255,163,0,.3); transform: translateY(calc(var(--at) * 48px)); transition: transform .42s var(--cb-ease); }
+  @media (min-width: 1024px) {
+    .dg { --dg-menu: 204px; --dg-bar: 80px; }
+    .dg[data-menu="icons"] { --dg-menu: 76px; }
+    .dg-top { margin: 12px 12px 4px; padding: 0 14px 0 10px; border-radius: 999px; }
+    .dg-menu { position: relative; margin: 8px 0 12px 12px; padding: 10px 8px; border-radius: 28px; }
+    .dg-menu a { min-height: 44px; height: 44px; margin: 0 0 4px; padding: 0 12px; }
+    .dg-menu a i { margin-left: 2px; margin-right: 12px; }
+    .dg[data-menu="icons"] .dg-menu a { justify-content: center; padding: 0; }
+    .dg[data-menu="icons"] .dg-menu a i { margin: 0; }
+    .dg-main { padding: 8px 12px 32px 16px; }
+  }
+  @media (max-width: 1023.98px) {
+    .dg-menu { padding: 10px 8px; background: var(--dg-glass-strong); }
+    .dg-menu a { min-height: 44px; height: 44px; margin: 0 0 4px; }
+  }
+  /* Cards. */
+  .cb.dg :is(.cb-pane, .inv-sheet) { background: var(--dg-glass); box-shadow: inset 0 0 0 1px var(--dg-edge), var(--dg-lift); }
+  .cb.dg .inv-sheet { background: #fff; }
+  .cb.dg .cb-tool :is(.admin-columns > section, .admin-columns .card, .work-locations, .request-results, .info-list, .privacy-contact, .settings-list) { background: var(--dg-glass); box-shadow: inset 0 0 0 1px var(--dg-edge), var(--dg-lift); }
+  .cb.dg .db-table thead th { background: transparent; color: var(--cb-muted); font-size: 13px; font-weight: 600; box-shadow: inset 0 -1px 0 var(--cb-line-2); }
+  .cb.dg .db-table tbody tr > * { box-shadow: inset 0 -1px 0 var(--cb-line); }
+  .cb.dg .db-table tbody tr:last-child > * { box-shadow: none; }
+  .cb.dg .db-table tbody tr { transition: background-color var(--cb-dur-fast) var(--cb-ease); }
+  .cb.dg .db-table tbody tr:hover { background: rgba(255,255,255,.6); }
+  .cb.dg .db-header h1 { font-size: 26px; font-weight: 600; letter-spacing: -.025em; line-height: 1.2; }
+  .cb.dg .notice { border-radius: 18px; }
+  .cb.dg .notice.info { background: var(--dg-glass); box-shadow: inset 0 0 0 1px var(--dg-edge), var(--dg-lift); }
+  .cb.dg .inv-line { background: transparent; }
+  .cb.dg .inv-line .inv-amount { height: 38px; }
+  .cb.dg :is(.pill, .tag)::before { border-radius: 50%; }
+  /* Page tabs as a capsule strip. */
+  .dg-tabs.cb-pane { gap: 4px; min-height: 54px; padding: 6px; border-radius: 999px; }
+  .dg-tabs a { min-height: 42px; margin: 0; padding: 0 18px; border: 0; border-radius: 999px; color: var(--cb-muted); font-weight: 600; text-transform: none; transition: color var(--cb-dur-fast) var(--cb-ease), background-color var(--cb-dur-fast) var(--cb-ease); }
+  .dg-tabs a:hover { color: var(--cb-text); }
+  .dg-tabs a[aria-current] { background: #fff; color: var(--cb-text); font-weight: 600; box-shadow: 0 1px 2px rgba(28,39,60,.08), 0 4px 12px rgba(28,39,60,.08); }
+  .dg-tab-actions { padding-right: 4px; }
+  /* Buttons are capsules that give a little when pressed. */
+  .cb.dg :is(.btn, .cb-btn, .dg-outline, .dg-export, .dg-chip, .chip, .db-filters button) { border-radius: 999px; transition: background-color var(--cb-dur-fast) var(--cb-ease), color var(--cb-dur-fast) var(--cb-ease), box-shadow var(--cb-dur-fast) var(--cb-ease), transform var(--cb-dur-fast) var(--cb-ease); }
+  .cb.dg :is(.btn, .cb-btn, .dg-outline, .dg-export, .dg-chip, .chip, .db-filters button):active:not(:disabled) { transform: scale(.97); }
+  .cb.dg :is(.btn.primary, .cb-btn-ink):not(:disabled) { box-shadow: 0 6px 16px rgba(255,163,0,.26); }
+  .dg-outline, .dg-export { min-height: 38px; padding: 0 16px; font-weight: 600; }
+  .dg-outline { border-color: rgba(200,112,0,.55); background: rgba(255,255,255,.7); }
+  .dg-outline:hover:enabled { background: #ffedcc; }
+  .dg-export { border-color: transparent; background: var(--cb-pill); }
+  .dg-export:hover:enabled { background: #f09a00; }
+  .cb.dg :is(.dg-chip, .db-filters button) { min-height: 34px; padding: 0 14px; background: rgba(255,255,255,.75); box-shadow: inset 0 0 0 1px var(--cb-line); font-size: 13px; font-weight: 600; }
+  .cb.dg :is(.dg-chip:enabled, .db-filters button):hover { background: #fff; }
+  .cb.dg .dg-chip:enabled { color: var(--cb-text); }
+  .cb.dg .db-filters button.active { background: var(--cb-pill); box-shadow: none; color: var(--cb-on-pill); }
+  /* Fields. */
+  .cb.dg :is(.db-page, .dialog) :is(input:not([type=checkbox], [type=radio], [type=file]), select, textarea) { border: 1px solid var(--cb-line-2); border-radius: 999px; background-color: var(--dg-field); color: var(--cb-text); transition: border-color var(--cb-dur-fast) var(--cb-ease), box-shadow var(--cb-dur-fast) var(--cb-ease); }
+  .cb.dg .db-page :is(input:not([type=checkbox], [type=radio], [type=file]), select) { min-height: 42px; padding-inline: 16px; font-size: 15px; }
+  .cb.dg .db-page :is(.dg-toolbar, .dg-pick, .db-toolbar, .dg-size, .inv-line, .inv-totals, .inv-pay, .dg-facts, .db-search) :is(input:not([type=checkbox], [type=radio], [type=file]), select) { min-height: 38px; padding-left: 14px; }
+  .cb.dg .db-page :is(.db-search, .dg-pick) input[type=search] { padding-left: 38px; background-position: 15px center; }
+  .cb.dg :is(.db-page, .dialog) :is(input:not([type=checkbox], [type=radio], [type=file]), select, textarea):focus { border-color: #b36b00; box-shadow: 0 0 0 4px rgba(255,163,0,.22); outline: 0; }
+  .cb.dg :is(.db-page, .dialog) textarea:not([type=checkbox], [type=radio]) { min-height: 96px; border-radius: 18px; padding: 12px 16px; }
+  .dg-group > span { padding: 0 10px 0 14px; border-color: var(--cb-line-2); border-radius: 999px 0 0 999px; background: rgba(255,255,255,.5); color: var(--cb-muted); font-size: 15px; }
+  .cb.dg .db-page .dg-group input:not([type=checkbox], [type=radio], [type=file]) { padding-left: 12px; border-radius: 0 999px 999px 0; }
+  .cb.dg .db-page input:disabled { background-color: rgba(28,39,60,.05); }
+  /* The billing row is tight when there is a branch to choose, so its fields run a little smaller. */
+  .cb.dg .db-page .dg-bill-head :is(input:not([type=checkbox], [type=radio], [type=file]), select) { padding-inline: 12px; font-size: 14px; }
+  .dg-bill-head .dg-group > span { padding: 0 8px 0 12px; font-size: 14px; }
+  /* Figures. */
+  .dg-strip { gap: 16px; padding: 2px 2px 14px; margin: -2px -2px 0; }
+  .dg-strip > div { padding: 16px 20px; }
+  @media (min-width: 1181px) { .dg-strip { overflow: visible; } }
+  .dg-strip h2 { margin-bottom: 8px; color: var(--cb-muted); font-size: 13px; font-weight: 600; }
+  .dg-strip dd { font-size: 19px; font-weight: 600; letter-spacing: -.02em; }
+  .dg-strip dt { font-weight: 600; }
+  .dg-tiles { gap: 12px; }
+  .dg-tiles > div { min-width: 156px; padding: 10px 18px; border-radius: 18px; background: linear-gradient(160deg, #2a83c6, #17639e); box-shadow: 0 8px 20px rgba(27,111,174,.22); }
+  .dg-tiles dt { font-size: 12.5px; font-weight: 600; }
+  .dg-tiles dd { font-size: 20px; font-weight: 600; letter-spacing: -.02em; line-height: 28px; }
+  .dg-tiles > .plain { background: rgba(255,255,255,.75); box-shadow: inset 0 0 0 1px rgba(255,163,0,.65); }
+  .dg-counts { gap: 12px; }
+  .dg-counts button { gap: 6px; padding: 12px; border-left: 0; border-radius: 18px; background: color-mix(in srgb, var(--tone) 7%, rgba(255,255,255,.8)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 18%, transparent); font-weight: 600; transition: box-shadow var(--cb-dur-fast) var(--cb-ease), transform var(--cb-dur) var(--cb-ease); }
+  .dg-counts button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--tone); }
+  .dg-counts b { font-weight: 600; }
+  .dg-chart i { width: min(56px, 60%); border-radius: 14px 14px 4px 4px; background: linear-gradient(180deg, #3b93d4, #1b6fae); transform-origin: bottom; animation: dg-grow .6s var(--cb-ease) backwards; }
+  .dg-settings h2 { font-weight: 600; }
+  .dg-settings > div { gap: 16px; grid-template-columns: repeat(auto-fill, minmax(281px, 1fr)); }
+  .dg-settings :is(a, button) { padding: 14px 16px; border-radius: 20px; background: rgba(255,255,255,.75); box-shadow: inset 0 0 0 1px var(--cb-line); color: var(--cb-text); transition: box-shadow var(--cb-dur) var(--cb-ease), transform var(--cb-dur) var(--cb-ease); }
+  .dg-settings :is(a, button):hover { box-shadow: inset 0 0 0 1px var(--dg-amber), var(--dg-lift); }
+  .dg-settings i { width: 42px; height: 42px; border-radius: 14px; background: #ffedcc; }
+  .dg-settings b { font-size: 15px; font-weight: 600; }
+  .dg-settings small { color: var(--cb-muted); font-size: 12.5px; line-height: 17px; }
+  /* Dialogs and the tour. */
+  .cb.dg .dialog { border-radius: 28px; background: var(--dg-glass-strong); -webkit-backdrop-filter: blur(28px) saturate(1.4); backdrop-filter: blur(28px) saturate(1.4); }
+  .cb.dg .dialog .db-table thead th { background: transparent; }
+  .cb.dg .tour-card { border-radius: 24px; }
+  /* Cards arrive a beat apart. `backwards` leaves no transform behind, so pop-ups inside a card still sit on top. */
+  .dg-main :is(.dg-card, .dg-strip > div, .dg-tiles > div, .dg-counts button, .dg-settings > div > *) { animation: dg-rise .42s var(--cb-ease) backwards; }
+  .dg-main :is(.dg-strip, .dg-tiles, .dg-counts, .dg-report, .dg-settings > div) > :nth-child(2) { animation-delay: 40ms; }
+  .dg-main :is(.dg-strip, .dg-tiles, .dg-counts, .dg-settings > div) > :nth-child(3) { animation-delay: 80ms; }
+  .dg-main :is(.dg-tiles, .dg-counts, .dg-settings > div) > :nth-child(n + 4) { animation-delay: 120ms; }
+  .dg-bill-low > .dg-card { animation-delay: 60ms; }
+  .dg-bill-side { animation-delay: 100ms; }
+  @media (min-width: 1181px) { .dg-bill-head:has(select) { grid-template-columns: minmax(0, 1.7fr) minmax(136px, 1fr) minmax(0, 1fr) minmax(190px, 1.3fr); gap: 10px; } }
+  @media (hover: hover) { :is(.dg-counts button, .dg-settings :is(a, button)):hover { transform: translateY(-2px); } }
+}
+@keyframes dg-rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes dg-pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+@keyframes dg-grow { from { transform: scaleY(0); } }
+@media (prefers-reduced-transparency: reduce) {
+  .cb.dg { --dg-glass: #fff; --dg-glass-strong: #fff; --dg-field: #fff; background: #f3f5f9; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dg-main *, .dg-user > div, .dg-find .inv-matches { animation: none !important; }
+  .dg-here, .dg-settings :is(a, button), .dg-counts button { transition: none; }
+  :is(.dg-counts button, .dg-settings :is(a, button)):hover { transform: none; }
 }
