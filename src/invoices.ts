@@ -3,6 +3,12 @@
 // browser's arithmetic.
 import { DEFAULT_SERVICES } from './salon-services';
 
+/**
+ * Whether bills can be saved from New invoice. Off until the salon can send customers their OTP: the owner can still
+ * find customers, add services and see the total, and is told billing isn't live on saving. Set to true to go live.
+ */
+export const BILLING_LIVE: boolean = false;
+
 export const MAX_LINES = 40;
 export const MAX_SERVICES = 400;
 export const MAX_LINE_PAISE = 10_000_000; // ₹1,00,000 for one line

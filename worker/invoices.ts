@@ -24,6 +24,8 @@ const PROFILE_KEY = 'invoice_profile';
 /** The most invoices one list shows; the totals still count every invoice in the range. */
 const LIST_LIMIT = 300;
 const MAX_RANGE_DAYS = 366;
+/** Before any bill the salon could have. */
+const FIRST_DAY = '2000-01-01';
 
 function bad(message: string): never {
   throw new HTTPException(400, { message });
@@ -36,14 +38,14 @@ function paymentsOf(d: InvoiceDoc): InvoicePaymentDoc[] {
   if (d.payments) return d.payments;
   return d.payment ? [{ method: d.payment, amount_paise: d.total_paise, at: d.created_at, by_name: d.created_by_name }] : [];
 }
-const paidOf = (d: InvoiceDoc) => d.paid_paise ?? paymentsOf(d).reduce((n, p) => n + p.amount_paise, 0);
+export const paidOf = (d: InvoiceDoc) => d.paid_paise ?? paymentsOf(d).reduce((n, p) => n + p.amount_paise, 0);
 /** GST per rate. Older bills had one rate added on top of everything. */
 function taxesOf(d: InvoiceDoc): TaxLine[] {
   if (d.taxes) return d.taxes.map((t) => ({ percent: t.percent, included: t.included, taxablePaise: t.taxable_paise, taxPaise: t.tax_paise }));
   return d.tax_paise > 0 ? [{ percent: d.tax_percent, included: false, taxablePaise: d.subtotal_paise - d.discount_paise, taxPaise: d.tax_paise }] : [];
 }
 
-function presentInvoice(d: InvoiceDoc): Invoice {
+export function presentInvoice(d: InvoiceDoc): Invoice {
   const taxes = taxesOf(d);
   const payments = paymentsOf(d);
   const paidPaise = paidOf(d);
@@ -117,6 +119,8 @@ async function getServices(env: Env): Promise<{ services: Service[]; custom: boo
 
 /** The date range asked for, or this month so far. */
 function range(c: { req: { query: (k: string) => string | undefined } }, today: string) {
+  // Every date, for finding an old bill by its number or a customer's name.
+  if (c.req.query('period') === 'all') return { from: FIRST_DAY, to: today };
   const from = c.req.query('from') || `${today.slice(0, 8)}01`;
   const to = c.req.query('to') || today;
   if (!isValidDate(from) || !isValidDate(to) || from > to) bad('Choose a valid date range');

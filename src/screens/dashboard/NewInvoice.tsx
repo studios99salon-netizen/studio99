@@ -5,13 +5,15 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEven
 import { createPortal } from 'react-dom';
 import useSWR from 'swr';
 import { ApiError, api, type AdminUser, type Site } from '../../api';
+import Dialog from '../../components/Dialog';
 import Icon from '../../components/Icon';
 import { todayLocal } from '../../format';
 import {
-  DEFAULT_PROFILE, KIND, MAX_LINES, MAX_PAYMENTS, PAYMENT_LABEL, PAYMENT_METHODS, billOf, discountFrom, invoiceNumber, gstHalves, halfRate, mobileNumber, money, paiseFrom,
+  BILLING_LIVE, DEFAULT_PROFILE, KIND, MAX_LINES, MAX_PAYMENTS, PAYMENT_LABEL, PAYMENT_METHODS, billOf, discountFrom, invoiceNumber, gstHalves, halfRate, mobileNumber, money, paiseFrom,
   taxKey, taxRules, type InvoiceList, type InvoiceProfile, type LineKind, type PaymentMethod, type Service,
 } from '../../invoices';
 import type { ClientList } from '../../clients';
+import { clientHref } from './Clients';
 import { invoiceHref, shortDate } from './Invoices';
 import { ClipboardIcon, FileIcon, SaveIcon } from './icons';
 import { TAB_ACTIONS } from './Shell';
@@ -39,7 +41,8 @@ export default function NewInvoice() {
   const [typedName, setTypedName] = useState<string | null>(null);
   // One box finds a client by name or mobile, as in Dingg. Letters are a name; anything else is their number.
   const [client, setClient] = useState('');
-  const [picked, setPicked] = useState(false);
+  /** The client chosen from the matches, by id. */
+  const [picked, setPicked] = useState<number | null>(null);
   const isName = /\p{L}/u.test(client);
   const phone = isName ? '' : client;
   const [kind, setKind] = useState<LineKind>('service');
@@ -49,6 +52,7 @@ export default function NewInvoice() {
   const [payments, setPayments] = useState<PayDraft[]>([]);
   const [notes, setNotes] = useState('');
   const [failure, setFailure] = useState<string | null>(null);
+  const [notLive, setNotLive] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actions, setActions] = useState<HTMLElement | null>(null);
   useEffect(() => { setActions(document.getElementById(TAB_ACTIONS)); }, []);
@@ -113,7 +117,7 @@ export default function NewInvoice() {
   const visits = lookup.data?.invoices.filter((i) => i.customerPhone === number && !i.voided) ?? [];
   const name = typedName ?? visits[0]?.customerName ?? (isName ? client.trim() : '');
   const find = client.trim();
-  const found = useSWR<ClientList>(!picked && find.length >= 3 ? `/api/admin/customers?${new URLSearchParams({ q: find })}` : null, { keepPreviousData: false, revalidateOnFocus: false, shouldRetryOnError: false }).data?.clients ?? [];
+  const found = useSWR<ClientList>(picked === null && find.length >= 3 ? `/api/admin/customers?${new URLSearchParams({ q: find })}` : null, { keepPreviousData: false, revalidateOnFocus: false, shouldRetryOnError: false }).data?.clients ?? [];
   const owed = visits.reduce((n, v) => n + v.duePaise, 0);
   const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') { e.preventDefault(); if (kind === 'service' && matches[0]) add('service', matches[0]); else if (search.trim()) add(kind); }
@@ -135,6 +139,7 @@ export default function NewInvoice() {
     const badPay = payments.find((p) => !(paiseFrom(p.amount || '') ?? 0));
     if (badPay) { setFailure(`Enter the amount paid by ${PAYMENT_LABEL[badPay.method]}, or remove it.`); return; }
     if (balance < 0) { setFailure(`The payments are ${money(-balance)} more than the bill.`); return; }
+    if (!BILLING_LIVE) { setNotLive(true); return; }
     setBusy(true);
     try {
       const { id } = await api<{ id: number }>('/api/admin/invoices', {
@@ -187,10 +192,18 @@ export default function NewInvoice() {
 
   return <form id="bill" className="db-page" onSubmit={save}>
     {actions && createPortal(<>
-      <button type="button" className="dg-outline" onClick={() => { setClient(''); setPicked(false); setTypedName(null); setLines([]); setSearch(''); setDiscount(''); setPayments([]); setNotes(''); setFailure(null); }}><FileIcon size={14} />Create new</button>
+      <button type="button" className="dg-outline" onClick={() => { setClient(''); setPicked(null); setTypedName(null); setLines([]); setSearch(''); setDiscount(''); setPayments([]); setNotes(''); setFailure(null); }}><FileIcon size={14} />Create new</button>
       <button className="dg-outline" form="bill" disabled={!canSave}><SaveIcon size={14} />{busy ? 'Saving…' : 'Save'}</button>
     </>, actions)}
     <h1 className="sr-only">New invoice</h1>
+    {notLive && <Dialog label="Billing isn’t live yet" onClose={() => setNotLive(false)}>
+      <div className="dialog-form">
+        <div className="section-heading"><h2>Billing isn’t live yet</h2><button type="button" className="icon-button" onClick={() => setNotLive(false)} aria-label="Close"><Icon name="close" /></button></div>
+        <p>This bill was not saved. OTP messages to customers aren’t set up yet, so bills can’t be made here for now.</p>
+        <p className="muted small">You can still find customers, see their past visits, add services and check the total.</p>
+        <button type="button" className="btn primary" onClick={() => setNotLive(false)}>OK</button>
+      </div>
+    </Dialog>}
     {loadError && <div className="error" role="alert">{loadError.message}<button type="button" className="link" onClick={() => { void people.mutate(); void catalog.mutate(); void profile.mutate(); }}>Try again</button></div>}
 
     <div className="dg-bill">
@@ -198,9 +211,9 @@ export default function NewInvoice() {
         <section className="cb-pane dg-card" aria-label="Client and items">
           <div className="dg-bill-head">
             <div className="dg-find"><label>Client<span className="dg-group"><span>+91</span><input required autoComplete="off" maxLength={80} value={client} placeholder="Search by name or mobile"
-              onChange={(e) => { setClient(e.target.value); setPicked(false); setTypedName(null); }} /></span></label>
+              onChange={(e) => { setClient(e.target.value); setPicked(null); setTypedName(null); }} /></span></label>
               {found.length > 0 && <ul className="inv-matches" aria-label="Matching clients">{found.slice(0, 6).map((f) => <li key={f.id}><button type="button"
-                onClick={() => { setClient(f.phone || f.name); setTypedName(f.name); setPicked(true); }}><span><b>{f.name}</b></span><span className="db-num">{f.phone || 'No mobile'}</span></button></li>)}</ul>}
+                onClick={() => { setClient(f.phone || f.name); setTypedName(f.name); setPicked(f.id); }}><span><b>{f.name}</b></span><span className="db-num">{f.phone || 'No mobile'}</span></button></li>)}</ul>}
             </div>
             <label>Date<input type="date" required value={date} max={todayLocal()} onChange={(e) => setDate(e.target.value)} /></label>
             {sites.length > 1 && <label>Branch<select value={siteId} onChange={(e) => setSiteId(e.target.value)}>
@@ -252,6 +265,7 @@ export default function NewInvoice() {
           <p><b>Visits this year:</b> {number && lookup.data ? visits.length : ''}</p>
           <p><b>Last visit:</b> {visits[0] ? shortDate(visits[0].date) : ''}</p>
           <p><b>Due from before:</b> {number && lookup.data ? money(owed) : ''}</p>
+          {picked !== null && <p><a className="link inline" href={clientHref(picked)} target="_blank" rel="noopener">See past record</a></p>}
         </div>
         <div className="grid gap-3" role="group" aria-labelledby="inv-paid">
           <h3 id="inv-paid" className="inv-heading">Payment</h3>

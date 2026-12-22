@@ -207,4 +207,51 @@ describe('importing from Dingg', () => {
     expect((await list()).counts.all).toBe(4);
     expect((await call('/api/admin/customers?size=7', {}, tokens.owner)).status).toBe(400);
   });
+
+  it('opens one client’s past record: each visit, who did what, what was paid and what is due', async () => {
+    const r = readDingg(files);
+    await send('/api/admin/import/dingg/customers', { customers: r.customers }, tokens.owner);
+    await send('/api/admin/import/dingg/invoices', { invoices: r.invoices }, tokens.owner);
+    const find = async (q: string) => ((await (await call(`/api/admin/customers?q=${q}`, {}, tokens.owner)).json()) as import('../src/clients').ClientList).clients[0];
+    const record = async (id: number) => (await (await call(`/api/admin/customers/${id}`, {}, tokens.owner)).json()) as import('../src/clients').ClientRecord;
+
+    const kavya = await find('kavya');
+    // A later bill made here, part paid, and one cancelled: the first counts, the second is only listed.
+    const bill = { customerName: 'Test Kavya', customerPhone: '9800000001', lines: [{ kind: 'other', name: 'Visit', quantity: 1, pricePaise: 10000 }], payments: [{ method: 'cash', amountPaise: 4000 }] };
+    expect((await send('/api/admin/invoices', bill, tokens.owner)).status).toBe(201);
+    const wrong = (await (await send('/api/admin/invoices', bill, tokens.owner)).json()) as { id: number };
+    expect((await send(`/api/admin/invoices/${wrong.id}/void`, { reason: 'Entered twice' }, tokens.owner)).status).toBe(200);
+
+    const k = await record(kavya.id);
+    expect(k.client).toMatchObject({ name: 'Test Kavya', phone: '9800000001', firstVisit: '2025-06-01', visits: 2, amountPaise: 41395, paidPaise: 35395, duePaise: 6000 });
+    expect(k.visits.map((v) => [v.status, v.duePaise])).toEqual([['cancelled', 0], ['part', 6000], ['paid', 0]]);
+    expect(k.visits[2]).toMatchObject({ number: 'V/2026-27/0101', date: '2026-11-03', totalPaise: 31395, lines: [{ kind: 'service', staff: expect.any(String) }], payments: [{ amountPaise: 31395 }] });
+
+    // An old bill is found by its number whatever its date, and a period still limits the list when one is given.
+    const search = async (q: string) => ((await (await call(`/api/admin/invoices?${q}`, {}, tokens.owner)).json()) as InvoiceList).invoices.map((i) => i.number);
+    expect(await search('period=all&q=26-27/0101')).toEqual(['V/2026-27/0101']);
+    expect(await search('from=2026-11-04&to=2026-11-30&q=26-27/0101')).toEqual([]);
+    expect((await call('/api/admin/invoices.csv?period=all', {}, tokens.owner)).status).toBe(200);
+
+    // Someone else's bills never show, and someone not billed yet has an empty record.
+    const arjun = await record((await find('arjun')).id);
+    expect(arjun.visits.map((v) => v.number)).toEqual(['V/2026-27/0102']);
+    expect((await record((await find('meghana')).id)).visits).toEqual([]);
+
+    expect((await call('/api/admin/customers/999999', {}, tokens.owner)).status).toBe(404);
+    expect((await call(`/api/admin/customers/${kavya.id}`)).status).toBe(401);
+    expect((await call(`/api/admin/customers/${kavya.id}`, {}, tokens.asha)).status).toBe(403);
+  });
+
+  it('keeps a client without a usable mobile number apart by their Dingg code', async () => {
+    const [invoice] = readDingg(files).invoices;
+    const as = (number: string, customerCode: string, customerName: string) => ({ ...invoice, number, customerCode, customerName, customerPhone: '' });
+    const who = (code: string, name: string) => ({ phone: '', name, gender: null, code, firstVisit: null, member: false });
+    await send('/api/admin/import/dingg/customers', { customers: [who('N-1', 'Test One'), who('N-2', 'Test Two')] }, tokens.owner);
+    await send('/api/admin/import/dingg/invoices', { invoices: [as('V/1', 'N-1', 'Test One'), as('V/2', 'N-2', 'Test Two')] }, tokens.owner);
+    const { clients } = (await (await call('/api/admin/customers', {}, tokens.owner)).json()) as import('../src/clients').ClientList;
+    expect(clients.map((c) => [c.name, c.visits])).toEqual([['Test Two', 1], ['Test One', 1]]);
+    const one = (await (await call(`/api/admin/customers/${clients[1].id}`, {}, tokens.owner)).json()) as import('../src/clients').ClientRecord;
+    expect(one.visits.map((v) => v.number)).toEqual(['V/1']);
+  });
 });

@@ -1,11 +1,15 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import useSWR from 'swr';
 import type { ApiError } from '../../api';
 import { CLIENT_PAGE_SIZES, type ClientList, type ClientShow } from '../../clients';
 import { shortDate } from './Invoices';
 import { quantity, rupees } from './parts';
+
+export const CLIENTS = '/dashboard/clients/';
+export const clientHref = (id: number) => `${CLIENTS}view/?id=${id}`;
 
 const TILES: { show: ClientShow; label: string; tone: string }[] = [
   { show: 'all', label: 'Total', tone: 'red' },
@@ -39,7 +43,7 @@ export default function Clients() {
         <caption className="sr-only">Clients</caption>
         <thead><tr><th scope="col">Name</th><th scope="col">Mobile no.</th><th scope="col">Code</th><th scope="col">Last visit</th><th scope="col" className="num">Visits</th><th scope="col" className="num">Amount</th></tr></thead>
         <tbody>{data?.clients.map((c) => <tr key={c.id}>
-          <th scope="row">{c.name}</th>
+          <th scope="row"><Link className="link inline" href={clientHref(c.id)}>{c.name}</Link></th>
           <td data-label="Mobile">{c.phone || '—'}</td>
           <td data-label="Code">{c.code || '—'}</td>
           <td data-label="Last visit">{c.lastVisit ? shortDate(c.lastVisit) : '—'}</td>
