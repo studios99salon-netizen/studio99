@@ -22,6 +22,12 @@ export default function Login() {
   const { user, login } = useAuth();
   const router = useRouter();
   const [signup, setSignup] = useState<'join' | 'demo' | null>(null);
+  // A demo exists in memory only. A background update must wait until the user exits.
+  useEffect(() => {
+    if (!signup) return;
+    document.documentElement.setAttribute('data-signup', '');
+    return () => document.documentElement.removeAttribute('data-signup');
+  }, [signup]);
   const [profile, setProfile] = useState<DemoProfile | null>(null);
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const endDemo = () => {
