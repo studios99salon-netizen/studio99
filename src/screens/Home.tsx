@@ -25,7 +25,7 @@ export default function Home({ preview = false }: { preview?: boolean }) {
   const { user: signedInUser } = useAuth();
   const router = useRouter();
   const user = preview ? previewUser : signedInUser;
-  // One address for everyone: owners and managers opening it in a browser go on to the dashboard (landing.ts).
+  // One address for everyone: owners opening it in a browser go on to the dashboard (landing.ts).
   useEffect(() => {
     if (!preview && signedInUser && landingFor(signedInUser) !== '/') router.replace(landingFor(signedInUser));
   }, [preview, signedInUser, router]);

@@ -147,7 +147,8 @@ Studio99 has **one address, `dashboard.salon99.studio`, and one sign-in page, `/
 
 | Who | Where they sign in | Where they land |
 | --- | --- | --- |
-| Owner, in a browser or the Android app | `dashboard.salon99.studio` or the app | The dashboard (`/dashboard/`). Opening the home page takes them there too. |
+| Owner, in the Android app | Studio99 Attendance | The staff app with the attendance clock and team tools. |
+| Owner, in a browser | `dashboard.salon99.studio` | The dashboard (`/dashboard/`). Opening the home page takes them there too. |
 | Staff, in a browser or the Android app | `dashboard.salon99.studio` or the app | The staff app: clock in and out, hours, tasks, requests |
 | Branch managers, in a browser or the Android app | `dashboard.salon99.studio` or the app | The staff app, where they clock in, with its management screens (requests, tasks, messages, branches) |
 
