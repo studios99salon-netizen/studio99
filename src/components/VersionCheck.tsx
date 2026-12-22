@@ -9,6 +9,7 @@ const RELOADED_KEY = 'studio99.reloaded-for';
 
 /** Reloading now would lose something: the camera is on, a dialog or the tour is open, or someone is typing. */
 function busy() {
+  if (document.documentElement.hasAttribute('data-signup')) return true;
   if (document.querySelector('video, dialog[open], [role="dialog"], [aria-modal="true"]')) return true;
   const el = document.activeElement;
   return !!el && (el.matches('input, textarea, select') || (el as HTMLElement).isContentEditable);
