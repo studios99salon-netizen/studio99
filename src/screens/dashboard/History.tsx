@@ -7,6 +7,7 @@ import { ApiError, api, signInName, type AdminUser, type AuditEntry } from '../.
 import Dialog from '../../components/Dialog';
 import Icon from '../../components/Icon';
 import { formatJournalTime, readableSummary, todayLocal } from '../../format';
+import { ERASE_WORD, type EraseBackupsResult, type EraseHistoryResult, type EraseWaiting } from '../../erase';
 import { DashHeader, Section, StatRow } from './parts';
 
 /** One record change from the journal (worker/journal.ts): the whole record before and after. */
@@ -89,6 +90,47 @@ function UndoDialog({ title, path, onClose, onDone }: { title: string; path: str
       {error && <p className="error" role="alert">{error}</p>}
       {conflict ? <button type="button" className="btn danger" disabled={busy || reason.trim().length < 3} onClick={() => void submit(true)}>{busy ? 'Undoing…' : 'Undo anyway and overwrite'}</button>
         : <button className="btn primary" disabled={busy}>{busy ? 'Undoing…' : 'Undo'}</button>}
+    </form>
+  </Dialog>;
+}
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-IN')} ${n === 1 ? one : many}`;
+
+/** Erases the copies an undone import left in history, then replaces the backups that held them. Both are permanent. */
+function EraseDialog({ waiting, onClose, onDone, onChanged }: { waiting: EraseWaiting; onClose: () => void; onDone: (message: string) => void; onChanged: () => void }) {
+  const [reason, setReason] = useState('');
+  const [word, setWord] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [step, setStep] = useState<string | null>(null);
+  const [historyDone, setHistoryDone] = useState(waiting.imports.length === 0);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (step) return;
+    setError(null);
+    const body = JSON.stringify({ confirm: word, reason });
+    try {
+      let erased = 0;
+      if (!historyDone) {
+        setStep('Erasing history…');
+        erased = (await api<EraseHistoryResult>('/api/admin/erase/history', { method: 'POST', body })).erased;
+        setHistoryDone(true);
+        onChanged();
+      }
+      setStep('Replacing backups…');
+      const left = await api<EraseWaiting>('/api/admin/erase');
+      const backups = left.backups.length ? await api<EraseBackupsResult>('/api/admin/erase/backups', { method: 'POST', body }) : null;
+      onDone(`Erased for good: ${plural(erased, 'history entry', 'history entries')}. ${backups ? `New backup saved as ${backups.fresh}; older ones removed: ${backups.removed.join(', ') || 'none'}.` : 'No backup held these records.'}`);
+    } catch (err) { setError((err as ApiError).message); setStep(null); }
+  };
+  return <Dialog label="Erase for good" onClose={onClose} dismissible={!step}>
+    <form className="dialog-form" onSubmit={submit}>
+      <div className="section-heading"><h2>Erase for good</h2><button type="button" className="icon-button" disabled={!!step} onClick={onClose} aria-label="Close"><Icon name="close" /></button></div>
+      {!historyDone && <p>{plural(waiting.entries, 'history entry', 'history entries')} about {plural(waiting.imports.reduce((n, i) => n + i.records, 0), 'imported client')} who are no longer on the client list.</p>}
+      <p className="muted small">A new backup is made first, then every backup saved while these clients were stored is removed. You won’t be able to restore the app to those days, and the undo can no longer be undone. The activity log stays.</p>
+      <label>Reason<input autoFocus required minLength={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Clients of another branch" /></label>
+      <label>Type {ERASE_WORD} to confirm<input required autoComplete="off" value={word} onChange={(e) => setWord(e.target.value)} /></label>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="btn danger" disabled={!!step || word !== ERASE_WORD}>{step ?? 'Erase for good'}</button>
     </form>
   </Dialog>;
 }
@@ -257,6 +299,9 @@ export default function History() {
   const { data: system, mutate: refreshSystem } = useSWR<System, Error>('/api/admin/system');
   const { data: freezeData, mutate: refreshFreezes } = useSWR<{ freezes: Freeze[] }, Error>('/api/admin/freezes');
 
+  const { data: waiting, mutate: refreshWaiting } = useSWR<EraseWaiting, Error>('/api/admin/erase');
+  const [erasing, setErasing] = useState<EraseWaiting | null>(null);
+
   const auditKey = (i: number, prev: AuditPage | null) => {
     if (view === 'changes' || (prev && prev.next === null)) return null;
     const p = new URLSearchParams();
@@ -287,9 +332,9 @@ export default function History() {
 
   const nameOf = (id: number | null) => (id === null ? null : people?.users.find((p) => p.id === id)?.name ?? null);
   const done = (message: string) => {
-    setNotice(message); setUndo(null); setFreezing(null); setOpenAudit(null); setOpenChange(null);
+    setNotice(message); setErasing(null); setUndo(null); setFreezing(null); setOpenAudit(null); setOpenChange(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    void audit.mutate(); void changes.mutate(); void refreshFreezes(); void refreshSystem();
+    void audit.mutate(); void changes.mutate(); void refreshFreezes(); void refreshSystem(); void refreshWaiting();
   };
   const switchView = (v: View) => { setView(v); setOpenAudit(null); setOpenChange(null); setRecord(null); };
 
@@ -309,6 +354,14 @@ export default function History() {
     <Section label="Frozen" count={freezeData?.freezes.length}>
       <FreezeList freezes={freezeData?.freezes} onDone={done} />
     </Section>
+
+    {waiting && (waiting.imports.length > 0 || waiting.backups.length > 0) && <Section label="Undone imports still stored" count={waiting.imports.length + waiting.backups.length}>
+      <ul className="db-freezes">
+        {waiting.imports.map((i) => <li key={i.at}><Icon name="history" size={16} /><span className="grow"><b>{readableSummary(i.summary)}</b><span className="muted small">{when(i.at)} · {plural(i.records, 'client')}, removed from the list but kept in history</span></span></li>)}
+        {waiting.backups.map((b) => <li key={b.name}><Icon name="doc" size={16} /><span className="grow"><b>{b.name}</b><span className="muted small">Backup from {when(b.savedAt)}, holding erased clients</span></span></li>)}
+      </ul>
+      <button className="btn secondary compact" onClick={() => { setNotice(null); setErasing(waiting); }}>Erase for good</button>
+    </Section>}
 
     <div className="db-toolbar">
       <div className="db-filters" role="group" aria-label="Show">
@@ -363,6 +416,7 @@ export default function History() {
         onRecord={() => { setRecord({ collection: openChange.collection, docId: openChange.docId, label: `${openChange.label} #${openChange.docId}` }); setOpenChange(null); }} />}
     </div>
 
+    {erasing && <EraseDialog waiting={erasing} onClose={() => { setErasing(null); void refreshWaiting(); }} onDone={done} onChanged={() => { void changes.mutate(); }} />}
     {undo && <UndoDialog title={undo.title} path={undo.path} onClose={() => setUndo(null)} onDone={done} />}
     {freezing && <FreezeDialog people={people?.users ?? []} preset={freezing} onClose={() => setFreezing(null)} onDone={done} />}
   </div>;
