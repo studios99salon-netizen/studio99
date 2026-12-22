@@ -27,7 +27,7 @@ Apply these rules to every employee and admin screen, including dialogs, loading
 
 The app's tokens live in the warm layer at the end of [styles.css](src/styles.css); the old `--brand-blue*` names are re-pointed to ink so shared pieces follow.
 
-**The dashboard's signed-in pages** follow Dingg's arrangement with a modern finish (December 2026): Figtree, a floating glass bar and menu, frosted cards with 20px corners, capsule controls and amber primary actions. Where the notes below differ, the last block of [corbel.css](src/screens/dashboard/corbel.css) wins.
+**The dashboard's signed-in pages** follow Dingg's own layout and look (December 2026): the `.dg-` rules in [corbel.css](src/screens/dashboard/corbel.css) win over the notes below. A rounder glass restyle was tried and rejected by the owner.
 
 **The dashboard** (`/dashboard`) uses the same palette with a denser desktop layout, on every screen: sign-in, loading, onboarding, each page, its dialogs and side panels, and the tour. It uses the Corbel layout in [corbel.css](src/screens/dashboard/corbel.css) and [corbel.tsx](src/screens/dashboard/corbel.tsx), built with Tailwind utilities, and is quieter than the app. Build new dashboard views from those pieces:
 

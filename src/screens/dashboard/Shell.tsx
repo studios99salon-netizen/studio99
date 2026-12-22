@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState, ViewTransition, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useState, ViewTransition, type ReactNode } from 'react';
 import { MotionConfig } from 'motion/react';
 import { accessOf } from '../../api';
 import { useAuth } from '../../auth';
@@ -56,14 +56,17 @@ function Canvas({ children }: { children: ReactNode }) {
   return <div data-theme="light" className="cb min-h-[100dvh] w-full min-w-0">{children}</div>;
 }
 
-/** The shell's own outline while the session loads: the bar, the menu and the first cards, where they will appear. */
+/** The shell's own outline while the session loads: the header row, a title and the four figure tiles. */
 function ShellSkeleton() {
-  return <div data-theme="light" className="cb dg" role="status" aria-label="Loading the dashboard">
-    <div className="dg-top" aria-hidden="true"><Skeleton className="sk-line" style={{ width: 110, height: 24 }} /></div>
-    <div className="dg-menu" aria-hidden="true">{NAV.map((n) => <Skeleton key={n.href} className="sk-line" style={{ height: 20, margin: '14px 16px', borderRadius: 999 }} />)}</div>
-    <div className="dg-main" aria-hidden="true">
-      <div className="grid gap-4 lg:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="sk-line" style={{ height: 92, borderRadius: 20 }} />)}</div>
-      <Skeleton className="sk-line" style={{ height: 320, marginTop: 16, borderRadius: 20 }} />
+  return <div className="mx-auto w-full max-w-[100rem] pl-[var(--page-start)] pr-[var(--page-end)] pt-[calc(16px+var(--safe-top))] lg:pl-[104px] lg:pr-7 lg:pt-[22px]" role="status" aria-label="Loading the dashboard">
+    <div className="grid gap-4" aria-hidden="true">
+      <div className="flex items-center gap-5">
+        <Skeleton className="sk-line" style={{ width: 110, height: 24 }} />
+        <Skeleton className="sk-line max-lg:hidden" style={{ width: 440, height: 40, borderRadius: 999, marginInline: 'auto' }} />
+      </div>
+      <Skeleton className="sk-line" style={{ width: 180, marginTop: 28 }} />
+      <Skeleton className="sk-line" style={{ width: 'min(420px, 80%)', height: 44 }} />
+      <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="sk-line" style={{ height: 132, borderRadius: 12 }} />)}</div>
     </div>
     <span className="sr-only">Loading the dashboard…</span>
   </div>;
@@ -103,7 +106,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
   }, [onLogin, loading, user, router]);
 
   if (onLogin) return <Canvas>{children}</Canvas>;
-  if (loading || !user) return <ShellSkeleton />;
+  if (loading || !user) return <Canvas><ShellSkeleton /></Canvas>;
   if (access !== 'admin') return <Canvas><OwnerOnly name={user.name} manager={access === 'manager'} onSignOut={() => void logout()} /></Canvas>;
   if (onboarding.active) return <Canvas><Onboarding surface="dashboard" onDone={onboarding.done} /></Canvas>;
 
@@ -144,8 +147,7 @@ function DashboardFrame({ name, pathname, onSignOut, onNeedPage, children }: { n
         </details>
       </header>
       <button type="button" className="dg-scrim print-hide" aria-label="Close the menu" onClick={() => setDrawer(false)} />
-      <nav id="dash-menu" className="dg-menu print-hide" aria-label="Dashboard" style={{ '--at': NAV.findIndex((n) => n.href === current) } as CSSProperties}>
-        {current && <span className="dg-here" aria-hidden="true" />}
+      <nav id="dash-menu" className="dg-menu print-hide" aria-label="Dashboard">
         {NAV.map((n) => <Link key={n.href} href={n.href} title={wide ? undefined : n.label} aria-current={current === n.href ? 'page' : undefined} onClick={() => setDrawer(false)}>
           <i><n.icon size={15} /></i><span>{n.label}</span></Link>)}
       </nav>
