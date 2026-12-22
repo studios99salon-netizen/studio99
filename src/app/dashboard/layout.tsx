@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
-import { Mulish } from 'next/font/google';
+import { Figtree } from 'next/font/google';
 import type { ReactNode } from 'react';
 import DashboardShell from '../../screens/dashboard/Shell';
 
-/** Dingg's typeface (Muli, now published as Mulish). Downloaded at build time and served from our own site. */
-const mulish = Mulish({ subsets: ['latin'], weight: ['400', '600', '700'], variable: '--font-dash', display: 'swap' });
+/** The dashboard's typeface: a clean modern sans with even-width figures. Downloaded at build time and served from our own site. */
+const figtree = Figtree({ subsets: ['latin', 'latin-ext'], variable: '--font-dash', display: 'swap' });
 
 export const metadata: Metadata = { title: 'Studio99 Dashboard', description: 'Attendance, employees, salaries and sales targets for Studio99.' };
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
-  return <div className={mulish.variable}><DashboardShell>{children}</DashboardShell></div>;
+  return <div className={figtree.variable}><DashboardShell>{children}</DashboardShell></div>;
 }
