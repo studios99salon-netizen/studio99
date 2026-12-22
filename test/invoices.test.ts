@@ -304,7 +304,7 @@ describe('price list and invoice details', () => {
   it('starts from the salon’s built-in list and can be replaced from a spreadsheet', async () => {
     const start = (await (await call('/api/admin/services', {}, tokens.owner)).json()) as { services: Service[]; custom: boolean };
     expect(start.custom).toBe(false);
-    expect(start.services.length).toBe(216);
+    expect(start.services.length).toBe(217);
     expect(start.services[0]).toEqual({ category: 'Classic Hair Cut', name: 'Hair Cut', pricePaise: 29_900, minutes: 30 });
 
     const mine = [{ category: 'Hair', name: 'Hair Cut', pricePaise: 34_900, minutes: 30 }, { category: 'Hair', name: 'Head Massage', pricePaise: 39_900, minutes: 20 }];
