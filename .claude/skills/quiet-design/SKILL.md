@@ -110,7 +110,9 @@ Motion confirms that something happened.
 
 ## Tokens
 
-The two surfaces share one palette under two prefixes. In the app, the warm layer at the end of [styles.css](../../../src/styles.css) sets them on `:root`. In the dashboard, [corbel.css](../../../src/screens/dashboard/corbel.css) sets them on `.cb`.
+The app and the dashboard have separate stylesheets: styles.css for the app and [dashboard.css](../../../src/screens/dashboard/dashboard.css) (which imports corbel.css) for `/dashboard`. A page loads only its own, so an app change never reaches the dashboard, and a class both use must be edited in both files.
+
+The two surfaces use the same palette values under two prefixes. In the app, the warm layer at the end of [styles.css](../../../src/styles.css) sets them on `:root`. In the dashboard, [corbel.css](../../../src/screens/dashboard/corbel.css) sets them on `.cb`.
 
 | Role | App (`:root`) | Dashboard (`.cb`) | Value |
 | --- | --- | --- | --- |
@@ -174,7 +176,7 @@ The old `--brand-blue*`, `--accent` and `--primary` names are re-pointed to ink 
 
 ## Pitfalls we have already hit
 
-- **Unlayered CSS beats `@layer`.** styles.css rules are unlayered, so a `.cb` override inside `@layer components` silently loses. Overrides of shared classes go in the unlayered block after the layer in corbel.css. If a filter stays blue or a focus ring stays at 2px, this is why.
+- **Unlayered CSS beats `@layer`.** dashboard.css rules are unlayered, so a `.cb` override inside `@layer components` silently loses. Overrides of shared classes go in dashboard.css, or the unlayered block after the layer in corbel.css. If a filter stays blue or a focus ring stays at 2px, this is why.
 - **Double focus rings on inputs.** Fields keep their own focus style, so the global outline excludes them.
 - **A chart arc at zero.** A round-capped SVG arc at 0 draws a dot. Hide it with opacity when the value is 0, as `Gauge` does with `arcOn`.
 - **Animations look frozen in a hidden tab.** A hidden browser pane throttles `requestAnimationFrame`, so motion values sit at their start. Show the pane before judging an animation; it isn't a code bug.

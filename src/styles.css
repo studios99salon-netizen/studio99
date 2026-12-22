@@ -1,6 +1,9 @@
 @import "tailwindcss";
-@import "./screens/dashboard/corbel.css";
 @source not "./generated.css";
+@source not "./dashboard.generated.css";
+/* The dashboard has its own stylesheet (screens/dashboard/dashboard.css). Nothing here reaches it, and it never styles the app. */
+@source not "./screens/dashboard";
+@source not "./app/dashboard";
 
 /*
  * Studio99 — an editorial register around a working product.
@@ -765,7 +768,6 @@ textarea { display: block; min-height: 96px; resize: vertical; line-height: 1.45
   .list li > .small { width: 100%; margin-left: 0; }
 }
 @media (max-width: 399px) {
-  .clock-panel { padding: 20px 18px; }
   .today-times > div { padding-inline: 10px; }
   .today-times dd { font-size: 1.1875rem; }
   .stat-strip > a,.stat-strip > button { padding-inline: 14px; }
@@ -872,108 +874,22 @@ textarea { display: block; min-height: 96px; resize: vertical; line-height: 1.45
  * A quiet sidebar, content on the canvas, sections with a left label column, tables separated by hairlines.
  * Rounded surfaces stay for things that float (dialogs, photos) and fields; controls stay pill-shaped.
  */
-.db-row-button:focus-visible,.db-filters button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.db-avatar { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); font-size: .8125rem; font-weight: 500; flex: none; }
-
-.db-page { max-width: 1240px; }
-.db-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.db-header-actions input { min-height: 40px; padding-block: 8px; font-size: .875rem; border-radius: var(--pill); }
-.db-month { width: auto; }
-.db-datepicker { display: flex; align-items: center; gap: 2px; }
-.db-datepicker input { width: auto; }
-
-.db-stats { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0,1fr)); margin: 0; }
-.db-stats > div { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 4px 20px 8px; border-left: 1px solid var(--line); }
-.db-stats > div:first-child { border-left: 0; padding-left: 0; }
-.db-stats dt { display: inline-flex; align-items: center; gap: 7px; order: 2; font-size: .75rem; font-weight: 500; color: var(--muted); }
-.db-stats dt::before { content: ''; width: 6px; height: 6px; border-radius: 1.5px; background: var(--faint); flex: none; }
-.db-stats .ok dt::before { background: var(--ok); }
-.db-stats .accent dt::before { background: var(--accent-text); }
-.db-stats .bad dt::before { background: var(--bad); }
-.db-stats dd { order: 1; margin: 0; font-size: clamp(1.75rem, 2.8vw, 2.75rem); font-weight: 400; line-height: .95; letter-spacing: -.045em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.db-stats dd.db-stat-note { order: 3; font-size: .75rem; line-height: 1.3; letter-spacing: 0; color: var(--muted); margin-top: -4px; }
-.db-hint { margin-top: 14px; }
-.db-hint a { color: var(--accent-text); font-weight: 500; }
-
-.db-section { display: grid; grid-template-columns: 200px minmax(0,1fr); gap: 16px 32px; margin-top: var(--space-section); padding-top: 24px; border-top: 1px solid var(--line); }
-.db-section-label { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.db-section-label h2.eyebrow { font-size: .75rem; color: var(--text); }
-.db-section-label h2 span { color: var(--muted); }
-.db-subhead { margin: 28px 0 12px; font-size: .8125rem; font-weight: 500; color: var(--muted); }
-.db-section-body > .db-stats + .db-subhead { margin-top: 32px; }
-
-.db-person { display: inline-flex; align-items: center; gap: 12px; min-width: 0; }
-.db-person > span:last-child { display: flex; flex-direction: column; min-width: 0; }
-.db-person b { font-weight: 500; font-size: .9375rem; letter-spacing: -.01em; overflow-wrap: anywhere; }
-.db-person .small { font-size: .75rem; }
+.db-filters button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .db-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-.db-targets { list-style: none; margin: 0; padding: 0; }
-
-.db-progress { display: flex; align-items: center; gap: 10px; min-width: 120px; }
-.db-progress-track { flex: 1; height: 6px; border-radius: var(--pill); background: var(--subtle); overflow: hidden; }
-.db-progress-track > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transform-origin: left; transition: transform 600ms var(--ease); }
-.db-progress.is-met .db-progress-track > span { background: var(--ok); }
-.db-progress .small { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
-
-.db-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 36px 0 8px; }
 .db-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-right: auto; }
 .db-filters button { min-height: 36px; padding: 6px 14px; border: 0; border-radius: var(--pill); background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); font-size: .8125rem; font-weight: 500; transition: background-color 160ms var(--ease), color 160ms var(--ease); }
 .db-filters button:hover { background: var(--subtle); }
 .db-filters button.active { background: var(--primary); color: var(--on-primary); box-shadow: none; }
 fieldset.db-filters { border: 0; padding: 0; margin: 0; min-width: 0; }
 fieldset.db-filters legend { width: 100%; margin-bottom: 6px; }
-.db-paid { border: 0; cursor: pointer; white-space: nowrap; }
-.db-paid:not(.green) { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); }
 .holiday-list li { display: flex; align-items: center; gap: 8px; }
 .rules-history summary { cursor: pointer; }
 .rules-history ul { margin: 6px 0 0; padding-left: 18px; }
-.db-carry { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.db-search { flex: 0 1 300px; }
-.db-search input,.db-select { min-height: 40px; padding: 8px 16px; font-size: .875rem; border-radius: var(--pill); }
-.db-select { width: auto; }
-.db-toolbar .check { font-size: .8125rem; }
-
-.db-table-wrap { min-width: 0; overflow-x: auto; }
-.db-table { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
-.db-table th,.db-table td { padding: 12px; text-align: left; vertical-align: middle; font-weight: 400; font-size: .875rem; white-space: nowrap; }
-.db-table thead th { position: sticky; top: 0; z-index: 1; padding-block: 12px; background: var(--bg); color: var(--muted); font-size: .75rem; font-weight: 500; box-shadow: inset 0 -1px 0 var(--line); }
-.db-table tbody tr > * { box-shadow: inset 0 -1px 0 var(--line); }
-.db-table :is(th,td):first-child { padding-left: 0; }
-.db-table :is(th,td):last-child { padding-right: 0; }
-.db-table .num { text-align: right; }
-.db-table tbody th { min-width: 220px; white-space: normal; }
-.db-table tbody tr { transition: background-color 160ms var(--ease); }
-.db-table tbody tr:hover { background: rgb(var(--ink-rgb) / .025); }
-.db-table tr.inactive { color: var(--muted); }
-.db-table tr.inactive .db-person b { color: var(--muted); }
-.db-table .link { min-height: 32px; padding: 4px 6px; }
-.db-table .num .link { margin-right: -6px; }
-.db-status { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.db-status .status-tags { margin: 0; }
-.db-photos { display: inline-flex; gap: 6px; }
-.db-photos .thumb { width: 32px; height: 36px; border-radius: 8px; }
-.db-actions { text-align: right !important; }
-.db-empty { padding: 24px 0; }
-.db-row-button { display: flex; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; border-radius: 8px; }
-.db-table-select tbody tr.selected { background: var(--accent-soft); }
-.db-table-select tbody tr.selected .db-avatar { background: var(--primary); color: var(--on-primary); }
-
-.db-split { display: grid; grid-template-columns: minmax(0,1fr); gap: 32px; align-items: start; }
-.db-split.has-panel { grid-template-columns: minmax(0,1fr) 340px; }
-.db-panel { position: sticky; top: 24px; display: flex; flex-direction: column; padding-left: 28px; border-left: 1px solid var(--line); }
-.db-panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding-top: 6px; margin-bottom: 20px; }
-.db-panel .db-subhead { margin-top: 24px; }
-.db-panel > .btn { align-self: flex-start; margin-top: 24px; }
 .db-facts { display: grid; grid-template-columns: 112px minmax(0,1fr); gap: 10px 12px; margin: 0; font-size: .875rem; }
 .db-facts dt { color: var(--muted); }
 .db-facts dd { margin: 0; overflow-wrap: anywhere; }
 .db-facts b { font-weight: 500; }
-.db-facts .db-pre { white-space: pre-line; }
 .link.inline { min-height: 0; padding: 0; }
-.db-targets li { display: flex; flex-direction: column; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); }
-.db-targets li:first-child { border-top: 0; padding-top: 0; }
-.db-targets li > div { display: flex; justify-content: space-between; gap: 12px; font-size: .875rem; }
 
 /* Sign-in: brand on the left, the form on the right, on the dotted login canvas. */
 .db-login-screen { min-height: 100dvh; display: grid; place-items: center; padding: calc(32px + var(--safe-top)) var(--page-end) calc(32px + var(--safe-bottom)) var(--page-start); background-color: var(--bg); background-image: radial-gradient(rgb(var(--ink-rgb) / .1) 1.2px, transparent 1.6px); background-size: 22px 22px; }
@@ -992,79 +908,16 @@ fieldset.db-filters legend { width: 100%; margin-bottom: 6px; }
 .db-password { position: relative; display: block; }
 .db-password input { padding-right: 72px; }
 .db-password .link { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); }
-.db-staff { max-width: 520px; display: flex; flex-direction: column; gap: 16px; padding: 40px; border-radius: var(--r-lg); background: var(--bg); box-shadow: var(--shadow-float); }
-.db-staff h1 { font-size: clamp(2rem, 4vw, 2.75rem); }
-.db-staff-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
-
-@media (max-width: 1100px) {
-  .db-split.has-panel { grid-template-columns: minmax(0,1fr); }
-  .db-panel { position: static; order: -1; padding: 0 0 24px; border-left: 0; border-bottom: 1px solid var(--line); }
-  .db-section { grid-template-columns: minmax(0,1fr); }
-}
 @media (max-width: 860px) {
-  .db-stats { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 20px 0; }
-  .db-stats > div:nth-child(odd) { border-left: 0; padding-left: 0; }
-  .db-table tbody th { min-width: 144px; overflow-wrap: anywhere; }
-  .db-table .link,.db-row-button { min-height: var(--hit); }
-  .db-row-button { align-items: center; }
   .db-login { grid-template-columns: minmax(0,1fr); }
   .db-login-brand { display: none; }
   .db-login-form { padding: 28px 22px; }
 }
 
 /* Dashboard: People & access */
-.db-levels { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
-.db-levels label { flex-direction: row; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); font-size: .875rem; font-weight: 400; cursor: pointer; transition: box-shadow 160ms var(--ease), background-color 160ms var(--ease); }
-.db-levels label:hover { background: var(--subtle); }
-.db-levels label.active { box-shadow: inset 0 0 0 2px var(--accent); background: var(--accent-soft); }
-.db-levels input { width: 18px; height: 18px; min-height: 0; padding: 0; margin: 2px 0 0; accent-color: var(--accent); box-shadow: none; flex: none; }
-.db-levels label > span { display: flex; flex-direction: column; gap: 2px; }
-.db-levels b { font-weight: 500; }
-.db-levels:disabled label { cursor: default; opacity: .6; }
-.db-levels:disabled label:hover { background: transparent; }
-.db-levels:disabled label.active:hover { background: var(--accent-soft); }
-.db-branch-checks { margin-top: 12px; }
-.db-branch-checks legend { margin-bottom: 4px; font-size: .75rem; font-weight: 500; color: var(--muted); }
 .db-field-label { font-size: .75rem; font-weight: 500; color: var(--muted); margin-bottom: -6px; }
 .db-dialog-wide { min-width: min(520px, 100%); }
 /* History & control: field-by-field before/after, struck-through old value above the new one. */
-.db-split-wide.has-panel { grid-template-columns: minmax(0,1fr) 420px; }
-.db-history-what { display: inline-flex; align-items: center; gap: 8px; white-space: normal; }
-.db-diff-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.db-diff { display: flex; flex-direction: column; margin: 8px 0 0; font-size: .8125rem; font-variant-numeric: tabular-nums; }
-.db-diff > div { display: grid; grid-template-columns: 120px minmax(0,1fr); gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
-.db-diff > div:first-child { border-top: 0; }
-.db-diff dt { grid-row: span 2; color: var(--muted); }
-.db-diff dd { margin: 0; overflow-wrap: anywhere; }
-.db-diff > div.changed dd.before { color: var(--muted); text-decoration: line-through; text-decoration-color: rgb(var(--ink-rgb) / .35); }
-.db-diff > div.changed dd.after { font-weight: 500; }
-.db-diff > div:not(.changed) dd.before { display: none; }
-.db-freezes { list-style: none; margin: 0; padding: 0; }
-.db-freezes li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
-.db-freezes li:first-child { border-top: 0; padding-top: 0; }
-.db-freezes li > svg { flex: none; color: var(--accent-text); }
-.db-freezes .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.db-freezes b { font-weight: 500; }
-.db-change { padding: 12px 0; border-top: 1px solid var(--line); }
-.db-change:first-of-type { border-top: 0; padding-top: 0; }
-.db-change > p { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: .875rem; }
-.db-panel-note { margin-top: 20px; }
-@media (max-width: 1100px) { .db-split-wide.has-panel { grid-template-columns: minmax(0,1fr); } }
-.db-panel-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-.db-panel-note { margin-bottom: 10px; }
-.db-panel-field { margin-top: 16px; }
-.db-panel-save { align-self: flex-start; margin-top: 16px; }
-.db-panel > .btn.db-danger-outline,.db-panel > .btn.secondary { margin-top: 12px; }
-.db-danger-outline { align-self: flex-start; background: transparent; border-color: var(--bad); color: var(--bad); }
-.db-danger-outline:hover { background: var(--bad-bg); }
-.db-panel .db-subhead + .muted.small { margin-bottom: 0; }
-.db-permissions tbody th { min-width: 280px; font-weight: 400; }
-.db-permissions td { width: 140px; }
-.db-yes,.db-no { display: inline-flex; align-items: center; gap: 7px; font-size: .8125rem; }
-.db-yes::before,.db-no::before { content: ''; width: 6px; height: 6px; border-radius: 1.5px; flex: none; }
-.db-yes::before { background: var(--ok); }
-.db-no { color: var(--faint); }
-.db-no::before { background: var(--faint); }
 
 /* Onboarding: terms, privacy choices and the owner's privacy contact (src/components/Onboarding.tsx). */
 .onboard-screen { min-height: 100dvh; background-color: var(--bg); }
@@ -1180,7 +1033,7 @@ body { background: var(--bg); }
 .content .section .card, .content .card .card, .content .section .section { margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; }
 .content .section > .section-heading, .content .attendance-log > .section-heading { min-height: 32px; padding-top: 0; border-top: 0; margin-bottom: 12px; }
 .content .settings-list.card { gap: 0; padding: 2px 16px; }
-.content .profile-card.card { padding: 18px; }
+.content .profile-card.card { gap: 4px 16px; padding: 16px 16px 4px; }
 
 /* Plain section titles at medium weight; hierarchy from size and grey, not weight. */
 .content .section > .section-heading h2, .content .attendance-log > .section-heading h2 { font-size: .9375rem; font-weight: 500; letter-spacing: -.01em; color: var(--text); }
@@ -1275,19 +1128,7 @@ input:focus, select:focus, textarea:focus { border-color: #111110; background: v
 .tour-actions button:focus-visible, .tour-next:focus-visible { outline: 2px solid #111110; outline-offset: 3px; box-shadow: none; }
 @media (hover: hover) { .tour-skip:hover { color: #111110; } .tour-back:hover { background: rgb(17 17 16 / .11); } .tour-next:hover { background: #2b2b29; } }
 /* Dashboard: several logins at once, and one employee's full profile */
-.db-bulk-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; max-height: 46vh; overflow-y: auto; }
-.db-address { display: flex; align-items: center; gap: 8px; font-size: .875rem; }
-.db-address input { flex: 1; min-width: 0; }
-.db-address input[aria-invalid="true"] { box-shadow: inset 0 0 0 1.5px var(--bad); }
-.db-field-error { color: var(--bad); }
 /* Spreadsheet import (dashboard/AddEmployees.tsx). */
-.db-bulk-rows > li:has(.db-bulk-include) { display: flex; align-items: flex-start; gap: 10px; }
-.db-bulk-rows > li:has(.db-bulk-include) > label:last-child { flex: 1; }
-.db-bulk-include { min-height: 0; padding-top: 2px; }
-.db-bulk-off > label:last-child { opacity: .5; }
-.db-import-sheets { display: flex; flex-direction: column; gap: 12px; }
-.db-import-file input[type="file"] { min-height: 0; padding: 12px 14px; font-size: .875rem; }
-.db-or { margin: 0; text-align: center; }
 /* Role picker (components/RolePicker.tsx): a searchable list of salon roles under the field. */
 .role-picker { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; font-size: .75rem; color: var(--muted); }
 .role-picker > .small { font-weight: 400; }
@@ -1299,29 +1140,9 @@ input:focus, select:focus, textarea:focus { border-color: #111110; background: v
 .role-list [role="option"].active { background: var(--subtle); }
 .role-list .role-new { margin-top: 4px; border-top: 1px solid var(--line); border-radius: 0 0 calc(var(--r-sm) - 4px) calc(var(--r-sm) - 4px); font-weight: 500; }
 .role-list .role-new:first-child { margin-top: 0; border-top: 0; border-radius: calc(var(--r-sm) - 4px); }
-.db-credentials { list-style: none; margin: 0; padding: 0; }
-.db-credentials li { padding: 12px 0; border-top: 1px solid var(--line); font-size: .875rem; }
-.db-credentials li:first-child { border-top: 0; padding-top: 0; }
-.db-credentials li > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.db-credentials b { font-weight: 500; }
-.db-credentials dl { display: grid; grid-template-columns: 76px minmax(0,1fr); gap: 4px 12px; margin: 0; }
-.db-credentials dt { color: var(--muted); }
-.db-credentials dd { margin: 0; overflow-wrap: anywhere; user-select: all; }
-.db-credentials code { font: inherit; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
-.db-back { display: inline-flex; align-items: center; gap: 6px; min-height: var(--hit); margin-bottom: 4px; font-size: .875rem; color: var(--muted); }
-.db-back:hover { color: var(--text); }
-.db-profile-facts { grid-template-columns: 150px minmax(0,1fr); max-width: 640px; }
-.db-profile-list { list-style: none; margin: 0; padding: 0; }
-.db-profile-list li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; padding: 12px 0; border-top: 1px solid var(--line); font-size: .875rem; }
-.db-profile-list li:first-child { border-top: 0; padding-top: 0; }
-.db-profile-list li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
-.db-profile-list .meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); font-size: .8125rem; }
-.db-header > div:first-child { min-width: min(100%, 15rem); }
-.db-profile-facts + p { margin-top: 16px; }
 /* Dropdowns: the browser's own arrow ignores padding and sits against the rounded edge, so draw ours inside the field. */
 select:not([multiple]) { -webkit-appearance: none; appearance: none; padding-right: 44px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235e5e5e' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 18px center; background-size: 16px 16px; text-overflow: ellipsis; }
 .month-select select { padding-right: 30px; background-image: none; }
-.cb header .wordmark { font-size: 1.1875rem; }
 /* Messages: a bell with a count on Home, a dot on the Home tab, and the newest unread notes as cards. */
 .home-bell { position: relative; background: var(--pane); box-shadow: inset 0 0 0 1px var(--line); }
 .badge-count { position: absolute; top: -2px; right: -2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--primary); color: var(--on-primary); font-size: .75rem; font-weight: 500; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--bg); }
@@ -1365,8 +1186,7 @@ b, strong { font-weight: 500; }
 .content .attendance-log > .section-heading { margin-bottom: 8px; }
 .log-table-wrap { border-top: 0; }
 .content .empty-card:not(:is(.section, .card, .attendance-log, .attendance-today, .dialog, .admin-columns > section, .work-locations, .request-list, .cb-pane) .empty-card),
-.content .request-list:not(:is(.section, .card) .request-list) { margin-top: 12px; padding: 16px; border-radius: var(--r); background: var(--pane); box-shadow: inset 0 0 0 1px var(--pane-rim); }
-.content .request-list:not(:is(.section, .card) .request-list) { padding-block: 4px; }
+.content .request-list:not(:is(.section, .card, .admin-columns > section) .request-list) { margin-top: 12px; padding: 16px; border-radius: var(--r); background: var(--pane); box-shadow: inset 0 0 0 1px var(--pane-rim); }
 
 /* Counts inside a pane are plain figures, not boxes in a box. A chosen filter is ink at 7%; zero counts fade back. */
 .content .stat-strip { gap: 4px; }
@@ -1374,8 +1194,10 @@ b, strong { font-weight: 500; }
 .content .stat-strip span { font-size: .8125rem; font-weight: 420; color: var(--muted); }
 .content .stat-strip > button.is-picked { background: var(--soft); }
 .content .stat-strip > button.is-picked strong { opacity: 1; }
-.content .stat-strip > :is(a, button):active { background: var(--soft); }
-@media (hover: hover) { .content .stat-strip > :is(a, button):hover { background: var(--soft); } }
+.content .stat-strip > button:active { background: var(--soft); }
+@media (hover: hover) { .content .stat-strip > button:hover { background: var(--soft); } }
+/* Links (Home) have no fill, so their figures line up with the pane's title. */
+.content .stat-strip > a:nth-child(n) { padding: 8px 0 0; }
 
 /* Actions: secondary ones are text links; links that go somewhere carry an arrow. The one ink pill stays the .btn. */
 .text-button, .section-heading > a { position: relative; min-height: var(--hit); padding: 0 4px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font-size: .875rem; font-weight: 500; transition: opacity 160ms var(--ease); }
@@ -1385,7 +1207,7 @@ a.text-button::after, .section-heading > a::after, a.link-arrow::after { content
 .message-cards .text-button { color: var(--muted); }
 
 /* The clock panel: dark only when clocking in is the action. Off (clocking in turned off) and at work are plain panes. */
-.clock-panel { border-radius: var(--r); }
+.clock-panel { padding: 20px 16px; border-radius: var(--r); }
 .clock-panel[data-state="off"] { --panel-ink: #111110; --panel-muted: #5e5e5e; --panel-line: var(--line); background: var(--pane); box-shadow: inset 0 0 0 1px var(--pane-rim); }
 .clock-panel .link-arrow { color: var(--panel-ink, var(--text)); }
 
@@ -1398,8 +1220,8 @@ a.text-button::after, .section-heading > a::after, a.link-arrow::after { content
 /* ── The quiet layer, part two: team management (/admin) and the dashboard's shared sections ── */
 
 /* Labels under figures and table headings are plain 13px grey text; no coloured dots (the label carries the meaning). */
-.stat span, .content .stat-strip span, .today-times dt, .log-table th, .employee-table thead th, .db-stats dt { font-size: .8125rem; font-weight: 420; letter-spacing: 0; }
-.stat span::before, .db-stats dt::before { display: none; }
+.stat span, .content .stat-strip span, .today-times dt, .log-table th, .employee-table thead th { font-size: .8125rem; font-weight: 420; letter-spacing: 0; }
+.stat span::before { display: none; }
 
 /* Sub-navigation: quiet grey text, the current section in ink at 7%. No outlined pills. */
 .subnav a { border: 0; padding: 0 14px; color: var(--muted); font-weight: 500; }
@@ -1412,14 +1234,13 @@ a.text-button::after, .section-heading > a::after, a.link-arrow::after { content
 /* Lists and tables that sat on the canvas become panes; the short heading above each reads as a group label. */
 .content .admin-workspace ul.list, .content .employee-table-wrap, .content .admin-columns > section, .content .work-locations { margin: 0 0 12px; padding: 0 16px; border-radius: var(--r); background: var(--pane); box-shadow: inset 0 0 0 1px var(--pane-rim); }
 .content :is(.admin-columns > section, .work-locations) { padding: 16px; }
+.content .admin-workspace .card ul.list,
 .content :is(.admin-columns > section, .work-locations) ul.list { margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; }
 .content .admin-workspace h3:not(.card h3), .content .admin-workspace .list-title { display: block; margin: 24px 4px 8px; font-size: .8125rem; font-weight: 420; letter-spacing: 0; color: var(--muted); }
 .content .admin-columns > section > .section-heading h2, .content .work-locations > h2, .content .work-locations > .section-heading h2 { font-size: 1.0625rem; font-weight: 500; letter-spacing: -.02em; color: var(--text); }
 .content .admin-columns > section > .section-heading h2::before { display: none; }
 
 /* Dashboard sections (People, History): a pane with its title inside, not a rule across the canvas. */
-.db-section { padding: 20px; border-top: 0; border-radius: var(--cb-radius, 12px); background: var(--cb-glass, var(--pane)); box-shadow: inset 0 0 0 1px var(--cb-rim, var(--line)); }
-.db-section-label h2.eyebrow { font-size: 1.0625rem; font-weight: 500; letter-spacing: -.02em; color: var(--text); }
 
 /* Privacy and help: each list of points is one pane under its group label. */
 .content .info-list:not(:is(.section, .card, .dialog) .info-list) { margin: 0 0 12px; padding: 0 16px; border-radius: var(--r); background: var(--pane); box-shadow: inset 0 0 0 1px var(--pane-rim); }
@@ -1432,14 +1253,12 @@ a.text-button::after, .section-heading > a::after, a.link-arrow::after { content
 .person .actions > :not(.link, button):first-child { margin-left: 6px; }
 /* Every pane title is the same 17px medium; a form's hairline tool button sizes to its label instead of filling the pane. */
 .content :is(.card, .section) > :is(h2, h3):first-child, .content .card > .section-heading h2, .content .admin-workspace .card h3 { font-size: 1.0625rem; font-weight: 500; letter-spacing: -.02em; line-height: 1.3; }
-.content .card .btn.secondary:not(.compact) { width: auto; align-self: flex-start; min-height: 40px; padding: 8px 18px; font-size: .875rem; }
+.content .card .btn.secondary:not(.compact, .dialog *) { width: auto; align-self: flex-start; min-height: 40px; padding: 8px 18px; font-size: .875rem; }
 /* The privacy contact is a pane like the lists around it. Sign-in and onboarding sit on the plain warm canvas: no dot grid
    (doubled class so it beats the dashboard stylesheet whichever loads last). */
 .content .privacy-contact { margin: 0 0 12px; padding: 16px; border-radius: var(--r); background: var(--pane); box-shadow: inset 0 0 0 1px var(--pane-rim); }
 .privacy-contact a { color: var(--text); }
-.cb.cb .db-login-screen, .cb.cb .onboard-screen[data-surface="dashboard"] { background-image: none; }
 /* Permission tables: the words carry it (Yes in ink, No in grey); no dots. */
-.db-yes::before, .db-no::before { display: none; }
 
 /* The shared login uses the employee palette even when the dashboard stylesheet loads. */
 .employee-login .db-login-screen { background-image: none; padding-block: calc(24px + var(--safe-top)) calc(24px + var(--safe-bottom)); }
@@ -1486,7 +1305,7 @@ a.text-button::after, .section-heading > a::after, a.link-arrow::after { content
 .clock-panel > .btn { padding-inline: 12px; }
 .clock-panel > .btn svg { flex-shrink: 0; }
 .attendance-page > .section-heading { margin: 10px 0 0; flex-wrap: wrap; }
-.attendance-page .checkin-receipt { border: 0; margin-top: 12px; padding: 12px var(--gutter); background: var(--pane); border-radius: var(--r); }
+.attendance-page .checkin-receipt { border: 0; margin-top: 12px; padding: 12px 16px; background: var(--pane); border-radius: var(--r); }
 .checkin-receipt .attendance-animation { width: 44px; height: 44px; }
 .checkin-receipt > div { overflow-wrap: anywhere; }
 .attendance-today .today-times > div { padding-inline: clamp(6px, 2vw, 12px); }
@@ -1522,3 +1341,33 @@ a.text-button::after, .section-heading > a::after, a.link-arrow::after { content
 }
 .attendance-page .month-select select { min-height: var(--hit); }
 .onboard-body .text-link { display: inline; text-align: left; }
+
+/*
+ * One inset for every phone pane: 16px from its edge to what you see. The first and last rows drop their own padding,
+ * and a pane whose edge meets a 44px text action gives back the 12px the action adds around its label.
+ */
+.content :is(.task-list, .goal-list, .device-list, .request-list, .message-cards) > li:first-child,
+.content :is(.admin-columns > section, .work-locations) > .list > li:first-child,
+.content .task-list > li:first-child .task-row { padding-top: 0; }
+.content :is(.task-list, .goal-list, .device-list, .request-list, .message-cards) > li:last-child,
+.content :is(.admin-columns > section, .work-locations) > .list > li:last-child,
+.content .task-list > li:last-child .task-row { padding-bottom: 0; }
+.content .task-list > li:is(:first-child, :last-child) .task-row { min-height: var(--hit); }
+.content :is(.section, .card, .admin-columns > section):has(> .section-heading:first-child > :is(a, .text-button)) { padding-top: 4px; }
+.content :is(.section, .admin-columns > section) > .section-heading:first-child:has(> :is(a, .text-button)) { margin-bottom: 4px; }
+.content .section.home-messages { padding-bottom: 4px; }
+.content .profile-edit.text-button { padding-inline: 0; }
+.content .attendance-log .log-table tbody tr:last-child td { padding-bottom: 0; border-bottom: 0; }
+
+/* Pay figures: two to a row, so an amount and its minus sign stay on one line at larger text sizes. */
+.content .pay-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.content .pay-figures dd { white-space: nowrap; }
+/* Four filters: each as wide as its label and count, on one line; larger text scrolls sideways. */
+.content .segmented:has(> :nth-child(4)) { grid-auto-columns: minmax(max-content, auto); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.content .segmented:has(> :nth-child(4))::-webkit-scrollbar { display: none; }
+.content .segmented:has(> :nth-child(4)) button { flex-wrap: nowrap; white-space: nowrap; }
+/* A work location: the name beside its pin, its two actions on the row below. Branches is also a dashboard page, so this is styled here, not in the shared markup. */
+.content .work-locations .person { flex-wrap: wrap; gap: 4px 12px; }
+.content .work-locations .person > .grow { flex-basis: calc(100% - 56px); }
+.content .work-locations .person > .link { margin-bottom: -8px; }
+.content .work-locations .person > .grow + .link { margin-left: -8px; }

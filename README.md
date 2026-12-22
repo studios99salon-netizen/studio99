@@ -25,6 +25,8 @@ Apply these rules to every employee and admin screen, including dialogs, loading
 | `--bg` | `#F4F3EF` | App canvas, status bars, and Android system bars |
 | `--ok` / `--bad` | `#22735C` / `#B1412A` | Good and bad news only |
 
+The phone app and the dashboard have separate stylesheets, and each page loads only its own: [styles.css](src/styles.css) for the app (including `/admin` and sign-in) and [dashboard.css](src/screens/dashboard/dashboard.css) for `/dashboard`. They share data (attendance, salaries), not styling, so changing one never changes the other. Screens both use, such as Branches, keep shared markup; style them in each file. Moving between the two is a full page load (`goTo` in [landing.ts](src/landing.ts)).
+
 The app's tokens live in the warm layer at the end of [styles.css](src/styles.css); the old `--brand-blue*` names are re-pointed to ink so shared pieces follow.
 
 **The dashboard's signed-in pages** follow Dingg's own layout and look (December 2026): the `.dg-` rules in [corbel.css](src/screens/dashboard/corbel.css) win over the notes below. A rounder glass restyle was tried and rejected by the owner.

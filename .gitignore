@@ -18,6 +18,7 @@ out/
 .env*.local
 next-env.d.ts
 src/generated.css
+src/dashboard.generated.css
 backups/
 
 public/animations/dotlottie-player.wasm
