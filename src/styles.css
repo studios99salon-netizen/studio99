@@ -1440,3 +1440,85 @@ a.text-button::after, .section-heading > a::after, a.link-arrow::after { content
 .cb.cb .db-login-screen, .cb.cb .onboard-screen[data-surface="dashboard"] { background-image: none; }
 /* Permission tables: the words carry it (Yes in ink, No in grey); no dots. */
 .db-yes::before, .db-no::before { display: none; }
+
+/* The shared login uses the employee palette even when the dashboard stylesheet loads. */
+.employee-login .db-login-screen { background-image: none; padding-block: calc(24px + var(--safe-top)) calc(24px + var(--safe-bottom)); }
+.employee-login .db-login-form { min-width: 0; gap: 10px; padding: clamp(16px, 4.6vw, 32px); background: var(--pane); border-radius: var(--r); box-shadow: inset 0 0 0 1px var(--pane-rim); }
+.db-login-form h1, .onboard-screen[data-surface="app"] h1 { font-size: clamp(1.625rem, 8.4vw, 2.25rem); font-weight: 500; letter-spacing: -.035em; line-height: 1.12; text-wrap: balance; }
+.db-login-form > .muted:not(.small) { font-size: .875rem; line-height: 1.45; }
+.db-login-form form { margin: 10px 0 0; gap: 14px; }
+.db-login-form .text-button { justify-content: center; text-align: center; line-height: 1.3; }
+.db-login-form > .text-button + .text-button { margin-top: -8px; }
+.db-login-form > .small { text-align: center; text-wrap: pretty; }
+.signup-step, .demo-identity { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; font-size: .8125rem; color: var(--muted); }
+.signup-step > :last-child, .demo-identity > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.db-login-form label, .attendance-page label { gap: 6px; font-size: .8125rem; }
+.db-login-form :is(input,select), .attendance-page input[type=time] { min-height: 48px; padding: 10px 12px; scroll-margin-block: 16px; }
+.db-login-form .db-password input { padding-right: 4.5rem; }
+.db-login-form .personal-fields { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+:is(.db-login-form,.attendance-page) .when-fields.two:not(.personal-fields) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); }
+@media (max-width: 860px) {
+  .db-login { max-width: 440px; gap: 20px; }
+  .db-login-brand { display: block; }
+  .db-login-brand .wordmark { margin: 0; font-size: 1.375rem; }
+  .db-login-brand :is(.db-login-lede,.db-login-points) { display: none; }
+}
+:root[data-keyboard] .employee-login .db-login-screen { align-items: start; }
+.onboard-screen[data-surface="app"] .onboard { padding-top: calc(20px + var(--safe-top)); }
+.onboard-demo { margin-bottom: 18px; text-wrap: pretty; }
+.onboard-screen[data-surface="app"] :is(h1,.onboard-body,.onboard-rows) { margin-top: 16px; }
+.onboard-screen[data-surface="app"] .onboard-row { gap: 12px; padding-block: 16px; }
+.onboard-choice button { min-height: var(--hit); }
+.onboard-actions > .text-link { min-height: var(--hit); align-self: center; }
+.onboard-actions { padding-top: 24px; }
+.onboard-row:last-child { padding-bottom: 0; }
+
+/* Keep the date, primary action and time columns legible with Android text scaling. */
+.demo-content { padding-bottom: calc(28px + var(--safe-bottom)); }
+.attendance-page .page-header { align-items: center; min-height: var(--hit); margin: 4px 0 16px; }
+.attendance-page .page-header h1 { font-size: clamp(1.625rem, 8.8vw, 2.25rem); }
+.attendance-page > .link-arrow { margin: -8px 0 8px; }
+.demo-identity { margin-bottom: 14px; font-size: .875rem; overflow-wrap: anywhere; }
+.demo-note { margin: 18px 2px 0; line-height: 1.55; text-wrap: pretty; }
+.clock-heading { gap: 10px; flex-wrap: wrap; }
+.clock-date { text-wrap: balance; font-variant-numeric: tabular-nums; }
+.clock-now { white-space: nowrap; }
+.clock-panel > .btn { padding-inline: 12px; }
+.clock-panel > .btn svg { flex-shrink: 0; }
+.attendance-page > .section-heading { margin: 10px 0 0; flex-wrap: wrap; }
+.attendance-page .checkin-receipt { border: 0; margin-top: 12px; padding: 12px var(--gutter); background: var(--pane); border-radius: var(--r); }
+.checkin-receipt .attendance-animation { width: 44px; height: 44px; }
+.checkin-receipt > div { overflow-wrap: anywhere; }
+.attendance-today .today-times > div { padding-inline: clamp(6px, 2vw, 12px); }
+.attendance-today .today-times > div:first-child { padding-left: 0; }
+.attendance-today .today-times > div:last-child { padding-right: 0; }
+.attendance-today dd { font-size: clamp(1rem, 5.5vw, 1.375rem); }
+.attendance-today dt { line-height: 1.35; }
+.tabbar { --tab-open: 2.85fr; }
+.tab.active { gap: 4px; }
+@media (max-width: 350px) {
+  .tabbar { inset-inline: calc(8px + var(--safe-left)) calc(8px + var(--safe-right)); }
+  .tab.active .tab-icon { display: none; }
+}
+.live-camera .camera-bottom { padding: 14px var(--page-end) calc(16px + var(--safe-bottom)) var(--page-start); gap: 10px; }
+.live-camera .camera-frame { margin-inline: var(--page-start) var(--page-end); border-radius: var(--r); }
+.live-camera .camera-instruction { min-height: 2.8em; line-height: 1.35; text-wrap: balance; }
+.live-camera .camera-status { align-items: center; }
+.live-camera .chip { white-space: normal; overflow-wrap: anywhere; }
+.live-camera .error { margin: 0; width: 100%; }
+.live-camera .camera-bottom .btn { width: 100%; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .dialog.camera-dialog { max-width: 100%; }
+  .camera-dialog .camera { display: grid; min-height: 100%; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; }
+  .camera-dialog .camera .camera-topbar { grid-column: 1 / -1; padding-block: calc(4px + var(--safe-top)) 4px; }
+  .camera-dialog .camera .camera-frame { margin: 0 0 calc(12px + var(--safe-bottom)) var(--page-start); }
+  .camera-dialog .camera .camera-bottom { justify-content: center; }
+}
+
+.attendance-log { container-type: inline-size; }
+@container (max-width: 17rem) {
+  .log-table :is(td,th) { padding-inline: 4px; font-size: .75rem; }
+  .log-table td:first-child { white-space: normal; }
+}
+.attendance-page .month-select select { min-height: var(--hit); }
+.onboard-body .text-link { display: inline; text-align: left; }

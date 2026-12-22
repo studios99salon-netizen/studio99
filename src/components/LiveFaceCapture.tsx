@@ -360,11 +360,11 @@ export default function LiveFaceCapture({ purpose, location, busy, saved, onLoad
     : phase.kind === 'loading' ? 'Starting the camera…'
     : phase.kind === 'checking' ? 'Checking your face…'
     : current ? (enroll ? INSTRUCTIONS[current] : 'Hold still…')
-    : enroll ? 'Scan your face once so the app can recognise you. You’ll turn your head to each side and close your eyes once.'
+    : enroll ? 'Look at the camera to begin.'
     : 'Look at the camera. Your photo is taken automatically.';
   const ready = phase.kind === 'ready' && faceOk && located && !busy;
   return (
-    <div className="camera" aria-busy={busy}>
+    <div className="camera live-camera" aria-busy={busy}>
       <div className="camera-topbar">
         <button autoFocus className="round-button" onClick={onCancel} disabled={busy} aria-label="Back to attendance"><Icon name="close" size={22} /></button>
         <span className="camera-title">{title}</span>
@@ -386,9 +386,7 @@ export default function LiveFaceCapture({ purpose, location, busy, saved, onLoad
           <span className={`chip ${located ? 'ok' : ''}`}><Icon name="pin" size={13} />{!location ? 'Locating…' : located ? `±${Math.round(location.accuracy)} m` : `±${Math.round(location.accuracy)} m · move near a window`}</span>
         </div>
         {retry && <p className="error" role="alert">{retry}</p>}
-        {!running && !busy && <button className="btn primary" disabled={!ready} onClick={() => void begin()}>
-          {retry ? 'Try again' : enroll ? 'Start face scan' : 'Start face check'}
-        </button>}
+        {retry && !running && !busy && <button className="btn primary" disabled={!ready} onClick={() => void begin()}>Try again</button>}
       </div>
     </div>
   );
