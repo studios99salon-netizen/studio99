@@ -53,6 +53,7 @@ export const DEFAULT_SERVICES: readonly (readonly [string, string, number, numbe
   ["Colour & Texture", "Crazy Color (Per Streak)", 599, 30],
   ["Colour & Texture", "Balayage (Per Streak)", 599, 35],
   ["Colour & Texture", "Ombre (Per Streak)", 499, 35],
+  ["Colour & Texture", "Colour Application", 599, 35],
   ["Texture", "Rebonding", 1999, 180],
   ["Texture", "Smoothening", 1999, 180],
   ["Texture", "Keratin", 2499, 210],
