@@ -76,7 +76,7 @@ const LOST_MS = 1000;
 const STEP_TIMEOUT_MS = 15_000;
 const GPU_SILENT_MS = 2500;
 const MAX_ACCURACY_M = 100;
-const PHOTO_MAX_SIDE = 960;
+const PHOTO_MAX_SIDE = 720;
 const EMBEDDING_DECIMALS = 1e5;
 
 type Phase = { kind: 'loading' } | { kind: 'ready' } | { kind: 'running'; step: number } | { kind: 'checking' };
@@ -134,9 +134,12 @@ export default function LiveFaceCapture({ purpose, location, busy, saved, onLoad
       let onCpu = false;
       let gpu: 'untested' | 'works' | 'silent' = 'untested';
       let firstRun = 0;
+      let lastFrame = -1;
       const idle = (t: number) => {
         raf = requestAnimationFrame(idle);
         if (run.current || !tracker.current || video.readyState < 2 || !video.videoWidth) return;
+        if (lastFrame === video.currentTime) return;
+        lastFrame = video.currentTime;
         firstRun ||= t;
         let result;
         try {
@@ -202,7 +205,8 @@ export default function LiveFaceCapture({ purpose, location, busy, saved, onLoad
     const keep = KEEP[enroll ? 'enroll' : 'clock'];
     /** The front-facing frame that becomes the photo and carries the anti-spoofing and liveness scores. */
     const photoStep: Step = enroll ? 'final' : 'center';
-    const kept: Partial<Record<Step, HTMLCanvasElement>> = {};
+    const results: Partial<Record<Step, ReturnType<typeof analyzeFace>>> = {};
+    let photoReady: Promise<Blob | null> | undefined;
     let baseYaw = 0;
     let baseBlink = 0.15; // the person's own open-eye blink score, measured while they look straight
     let firstTurn = 0; // which side turn-1 went (+1 or -1)
@@ -286,20 +290,26 @@ export default function LiveFaceCapture({ purpose, location, busy, saved, onLoad
             baseBlink = median(openEyes);
           }
           if (step === 'turn-1') firstTurn = Math.sign(turned);
-          if (keep.includes(step)) kept[step] = grab(video);
+          if (keep.includes(step)) {
+            // Start each turn as it is captured so the next prompts overlap the work.
+            const frame = grab(video);
+            const front = step === photoStep;
+            if (front) photoReady = new Promise((resolve) => frame.toBlob(resolve, 'image/jpeg', 0.85));
+            results[step] = analyzeFace(frame, front, token).catch(() => []);
+          }
           meter(1);
           break;
         }
       }
 
-      // The prompts are done; now the heavier models check the kept frames.
+      // Compare in reference order even though the side poses started first.
       setPhase({ kind: 'checking' });
-      const human = await loadFaceEngine();
       const embeddings: number[][] = [];
       let finalFace: { real: number; live: number; score: number } | null = null;
       for (const step of keep) {
         if (token.cancel) return;
-        const faces = await analyzeFace(human, kept[step]!);
+        const faces = await results[step]!;
+        if (token.cancel) return;
         if (faces.length !== 1 || faces[0].embedding?.length !== 1024) fail('Hold still for a moment at each prompt. Please start again.');
         const embedding = faces[0].embedding!;
         // Every kept frame must be the same person, so nobody can swap in a photo partway through.
@@ -314,7 +324,8 @@ export default function LiveFaceCapture({ purpose, location, busy, saved, onLoad
       if (real < MIN_REAL || live < MIN_LIVE) {
         fail('The camera could not confirm a live face. Hold the phone yourself in good light, with nothing covering your face, and try again.');
       }
-      const photo = await new Promise<Blob | null>((resolve) => kept[photoStep]!.toBlob(resolve, 'image/jpeg', 0.85));
+      const photo = await photoReady;
+      if (token.cancel) return;
       if (!photo || photo.type !== 'image/jpeg') fail('Could not take the photo. Try again.');
       onCapture({ photo: photo!, faceScore: Math.min(1, score), real, live, embeddings });
     } catch (err) {
@@ -322,6 +333,7 @@ export default function LiveFaceCapture({ purpose, location, busy, saved, onLoad
     } finally {
       if (run.current === token) run.current = null;
       if (!token.cancel) setPhase({ kind: 'ready' });
+      token.cancel = true;
     }
   };
 

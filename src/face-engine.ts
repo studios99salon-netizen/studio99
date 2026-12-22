@@ -50,9 +50,23 @@ export function loadFaceEngine(): Promise<Human> {
   return engine;
 }
 
-/** Embedding plus anti-spoofing and liveness scores for one kept frame. */
-export async function analyzeFace(human: Human, input: HTMLCanvasElement) {
-  return (await human.detect(input)).face;
+// Human shares mutable model state across frames. Keep inference serial even if a scan
+// is cancelled and another starts while the GPU is still finishing a turn.
+let pending = Promise.resolve();
+
+export function analyzeFace(input: HTMLCanvasElement, front: boolean, attempt: { cancel: boolean }) {
+  const task = pending.then(async () => {
+    if (attempt.cancel) return [];
+    const human = await loadFaceEngine();
+    if (attempt.cancel) return [];
+    // Both turns need identity embeddings. Only the front photo supplies live/real scores.
+    const result = await human.detect(input, {
+      face: { antispoof: { enabled: front }, liveness: { enabled: front } },
+    } as Partial<Config>);
+    return result.face;
+  });
+  pending = task.then(() => {}, () => {});
+  return task;
 }
 
 export interface FaceReading {
