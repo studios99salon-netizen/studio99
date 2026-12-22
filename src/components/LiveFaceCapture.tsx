@@ -39,7 +39,7 @@ const INSTRUCTIONS: Record<Step, string> = {
   center: 'Look straight at the camera',
   'turn-1': 'Turn your head to one side',
   'turn-2': 'Now turn your head to the other side',
-  blink: 'Close your eyes for a second, then open them',
+  blink: 'Close your eyes, then open them',
   final: 'Look straight at the camera',
 };
 
@@ -361,7 +361,7 @@ export default function LiveFaceCapture({ purpose, location, busy, saved, onLoad
     : phase.kind === 'checking' ? 'Checking your face…'
     : current ? (enroll ? INSTRUCTIONS[current] : 'Hold still…')
     : enroll ? 'Look at the camera to begin.'
-    : 'Look at the camera. Your photo is taken automatically.';
+    : 'Look at the camera to begin.';
   const ready = phase.kind === 'ready' && faceOk && located && !busy;
   return (
     <div className="camera live-camera" aria-busy={busy}>
@@ -373,14 +373,16 @@ export default function LiveFaceCapture({ purpose, location, busy, saved, onLoad
       <div className={`camera-frame ${faceOk || running ? 'good' : ''}`}>
         <video ref={videoRef} playsInline muted autoPlay />
         {!busy && <div className="face-guide" aria-hidden />}
-        {busy && <div className="camera-saving" role="status"><AttendanceAnimation kind="loader" onReady={onLoaderReady} /><p>{instruction}</p></div>}
+        {busy && <div className="camera-saving" aria-hidden="true"><AttendanceAnimation kind="loader" onReady={onLoaderReady} /></div>}
       </div>
       <div className="camera-bottom">
         <p className="camera-instruction" aria-live="polite">{instruction}</p>
-        {running && enroll && <ol className="scan-steps" aria-label={`Step ${(phase.kind === 'running' ? phase.step : steps.length - 1) + 1} of ${steps.length}`}>
-          {steps.map((s, i) => <li key={`${s}-${i}`} data-state={phase.kind === 'running' ? (i < phase.step ? 'done' : i === phase.step ? 'now' : 'next') : 'done'} />)}
-        </ol>}
-        {current?.startsWith('turn') && <div className="scan-meter" aria-hidden><span ref={meterRef} /></div>}
+        {enroll && <div className="scan-progress">
+          {running && <ol className="scan-steps" aria-label={`Step ${(phase.kind === 'running' ? phase.step : steps.length - 1) + 1} of ${steps.length}`}>
+            {steps.map((s, i) => <li key={`${s}-${i}`} data-state={phase.kind === 'running' ? (i < phase.step ? 'done' : i === phase.step ? 'now' : 'next') : 'done'} />)}
+          </ol>}
+          {current?.startsWith('turn') && <div className="scan-meter" aria-hidden><span ref={meterRef} /></div>}
+        </div>}
         <div className="camera-status" aria-live="polite">
           {!busy && phase.kind !== 'checking' && <span className={`chip ${faceOk || running ? 'ok' : ''}`}>{hint || (phase.kind === 'loading' ? 'Loading face check…' : faceOk || running ? 'Face found' : 'Fit your face in the oval')}</span>}
           <span className={`chip ${located ? 'ok' : ''}`}><Icon name="pin" size={13} />{!location ? 'Locating…' : located ? `±${Math.round(location.accuracy)} m` : `±${Math.round(location.accuracy)} m · move near a window`}</span>
