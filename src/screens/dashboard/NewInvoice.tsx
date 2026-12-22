@@ -1,18 +1,20 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import useSWR from 'swr';
 import { ApiError, api, type AdminUser, type Site } from '../../api';
 import Icon from '../../components/Icon';
 import { todayLocal } from '../../format';
 import {
-  DEFAULT_PROFILE, KIND, MAX_LINES, MAX_PAYMENTS, PAYMENT_LABEL, PAYMENT_METHODS, billOf, discountFrom, gstHalves, halfRate, mobileNumber, money, paiseFrom,
+  DEFAULT_PROFILE, KIND, MAX_LINES, MAX_PAYMENTS, PAYMENT_LABEL, PAYMENT_METHODS, billOf, discountFrom, invoiceNumber, gstHalves, halfRate, mobileNumber, money, paiseFrom,
   taxKey, taxRules, type InvoiceList, type InvoiceProfile, type LineKind, type PaymentMethod, type Service,
 } from '../../invoices';
-import { DashHeader } from './parts';
-import { INVOICES, invoiceHref } from './Invoices';
+import type { ClientList } from '../../clients';
+import { invoiceHref, shortDate } from './Invoices';
+import { ClipboardIcon, FileIcon, SaveIcon } from './icons';
+import { TAB_ACTIONS } from './Shell';
 
 interface Draft { key: number; kind: LineKind; name: string; category: string; employeeId: string; quantity: string; price: string; discount: string }
 interface PayDraft { key: number; method: PaymentMethod; amount: string }
@@ -35,7 +37,12 @@ export default function NewInvoice() {
   const [date, setDate] = useState(todayLocal());
   const [siteId, setSiteId] = useState('');
   const [typedName, setTypedName] = useState<string | null>(null);
-  const [phone, setPhone] = useState('');
+  // One box finds a client by name or mobile, as in Dingg. Letters are a name; anything else is their number.
+  const [client, setClient] = useState('');
+  const [picked, setPicked] = useState(false);
+  const isName = /\p{L}/u.test(client);
+  const phone = isName ? '' : client;
+  const [kind, setKind] = useState<LineKind>('service');
   const [lines, setLines] = useState<Draft[]>([]);
   const [search, setSearch] = useState('');
   const [discount, setDiscount] = useState('');
@@ -43,8 +50,10 @@ export default function NewInvoice() {
   const [notes, setNotes] = useState('');
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [actions, setActions] = useState<HTMLElement | null>(null);
+  useEffect(() => { setActions(document.getElementById(TAB_ACTIONS)); }, []);
   const nextKey = useRef(1);
-  const lastEmployee = useRef('');
+  const [worker, setWorker] = useState('');
 
   const staff = useMemo(() => (people.data?.users ?? []).filter((u) => u.active), [people.data]);
   const sites = branches.data?.sites ?? [];
@@ -66,13 +75,12 @@ export default function NewInvoice() {
   const add = (kind: LineKind, s?: Service) => {
     if (lines.length >= MAX_LINES) { setFailure(`An invoice can have up to ${MAX_LINES} lines.`); return; }
     setLines((ls) => [...ls, {
-      key: nextKey.current++, kind, name: s?.name ?? '', category: s?.category ?? '', discount: '',
-      employeeId: kind === 'service' ? lastEmployee.current : '', quantity: '1', price: s ? rupeesText(s.pricePaise) : kind === 'product' ? '0' : '',
+      key: nextKey.current++, kind, name: s?.name ?? search.trim(), category: s?.category ?? '', discount: '',
+      employeeId: worker, quantity: '1', price: s ? rupeesText(s.pricePaise) : kind === 'product' ? '0' : '',
     }]);
     setSearch('');
   };
   const update = (key: number, patch: Partial<Draft>) => {
-    if (patch.employeeId) lastEmployee.current = patch.employeeId;
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   };
   const remove = (key: number) => setLines((ls) => ls.filter((l) => l.key !== key));
@@ -103,14 +111,12 @@ export default function NewInvoice() {
     keepPreviousData: false, revalidateOnFocus: false, shouldRetryOnError: false,
   });
   const visits = lookup.data?.invoices.filter((i) => i.customerPhone === number && !i.voided) ?? [];
-  const name = typedName ?? visits[0]?.customerName ?? '';
+  const name = typedName ?? visits[0]?.customerName ?? (isName ? client.trim() : '');
+  const find = client.trim();
+  const found = useSWR<ClientList>(!picked && find.length >= 3 ? `/api/admin/customers?${new URLSearchParams({ q: find })}` : null, { keepPreviousData: false, revalidateOnFocus: false, shouldRetryOnError: false }).data?.clients ?? [];
   const owed = visits.reduce((n, v) => n + v.duePaise, 0);
-  const returning = visits.length
-    ? `Returning customer · ${visits.length === 1 ? '1 visit' : `${visits.length} visits`} this year${owed > 0 ? ` · ${money(owed)} due from before` : ''}`
-    : null;
-
   const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') { e.preventDefault(); if (matches[0]) add('service', matches[0]); }
+    if (e.key === 'Enter') { e.preventDefault(); if (kind === 'service' && matches[0]) add('service', matches[0]); else if (search.trim()) add(kind); }
   };
 
   const save = async (e: FormEvent) => {
@@ -149,20 +155,18 @@ export default function NewInvoice() {
   };
 
   const loadError = people.error ?? catalog.error ?? profile.error;
-  const services = lines.filter((l) => l.kind === 'service');
-  const others = lines.filter((l) => l.kind !== 'service');
   const lineRow = (l: Draft) => {
     const i = lines.indexOf(l);
     const amount = bill.lines[i]?.amountPaise ?? 0;
-    const kind = KIND[l.kind];
-    const label = l.name || `this ${kind.label.toLowerCase()}`;
+    const about = KIND[l.kind];
+    const label = l.name || `this ${about.label.toLowerCase()}`;
     // Every cell is a small label over a control of the same height, so the row lines up across.
     return <li key={l.key} className="inv-line">
-      <label className="inv-cell inv-c-name"><span className="inv-mini">{kind.label}{l.category && <span className="inv-cat-note"> · {l.category}</span>}</span>
-        <input required maxLength={120} value={l.name} placeholder={kind.placeholder} onChange={(e) => update(l.key, { name: e.target.value })} />
+      <label className="inv-cell inv-c-name"><span className="inv-mini">{about.label}{l.category && <span className="inv-cat-note"> · {l.category}</span>}</span>
+        <input required maxLength={120} value={l.name} placeholder={about.placeholder} onChange={(e) => update(l.key, { name: e.target.value })} />
       </label>
-      <label className="inv-cell inv-c-who"><span className="inv-mini">{kind.who}</span>
-        <select required={l.kind === 'service'} value={l.employeeId} onChange={(e) => update(l.key, { employeeId: e.target.value })} aria-label={`${kind.who}, ${label}`}>
+      <label className="inv-cell inv-c-who"><span className="inv-mini">{about.who}</span>
+        <select required={l.kind === 'service'} value={l.employeeId} onChange={(e) => update(l.key, { employeeId: e.target.value })} aria-label={`${about.who}, ${label}`}>
           <option value="">{l.kind === 'service' ? 'Choose…' : 'Nobody in particular'}</option>
           {staff.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
@@ -181,66 +185,48 @@ export default function NewInvoice() {
     : balance > 0 && bill.totalPaise > 0 ? (paidPaise > 0 ? `Save · ${money(balance)} due` : `Save unpaid · ${money(balance)} due`)
       : `Save invoice · ${totalLabel}`;
 
-  return <form className="db-page" onSubmit={save}>
-    <Link className="db-back" href={INVOICES}><Icon name="arrow" size={16} />All invoices</Link>
-    <DashHeader eyebrow="Invoices" title="New invoice" />
+  return <form id="bill" className="db-page" onSubmit={save}>
+    {actions && createPortal(<>
+      <button type="button" className="dg-outline" onClick={() => { setClient(''); setPicked(false); setTypedName(null); setLines([]); setSearch(''); setDiscount(''); setPayments([]); setNotes(''); setFailure(null); }}><FileIcon size={14} />Create new</button>
+      <button className="dg-outline" form="bill" disabled={!canSave}><SaveIcon size={14} />{busy ? 'Saving…' : 'Save'}</button>
+    </>, actions)}
+    <h1 className="sr-only">New invoice</h1>
     {loadError && <div className="error" role="alert">{loadError.message}<button type="button" className="link" onClick={() => { void people.mutate(); void catalog.mutate(); void profile.mutate(); }}>Try again</button></div>}
 
-    <div className="db-split has-panel">
-      <div className="grid gap-8 min-w-0">
-        <section aria-labelledby="inv-customer" className="grid gap-3">
-          <h2 id="inv-customer" className="inv-heading">Customer</h2>
-          <div className="when-fields two">
-            <label>Mobile number<input type="tel" inputMode="tel" maxLength={20} autoComplete="off" value={phone} placeholder="10-digit mobile"
-              onChange={(e) => {
-                setPhone(e.target.value);
-                if (typedName === '') setTypedName(null);
-              }} />
-              {returning && <span className="small muted">{returning}</span>}</label>
-            <label>Name<input required maxLength={80} autoComplete="off" value={name} onChange={(e) => setTypedName(e.target.value)} placeholder="Customer’s name" /></label>
-          </div>
-          <div className="when-fields two">
-            <label>Date of visit<input type="date" required value={date} max={todayLocal()} onChange={(e) => setDate(e.target.value)} /></label>
+    <div className="dg-bill">
+      <div className="dg-bill-main">
+        <section className="cb-pane dg-card" aria-label="Client and items">
+          <div className="dg-bill-head">
+            <div className="dg-find"><label>Client<span className="dg-group"><span>+91</span><input required autoComplete="off" maxLength={80} value={client} placeholder="Search by name or mobile"
+              onChange={(e) => { setClient(e.target.value); setPicked(false); setTypedName(null); }} /></span></label>
+              {found.length > 0 && <ul className="inv-matches" aria-label="Matching clients">{found.slice(0, 6).map((f) => <li key={f.id}><button type="button"
+                onClick={() => { setClient(f.phone || f.name); setTypedName(f.name); setPicked(true); }}><span><b>{f.name}</b></span><span className="db-num">{f.phone || 'No mobile'}</span></button></li>)}</ul>}
+            </div>
+            <label>Date<input type="date" required value={date} max={todayLocal()} onChange={(e) => setDate(e.target.value)} /></label>
             {sites.length > 1 && <label>Branch<select value={siteId} onChange={(e) => setSiteId(e.target.value)}>
-              <option value="">Choose a branch</option>
-              {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              <option value="">Choose a branch</option>{sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select></label>}
+            <label>Invoice number<span className="dg-group"><span>{invoiceNumber(date || todayLocal(), 0).replace(/\/\d+$/, '')}</span><input disabled value="On saving" /></span></label>
           </div>
+          {lines.length > 0 ? <ul className="inv-lines">{lines.map(lineRow)}</ul> : <p className="dg-empty"><ClipboardIcon size={24} />Select and add items from the list below</p>}
         </section>
 
-        <section aria-labelledby="inv-services" className="grid gap-3">
-          <h2 id="inv-services" className="inv-heading">Services{services.length > 0 && <span className="muted"> · {services.length}</span>}</h2>
-          <div className="inv-picker">
-            <label className="db-search inv-wide-search"><span className="sr-only">Find a service</span>
-              <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={onSearchKey} autoComplete="off"
-                placeholder={catalog.data ? `Find a service: haircut, facial, pedicure… (${catalog.data.services.length} on the price list)` : 'Loading the price list…'} />
-            </label>
-            {matches.length > 0 && <ul className="inv-matches" aria-label="Matching services">
+        <div className="dg-bill-low">
+          <section className="cb-pane dg-card" aria-label="Add an item">
+            <div className="dg-pick">
+              <select aria-label="Type of item" value={kind} onChange={(e) => setKind(e.target.value as LineKind)}>{(['service', 'retail', 'product', 'package', 'other'] as const).map((k) => <option key={k} value={k}>{KIND[k].label}</option>)}</select>
+              <select aria-label="Staff" value={worker} onChange={(e) => setWorker(e.target.value)}><option value="">Select staff</option>{staff.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+              <input type="search" aria-label="Find an item" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={onSearchKey} autoComplete="off" placeholder={kind === 'service' ? 'Search services' : KIND[kind].placeholder} />
+            </div>
+            {kind === 'service' && matches.length > 0 && <ul className="inv-matches" aria-label="Matching services">
               {matches.map((s, i) => <li key={`${s.category}-${s.name}-${i}`}><button type="button" onClick={() => add('service', s)}>
                 <span><b>{s.name}</b><span className="small muted">{s.category}{s.minutes ? ` · ${s.minutes} min` : ''}</span></span><span className="db-num">{money(s.pricePaise)}</span>
               </button></li>)}
             </ul>}
-            {search.trim() && matches.length === 0 && catalog.data && <p className="small muted">Nothing on the price list matches. <button type="button" className="link inline" onClick={() => { add('service'); }}>Add a service by hand</button></p>}
-          </div>
-          {services.length > 0 ? <ul className="inv-lines">{services.map(lineRow)}</ul>
-            : <p className="muted small">Find each service the customer had above. Choose who did it on each line.</p>}
-          <button type="button" className="link inv-add" onClick={() => add('service')}><Icon name="plus" size={14} />Add a service that isn’t on the list</button>
-        </section>
-
-        <section aria-labelledby="inv-others" className="grid gap-3">
-          <h2 id="inv-others" className="inv-heading">Products and other items{others.length > 0 && <span className="muted"> · {others.length}</span>}</h2>
-          {others.length > 0 ? <ul className="inv-lines">{others.map(lineRow)}</ul>
-            : <p className="muted small">Products the customer buys, products used on them (leave the rate at 0 if not charged), packages, memberships and other charges.</p>}
-          <div className="inv-add-row">
-            {(['retail', 'product', 'package', 'other'] as const).map((k) => <button key={k} type="button" className="link inv-add" onClick={() => add(k)}><Icon name="plus" size={14} />{KIND[k].label}</button>)}
-          </div>
-        </section>
-
-        <label>Note on the invoice<input maxLength={300} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional, such as the next appointment" /></label>
-      </div>
-
-      <aside className="db-panel inv-summary" aria-label="Bill">
-        <h2 className="inv-heading">Bill</h2>
+            {(kind !== 'service' || (search.trim() && matches.length === 0)) && <button type="button" className="link inv-add" onClick={() => add(kind)}><Icon name="plus" size={14} />{search.trim() ? `Add “${search.trim()}”` : `Add ${KIND[kind].label.toLowerCase()}`}</button>}
+            <label>Note on the invoice<input maxLength={300} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" /></label>
+          </section>
+          <section className="cb-pane dg-card" aria-label="Totals">
         <dl className="inv-totals">
           <div><dt>Subtotal</dt><dd className="db-num">{money(bill.subtotalPaise)}</dd></div>
           {bill.lineDiscountPaise > 0 && <div><dt>Discount on lines</dt><dd className="db-num">−{money(bill.lineDiscountPaise)}</dd></div>}
@@ -256,6 +242,17 @@ export default function NewInvoice() {
           <div className="inv-total"><dt>Total</dt><dd className="db-num">{totalLabel}</dd></div>
         </dl>
 
+          </section>
+        </div>
+      </div>
+
+      <aside className="cb-pane dg-card dg-bill-side" aria-label="Client and payment">
+        <div className="dg-facts">
+          <label><b>Name:</b><input required maxLength={80} autoComplete="off" value={name} onChange={(e) => setTypedName(e.target.value)} /></label>
+          <p><b>Visits this year:</b> {number && lookup.data ? visits.length : ''}</p>
+          <p><b>Last visit:</b> {visits[0] ? shortDate(visits[0].date) : ''}</p>
+          <p><b>Due from before:</b> {number && lookup.data ? money(owed) : ''}</p>
+        </div>
         <div className="grid gap-3" role="group" aria-labelledby="inv-paid">
           <h3 id="inv-paid" className="inv-heading">Payment</h3>
           <div className="db-filters" role="group" aria-label="Add a payment">
@@ -278,8 +275,7 @@ export default function NewInvoice() {
         </div>
 
         {failure && <p className="error" role="alert">{failure}</p>}
-        <button className="btn primary" disabled={!canSave}>{saveLabel}</button>
-        <p className="small muted">Saved invoices can be printed, sent on WhatsApp, paid later if anything is due, or cancelled with a reason.</p>
+        <button className="btn primary dg-save-small" disabled={!canSave}>{saveLabel}</button>
       </aside>
     </div>
   </form>;

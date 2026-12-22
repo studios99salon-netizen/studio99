@@ -155,7 +155,7 @@ export interface CustomerDoc {
   _id: number; id?: number; name: string;
   /** Ten digits, or empty when Dingg had no usable number (then `dingg_code` identifies them). */
   phone: string; gender: 'female' | 'male' | 'other' | null; dingg_code: string | null;
-  first_visit: string | null; member: boolean; source: 'dingg'; created_at: number; updated_at: number;
+  first_visit: string | null; member: boolean; source: 'dingg' | 'studio99'; created_at: number; updated_at: number;
 }
 /** One entry of the owner's own price list; while there are none, invoices use the built-in list (src/salon-services.ts). */
 export interface ServiceDoc {

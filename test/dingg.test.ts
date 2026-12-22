@@ -189,4 +189,22 @@ describe('importing from Dingg', () => {
     expect((await send('/api/admin/import/dingg/invoices', { invoices: [{ ...r.invoices[0], lines: [] }] }, tokens.owner)).status).toBe(400);
     expect(await db().invoices.count({})).toBe(0);
   });
+
+  it('lists clients with what they spent, and adds a new customer from their first bill', async () => {
+    const r = readDingg(files);
+    await send('/api/admin/import/dingg/customers', { customers: r.customers }, tokens.owner);
+    await send('/api/admin/import/dingg/invoices', { invoices: r.invoices }, tokens.owner);
+    const list = async (q = '') => (await call(`/api/admin/customers${q}`, {}, tokens.owner)).json() as Promise<import('../src/clients').ClientList>;
+    expect((await list()).counts.all).toBe(3);
+    const kavya = (await list('?q=kavya')).clients;
+    expect(kavya).toHaveLength(1);
+    expect(kavya[0]).toMatchObject({ phone: '9800000001', visits: 1, amountPaise: 31395, lastVisit: '2026-11-03' });
+
+    const bill = { customerName: 'Test Walk In', customerPhone: '9800000055', lines: [{ kind: 'other', name: 'Visit', quantity: 1, pricePaise: 10000 }], payments: [] };
+    expect((await send('/api/admin/invoices', bill, tokens.owner)).status).toBe(201);
+    expect((await send('/api/admin/invoices', bill, tokens.owner)).status).toBe(201);
+    expect((await list('?q=9800000055')).clients).toMatchObject([{ name: 'Test Walk In', visits: 2 }]);
+    expect((await list()).counts.all).toBe(4);
+    expect((await call('/api/admin/customers?size=7', {}, tokens.owner)).status).toBe(400);
+  });
 });

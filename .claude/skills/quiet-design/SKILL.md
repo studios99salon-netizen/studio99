@@ -3,6 +3,12 @@ name: quiet-design
 description: "Studio99's design language, adapted from reason.bot's design principles: warm neutrals and near-black ink, one regular-weight typeface, pill controls on near-square panes, one near-black primary action per view, text links for secondary actions, and short expo-out motion. Use before adding, changing or reviewing any screen, dialog, chart, loading state or sign-in in the dashboard (/dashboard) or the employee and Android app, and whenever a choice of colour, type, shape, motion or wording comes up."
 ---
 
+> **The dashboard follows Dingg's layout (owner's decision, December 2026).** The salon knows Dingg, so `/dashboard`
+> uses its frame and colours: a white top bar, the menu down the left, tabs above the page, white cards on pale grey,
+> amber primary buttons with dark text and 6px corners. The rules are the `.dg-` classes at the end of `corbel.css`.
+> Where this guide's shapes, colours or navigation differ, Dingg's layout wins in the dashboard; the rest still holds.
+
+
 # Quiet design
 
 Studio99's look comes from reason.bot's design principles, applied to our product and tuned "warm and black". Nothing competes for attention. The product's real figures and actions carry the interest, and each view has exactly one obvious thing to do. It should read like a well-made tool, not a marketing page.
