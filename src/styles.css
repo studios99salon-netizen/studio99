@@ -1476,7 +1476,8 @@ a.text-button::after, .section-heading > a::after, a.link-arrow::after { content
 }
 :root[data-keyboard] .employee-login .db-login-screen { align-items: start; }
 .onboard-screen[data-surface="app"] .onboard { padding-top: calc(20px + var(--safe-top)); }
-.onboard-demo { margin-bottom: 18px; text-wrap: pretty; }
+.onboard-demo { margin-bottom: 16px; text-wrap: pretty; }
+.onboard-demo .section-heading { margin: -8px 0 6px; align-items: center; }
 .onboard-screen[data-surface="app"] :is(h1,.onboard-body,.onboard-rows) { margin-top: 16px; }
 .onboard-screen[data-surface="app"] .onboard-row { gap: 12px; padding-block: 16px; }
 .onboard-choice button { min-height: var(--hit); }
