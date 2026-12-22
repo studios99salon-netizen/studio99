@@ -53,7 +53,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const activeIndex = pressed && pressed.from === pathname ? pressed.index : routeIndex;
   // A dot on Home tells people a message is waiting, whichever screen they are on.
   const unread = useInbox(!prefix).data?.unread ?? 0;
-  const hrefFor = (index: number) => `${prefix}${tabs[index].path}` || '/';
+  const hrefFor = (index: number) => !prefix && index === 0 ? '/?home' : `${prefix}${tabs[index].path}` || '/';
 
   // "Take the tour" in Profile links to Home with ?tour; start it once Home has drawn, then tidy the address.
   useEffect(() => {

@@ -129,6 +129,20 @@ async function openShift(db: Database, userId: number, policy: Policy, now: numb
   return row ? (await withSiteNames(db, [row]))[0] : null;
 }
 
+// Personal schedule for the attendance screen. Only salon rules determine pay and lateness.
+attendance.post('/hours', async (c) => {
+  const body = await c.req.json<{ start?: unknown; end?: unknown }>().catch(() => null);
+  const start = body?.start;
+  const end = body?.end;
+  const valid = (v: unknown): v is string => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+  if (!valid(start) || !valid(end) || start === end) {
+    throw new HTTPException(400, { message: 'Choose different clock-in and clock-out times.' });
+  }
+  const usualHours = { start, end };
+  await database(c.env).users.updateOne({ _id: c.get('user').id }, { $set: { usual_hours: usualHours } });
+  return c.json({ usualHours });
+});
+
 attendance.get('/today', async (c) => {
   const user = c.get('user');
   const policy = await getPolicy(c.env);
@@ -149,6 +163,7 @@ attendance.get('/today', async (c) => {
   const row = pick ? (await withSiteNames(db, [pick]))[0] : null;
   return c.json({
     date, timezone: policy.timezone, record: row ? presentRecord(row, policy, now) : null, rules: policy.rules,
+    usualHours: user.usualHours ?? null,
     faceCheck: basicFaceCheck(c.env) ? 'basic' : 'verified', faceEnrolled: !!face,
   });
 });
