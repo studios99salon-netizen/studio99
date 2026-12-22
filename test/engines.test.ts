@@ -418,6 +418,29 @@ describe('app control', () => {
   });
 });
 
+describe('sign out everyone', () => {
+  const signOutEveryone = (token: string) => call('/api/admin/sign-out-everyone', { method: 'POST' }, token);
+
+  it('ends every session but the one asking, for admins only, and lets people sign in again', async () => {
+    const siteId = await addSite('Office');
+    await addUser('owner@s.test', 'admin');
+    await addUser('staff@s.test');
+    await addManager(await addUser('manager@s.test', 'staff', siteId), siteId);
+    const [owner, ownerPhone, staff, manager] = await Promise.all(
+      [login('owner@s.test'), login('owner@s.test'), login('staff@s.test'), login('manager@s.test')],
+    );
+    expect((await signOutEveryone(staff)).status).toBe(403);
+    expect((await signOutEveryone(manager)).status).toBe(403);
+    expect((await call('/api/auth/me', {}, staff)).status).toBe(200);
+
+    expect(await json(signOutEveryone(owner))).toEqual({ ok: true, signedOut: 3 });
+    expect((await call('/api/auth/me', {}, owner)).status).toBe(200);
+    for (const token of [ownerPhone, staff, manager]) expect((await call('/api/auth/me', {}, token)).status).toBe(401);
+    expect(await login('staff@s.test')).toBeTruthy();
+    expect(await db().audit_log.find({ action: 'user.signout' })).toHaveLength(1);
+  });
+});
+
 describe('monthly compensation', () => {
   it('restricts pay to the employee and admins, with a bonus for each target that is met', async () => {
     const siteId = await addSite('Office');
