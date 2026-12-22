@@ -1,3 +1,4 @@
+import { usualHours as parseHours } from './usual-hours';
 import { Hono, type Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { requireAuth } from './auth';
@@ -132,13 +133,7 @@ async function openShift(db: Database, userId: number, policy: Policy, now: numb
 // Personal schedule for the attendance screen. Only salon rules determine pay and lateness.
 attendance.post('/hours', async (c) => {
   const body = await c.req.json<{ start?: unknown; end?: unknown }>().catch(() => null);
-  const start = body?.start;
-  const end = body?.end;
-  const valid = (v: unknown): v is string => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
-  if (!valid(start) || !valid(end) || start === end) {
-    throw new HTTPException(400, { message: 'Choose different clock-in and clock-out times.' });
-  }
-  const usualHours = { start, end };
+  const usualHours = parseHours(body?.start, body?.end);
   await database(c.env).users.updateOne({ _id: c.get('user').id }, { $set: { usual_hours: usualHours } });
   return c.json({ usualHours });
 });

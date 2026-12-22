@@ -6,6 +6,7 @@ import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import { admin } from './admin';
 import { attendance } from './attendance';
+import { signup } from './signup';
 import { auth, loginIdentifier } from './auth';
 import { compensation, compensationAdmin } from './compensation';
 import { consent, consentAdmin } from './consent';
@@ -63,6 +64,7 @@ app.use('*', appGate);
 app.use('*', (c, next) => c.env.MONGODB_DB === DEMO_DATABASE ? next() : idempotency(c, next));
 
 app.route('/auth', auth);
+app.route('/signup', signup);
 app.route('/attendance', attendance);
 app.route('/employee', employee);
 app.route('/consent', consent);

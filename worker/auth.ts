@@ -19,7 +19,7 @@ const WRONG = 'Wrong username or password';
 
 const now = () => Math.floor(Date.now() / 1000);
 
-const sessionUser = (u: UserDoc): SessionUser => {
+export const sessionUser = (u: UserDoc): SessionUser => {
   const managedSiteIds = u.managed_site_ids ?? [];
   return {
     id: u.id, email: u.email, username: u.username ?? null, name: u.name, role: u.role, siteId: u.site_id, managedSiteIds,
@@ -61,6 +61,16 @@ export const auth = new Hono<AppEnv>();
 export function loginIdentifier(body: { login?: unknown; email?: unknown } | null): string {
   const typed = typeof body?.login === 'string' ? body.login : body?.email;
   return typeof typed === 'string' ? typed.trim().toLowerCase() : '';
+}
+
+export async function createSession(c: Context<AppEnv>, userId: number, demo = false) {
+  const token = (demo ? DEMO_TOKEN_PREFIX : '') + newSessionToken();
+  const tokenHash = await sha256Hex(token);
+  const session = database(c.env).sessions.insertOne({
+    _id: tokenHash, user_id: userId, expires_at: now() + (demo ? 1 : SESSION_DAYS) * 86_400,
+    created_at: now(), last_seen_at: now(), ...place(c),
+  });
+  return { token, tokenHash, session };
 }
 
 auth.post('/login', sensitiveRateLimit('login'), async (c) => {
@@ -107,14 +117,10 @@ auth.post('/login', sensitiveRateLimit('login'), async (c) => {
     if (control.mode !== 'open') throw new HTTPException(503, { message: closedMessage(control) });
   }
 
-  const token = (demo ? DEMO_TOKEN_PREFIX : '') + newSessionToken();
+  const { token, tokenHash, session } = await createSession(c, user.id, demo);
   const signedIn = sessionUser(user);
-  const tokenHash = await sha256Hex(token);
   await db.batch([
-    db.sessions.insertOne({
-      _id: tokenHash, user_id: user.id, expires_at: now() + (demo ? 1 : SESSION_DAYS) * 86_400,
-      created_at: now(), last_seen_at: now(), ...place(c),
-    }),
+    session,
     ...(demo ? [db.sessions.deleteMany({ expires_at: { $lt: now() } })] : [db.login_failures.deleteMany({ email }), audit(db, signedIn, {
       action: 'auth.login', entity: 'auth', entityId: user.id, summary: `${user.name} signed in${where(c)}`,
       after: { session: publicId(tokenHash), ...place(c) },

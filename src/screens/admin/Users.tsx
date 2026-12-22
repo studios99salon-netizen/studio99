@@ -10,6 +10,7 @@ import Icon from '../../components/Icon';
 import { ListSkeleton } from '../../components/Skeleton';
 import EmployeeCompensation from './EmployeeCompensation';
 import EmployeeGoals from './EmployeeGoals';
+import BranchInvite from './BranchInvite';
 import EmployeeFace from './EmployeeFace';
 
 type UserAction = { kind: 'password' | 'role' | 'active' | 'branch'; user: AdminUser };
@@ -17,7 +18,7 @@ const TITLES: Record<UserAction['kind'], string> = { password: 'Reset password',
 
 export default function Users() {
   const { user: me } = useAuth();
-  const { data, error: loadError, mutate } = useSWR<{ users: AdminUser[] }, Error>('/api/admin/users');
+  const { data, error: loadError, mutate } = useSWR<{ users: AdminUser[] }, Error>('/api/admin/users', { refreshInterval: 30_000 });
   const { data: siteData } = useSWR<{ sites: Site[] }, Error>('/api/admin/sites');
   const sites = siteData?.sites ?? [];
   // Verified mode: admins upload each reference. Basic mode: employees scan their own face; admins view or reset it.
@@ -80,7 +81,7 @@ export default function Users() {
   return <div>
     {notice && <p className="notice" role="status">{notice}</p>}
     {error && !action && <p className="error" role="alert">{error}</p>}
-    <div className="admin-columns"><section><div className="section-heading"><h2>People</h2></div>
+    <div className="admin-columns"><section><div className="section-heading"><h2>People</h2><BranchInvite sites={sites} /></div>
       {loadError && <div className="error" role="alert">{loadError.message}<button className="link" onClick={() => void mutate()}>Try again</button></div>}
       {!data && !loadError && <ListSkeleton rows={4} label="Loading people" />}
       {data && <ul className="list">{data.users.map((user) => <li key={user.id} className={`person ${user.active ? '' : 'inactive'}`}>

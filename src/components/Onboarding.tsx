@@ -64,9 +64,12 @@ function Choice({ icon, title, children, value, onChange, name }: {
   </li>;
 }
 
-export default function Onboarding({ surface, onDone }: { surface: 'app' | 'dashboard'; onDone: () => void }) {
-  const { user, applyUser, logout } = useAuth();
-  const { data: info, mutate } = usePrivacyInfo();
+export default function Onboarding({ surface, onDone, demoUser, onExit }: {
+  surface: 'app' | 'dashboard'; onDone: (allowed: boolean) => void; demoUser?: User; onExit?: () => void;
+}) {
+  const { user: account, applyUser, logout } = useAuth();
+  const user = demoUser ?? account;
+  const { data: info, mutate } = usePrivacyInfo(!demoUser);
   const access = accessOf(user);
   const team = access !== 'staff';
   const consent = user?.consent ?? NO_CONSENT;
@@ -85,7 +88,7 @@ export default function Onboarding({ surface, onDone }: { surface: 'app' | 'dash
   const pending = useRef(false);
   const step = steps[index];
 
-  useEffect(() => { if (!step) onDone(); }, [step, onDone]);
+  useEffect(() => { if (!step) onDone(!!face && !!location); }, [step, onDone, face, location]);
   // Skip what is already settled: answers given on another device (this one opened with an older cached account), or
   // a privacy contact another admin has already named.
   const settled = !busy && ((step === 'terms' && consent.terms === TERMS_VERSION && (!team || consent.team === TEAM_VERSION))
@@ -111,6 +114,7 @@ export default function Onboarding({ surface, onDone }: { surface: 'app' | 'dash
   };
 
   const save = async (body: Record<string, unknown>) => {
+    if (demoUser) return;
     const r = await api<{ user: User }>('/api/consent', { method: 'PUT', body: JSON.stringify(body) });
     applyUser(r.user);
     void mutate();
@@ -135,10 +139,11 @@ export default function Onboarding({ surface, onDone }: { surface: 'app' | 'dash
 
   if (!user || !step || settled) return null;
   const contact = info?.contact ?? null;
-  const footer = <p className="onboard-signout small muted">Signed in as {signInName(user)}. <button type="button" className="text-link" onClick={() => void logout()}>Not you? Sign out</button></p>;
+  const footer = demoUser ? <button type="button" className="text-link" onClick={onExit}>End demo</button> : <p className="onboard-signout small muted">Signed in as {signInName(user)}. <button type="button" className="text-link" onClick={() => void logout()}>Not you? Sign out</button></p>;
 
   return <div className="onboard-screen" data-surface={surface}>
     <main className="onboard" key={step}>
+      {demoUser && <p className="muted small">Employee demo · Choices and face data stay on this phone until you end the demo. The camera and location are real.</p>}
       <Progress index={index} total={steps.length} />
 
       {step === 'terms' && <>
@@ -176,7 +181,7 @@ export default function Onboarding({ surface, onDone }: { surface: 'app' | 'dash
         <div className="onboard-actions">
           {(face === false || location === false) && <p className="onboard-note" role="status">You won’t be able to clock in from the app. Your manager will add your attendance by hand instead.</p>}
           {error && <p className="error" role="alert">{error}</p>}
-          <p className="small muted">You can change these at any time in Profile → Privacy.</p>
+          {demoUser ? footer : <p className="small muted">You can change these at any time in Profile → Privacy.</p>}
           <button className="btn primary big" disabled={!!busy || face === null || location === null} onClick={() => void choose()}>{busy ?? 'Next'}</button>
           {face === null || location === null ? <p className="small muted">Choose Allow or Don’t allow for each to continue.</p> : null}
         </div>
@@ -199,6 +204,6 @@ export default function Onboarding({ surface, onDone }: { surface: 'app' | 'dash
         <div className="onboard-actions">{footer}</div>
       </>}
     </main>
-    {doc && <LegalSheet doc={doc} contact={contact} onClose={() => setDoc(null)} />}
+    {doc && <LegalSheet preview={!!demoUser} doc={doc} contact={contact} onClose={() => setDoc(null)} />}
   </div>;
 }
