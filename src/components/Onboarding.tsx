@@ -123,6 +123,11 @@ export default function Onboarding({ surface, onDone, demoUser, onExit }: {
   const agree = () => run('Saving…', () => save({ terms: TERMS_VERSION, ...(team ? { team: TEAM_VERSION } : {}) }));
 
   const choose = () => run(surface === 'app' && (face || location) ? 'Asking your phone…' : 'Saving…', async () => {
+    if (surface === 'app' && face && location) {
+      // Load the models during the permission prompts. Camera frames only run on Attendance.
+      void import('../face-engine').then((m) => m.loadFaceEngine()).catch(() => {});
+      void import('../face').then((m) => m.loadFaceLandmarker()).catch(() => {});
+    }
     await save({ face, location });
     if (surface === 'app') await primePermissions(!!face, !!location);
   });
