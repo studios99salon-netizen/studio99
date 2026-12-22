@@ -5,7 +5,8 @@ import { api, setToken, type User } from '../api';
 import { useAuth } from '../auth';
 import { AGE_RANGE, GENDERS } from '../employee-details';
 
-export default function Signup({ onBack }: { onBack: () => void }) {
+export type DemoProfile = { name: string; username: string; start: string; end: string };
+export default function Signup({ onBack, onDemo }: { onBack: () => void; onDemo?: (profile: DemoProfile) => void }) {
   const { applyUser } = useAuth();
   const [details, setDetails] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -16,6 +17,11 @@ export default function Signup({ onBack }: { onBack: () => void }) {
     setError('');
     if (!details) return setDetails(true);
     const fields = new FormData(event.currentTarget);
+    if (fields.get('start') === fields.get('end')) return setError('Choose different clock-in and clock-out times.');
+    if (onDemo) {
+      onDemo({ name: String(fields.get('name')), username: String(fields.get('username')), start: String(fields.get('start')), end: String(fields.get('end')) });
+      return;
+    }
     setBusy(true);
     try {
       const result = await api<{ token: string; user: User }>('/api/signup/register', {
@@ -29,13 +35,14 @@ export default function Signup({ onBack }: { onBack: () => void }) {
     }
   };
   return <section className="db-login-form">
+    {onDemo && <p className="eyebrow">Employee demo</p>}
     <h1>{details ? 'Your details' : 'Create account'}</h1>
-    <p className="muted">{details ? 'Enter your usual hours in salon time. You’ll clock in and out each day.' : 'Ask your owner for a one-time branch code and choose your own login.'}</p>
+    <p className="muted">{details ? 'Enter your usual hours in salon time. You’ll clock in and out each day.' : onDemo ? 'Use the sample login or enter test details. Nothing is sent to your team.' : 'Ask your owner for a one-time branch code and choose your own login.'}</p>
     <form onSubmit={submit}>
       <div hidden={details}><div className="dialog-form">
-        <label>Branch code<input name="code" required autoComplete="off" autoCapitalize="characters" maxLength={32} placeholder="XXXX XXXX XXXX" /></label>
-        <label>Username<input name="username" autoComplete="username" autoCapitalize="none" required minLength={3} maxLength={32} spellCheck={false} /></label>
-        <label>Password<input type="password" name="password" required minLength={8} maxLength={128} autoComplete="new-password" /><span className="small">At least 8 characters</span></label>
+        <label>Branch code<input name="code" defaultValue={onDemo ? "DEMO" : ""} readOnly={!!onDemo} required autoComplete="off" autoCapitalize="characters" maxLength={32} placeholder="XXXX XXXX XXXX" /></label>
+        <label>Username<input name="username" defaultValue={onDemo ? "demo.staff" : ""} autoComplete={onDemo ? "off" : "username"} autoCapitalize="none" required minLength={3} maxLength={32} spellCheck={false} /></label>
+        <label>Password<input type="password" name="password" defaultValue={onDemo ? "demo-only" : ""} required minLength={8} maxLength={128} autoComplete={onDemo ? "off" : "new-password"} /><span className="small">At least 8 characters</span></label>
       </div></div>
       <div hidden={!details}><div className="dialog-form">
         <label>Full name<input name="name" autoComplete="name" required={details} maxLength={100} /></label>
@@ -49,7 +56,7 @@ export default function Signup({ onBack }: { onBack: () => void }) {
         </div>
       </div></div>
       {error && <p className="error" role="alert">{error}</p>}
-      <button className="btn primary big" disabled={busy}>{busy ? 'Creating account…' : details ? 'Create account and start' : 'Continue'}</button>
+      <button className="btn primary big" disabled={busy}>{busy ? 'Creating account…' : details ? (onDemo ? 'Start demo' : 'Create account and start') : 'Continue'}</button>
       <button type="button" className="text-button" disabled={busy} onClick={() => { setError(''); if (details) setDetails(false); else onBack(); }}>{details ? 'Back to login details' : 'Already registered? Sign in'}</button>
     </form>
   </section>;

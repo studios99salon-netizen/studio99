@@ -2,13 +2,17 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import Signup from './Signup';
+import dynamic from 'next/dynamic';
+import Signup, { type DemoProfile } from './Signup';
+import Onboarding from '../components/Onboarding';
 import { ApiError } from '../api';
 import { useAuth } from '../auth';
 import Wordmark from '../components/Wordmark';
 import { landingFor } from '../landing';
 import FlashText from '../motion/FlashText';
 import { useReveal } from '../motion/useReveal';
+
+const DemoAttendance = dynamic(() => import('./CheckIn'), { ssr: false });
 
 /**
  * The one sign-in for everyone: staff, branch managers and the owner. New staff can join with an owner-issued branch code.
@@ -17,7 +21,15 @@ import { useReveal } from '../motion/useReveal';
 export default function Login() {
   const { user, login } = useAuth();
   const router = useRouter();
-  const [signup, setSignup] = useState(false);
+  const [signup, setSignup] = useState<'join' | 'demo' | null>(null);
+  const [profile, setProfile] = useState<DemoProfile | null>(null);
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+  const endDemo = () => {
+    setProfile(null);
+    setAllowed(null);
+    setSignup(null);
+    window.scrollTo(0, 0);
+  };
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -45,6 +57,15 @@ export default function Login() {
     }
   };
 
+  if (profile) {
+    if (allowed === null) return <Onboarding surface="app" demoUser={{ id: 0, role: 'staff', name: profile.name, username: profile.username, email: '' }} onDone={setAllowed} onExit={endDemo} />;
+    if (!allowed) return <main className="content"><div className="card dialog-form">
+      <h2>Face check is off</h2><p>Allow both face check and location to try clocking in.</p>
+      <button className="btn primary" onClick={() => setAllowed(null)}>Review choices</button>
+      <button className="text-button" onClick={endDemo}>End demo</button>
+    </div></main>;
+    return <main className="content"><DemoAttendance demo={{ ...profile, endDemo }} /></main>;
+  }
   return <div data-theme="light" className="cb min-h-[100dvh] w-full min-w-0">
     <div className="db-login-screen">
       <div className="db-login">
@@ -57,7 +78,7 @@ export default function Login() {
             <li>One sign-in for staff, managers and the owner</li>
           </ul>
         </section>
-        {signup ? <Signup onBack={() => setSignup(false)} /> : <section className="db-login-form">
+        {signup ? <Signup key={signup} onBack={endDemo} onDemo={signup === 'demo' ? setProfile : undefined} /> : <section className="db-login-form">
           <FlashText as="h1" text="Sign in" delay={0.15} />
           <p className="muted">Use your username or work email.</p>
           <form onSubmit={submit} {...fields}>
@@ -73,7 +94,8 @@ export default function Login() {
             {error && <p className="error" role="alert">{error}</p>}
             <button className="btn primary big" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
           </form>
-          <button className="text-button" type="button" disabled={busy} onClick={() => { setPassword(''); setError(null); setSignup(true); }}>Create account with branch code</button>
+          <button className="text-button" type="button" disabled={busy} onClick={() => { setPassword(''); setError(null); setSignup('join'); }}>Create account with branch code</button>
+          <button className="text-button" type="button" disabled={busy} onClick={() => { setPassword(''); setError(null); setSignup('demo'); }}>Try employee demo</button>
           <p className="small muted">Forgot your password? Ask the owner or your branch manager to reset it.</p>
         </section>}
       </div>
