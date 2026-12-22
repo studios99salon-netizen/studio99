@@ -630,6 +630,10 @@
 /* Billing. */
 .dg-bill { gap: 15px; }
 .dg-bill-head { grid-template-columns: minmax(200px, 2fr) minmax(130px, 1fr) minmax(150px, 1fr) minmax(190px, 1.3fr); }
+/* With one branch there is no branch to choose, so the other three fields share the row. */
+@media (min-width: 701px) {
+  .dg-bill-head:not(:has(select)) { grid-template-columns: minmax(200px, 2fr) minmax(150px, 1fr) minmax(190px, 1.3fr); }
+}
 .dg-bill-main, .dg-bill-low { gap: 8px; }
 .dg-bill-main > .dg-card { min-height: 318px; padding-top: 10px; }
 .dg-facts { display: grid; gap: 8px; }
