@@ -23,7 +23,7 @@ export interface FaceCaptureResult { photo: Blob; faceScore: number; embeddings:
 
 interface Props {
   purpose: 'enroll' | 'in' | 'out';
-  /** Latest location fix for clock in/out; ignored for the face scan. */
+  /** Latest fix for the attendance punch, including the initial face scan. */
   location: GeoFix | null;
   busy: boolean;
   saved: boolean;
@@ -105,7 +105,7 @@ export default function LiveFaceCapture({ purpose, location, busy, saved, onLoad
     canvas.getContext('2d', { willReadFrequently: false })!.drawImage(video, 0, 0, TRACK_WIDTH, height);
     return detector.detectForVideo(canvas, t);
   };
-  const located = enroll || (!!location && location.accuracy <= MAX_ACCURACY_M);
+  const located = !!location && location.accuracy <= MAX_ACCURACY_M;
 
   // Camera and tracker. Between attempts a light loop shows whether one face is in view.
   useEffect(() => {
@@ -327,7 +327,7 @@ export default function LiveFaceCapture({ purpose, location, busy, saved, onLoad
 
   // Clock in/out starts by itself once one face is in view and the location is good; after a failure the person
   // taps Try again, so a problem never loops.
-  const autoReady = !enroll && phase.kind === 'ready' && faceOk && located && !busy && !retry;
+  const autoReady = phase.kind === 'ready' && faceOk && located && !busy && !retry;
   useEffect(() => {
     if (autoReady) void begin();
     // begin reads the latest state through refs and props on each render
@@ -344,7 +344,7 @@ export default function LiveFaceCapture({ purpose, location, busy, saved, onLoad
   const running = phase.kind === 'running' || phase.kind === 'checking';
   const current = phase.kind === 'running' ? steps[phase.step] : null;
   const title = enroll ? 'Face scan' : purpose === 'out' ? 'Clock out' : 'Clock in';
-  const instruction = busy ? (saved ? (enroll ? 'Face scan saved' : 'Attendance saved') : enroll ? 'Saving your face scan…' : 'Saving attendance…')
+  const instruction = busy ? (saved ? 'Attendance saved' : 'Saving attendance…')
     : phase.kind === 'loading' ? 'Starting the camera…'
     : phase.kind === 'checking' ? 'Checking your face…'
     : current ? (enroll ? INSTRUCTIONS[current] : 'Hold still…')
@@ -371,7 +371,7 @@ export default function LiveFaceCapture({ purpose, location, busy, saved, onLoad
         {current?.startsWith('turn') && <div className="scan-meter" aria-hidden><span ref={meterRef} /></div>}
         <div className="camera-status" aria-live="polite">
           {!busy && phase.kind !== 'checking' && <span className={`chip ${faceOk || running ? 'ok' : ''}`}>{hint || (phase.kind === 'loading' ? 'Loading face check…' : faceOk || running ? 'Face found' : 'Fit your face in the oval')}</span>}
-          {!enroll && <span className={`chip ${located ? 'ok' : ''}`}><Icon name="pin" size={13} />{!location ? 'Locating…' : located ? `±${Math.round(location.accuracy)} m` : `±${Math.round(location.accuracy)} m · move near a window`}</span>}
+          <span className={`chip ${located ? 'ok' : ''}`}><Icon name="pin" size={13} />{!location ? 'Locating…' : located ? `±${Math.round(location.accuracy)} m` : `±${Math.round(location.accuracy)} m · move near a window`}</span>
         </div>
         {retry && <p className="error" role="alert">{retry}</p>}
         {!running && !busy && <button className="btn primary" disabled={!ready} onClick={() => void begin()}>

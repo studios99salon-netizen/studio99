@@ -147,12 +147,14 @@ Studio99 has **one address, `dashboard.salon99.studio`, and one sign-in page, `/
 
 | Who | Where they sign in | Where they land |
 | --- | --- | --- |
-| Owner, in a browser or the Android app | `dashboard.salon99.studio` or the app | The dashboard (`/dashboard/`). Opening the home page takes them there too. |
+| Owner, in the Android app | Studio99 Attendance | Attendance opens directly, with team tools in Profile. |
+| Owner, in a browser | `dashboard.salon99.studio` | The dashboard (`/dashboard/`). Opening the home page takes them there too. |
 | Staff, in a browser or the Android app | `dashboard.salon99.studio` or the app | The staff app: clock in and out, hours, tasks, requests |
 | Branch managers, in a browser or the Android app | `dashboard.salon99.studio` or the app | The staff app, where they clock in, with its management screens (requests, tasks, messages, branches) |
 
 - The old dashboard sign-in address, `/dashboard/login/`, forwards to `/login/`.
 - **The dashboard is the owner's alone** (admin accounts). A branch manager or staff account that opens it is shown a link to the staff app.
+- Android opens Attendance for every role. Confirm usual hours once, then save the first face scan and clock in together. Usual hours are personal guidance. Salon rules still determine lateness and pay.
 - The Android app loads `https://dashboard.salon99.studio` (`server.url` in [capacitor.config.json](capacitor.config.json)).
 - **`app.salon99.studio` is being retired.** It serves the same site so that phones still on an older app version keep working, and so they can download the update that moves them to the new address. Once every phone has updated (Team management → App control shows each device's version), remove the `app.salon99.studio` custom domain from the Worker in Cloudflare. Phones on 1.14 or older have no updater and need one manual install.
 - `salon99.studio` shows the public landing page.

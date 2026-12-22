@@ -77,7 +77,7 @@ export default function Attendance() {
   const [selected, setSelected] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
-  const { data: response, error, mutate, isLoading } = useSWR<DayData, Error>(selected ? `/api/admin/attendance?date=${selected}` : '/api/admin/attendance');
+  const { data: response, error, mutate, isLoading } = useSWR<DayData, Error>(selected ? `/api/admin/attendance?date=${selected}` : '/api/admin/attendance', { refreshInterval: selected ? 0 : 30_000 });
   const today = response ? dateInTimezone(new Date(), response.timezone) : todayLocal();
   const date = selected || today;
   const data = attendanceForDate(response, date);
@@ -103,7 +103,7 @@ export default function Attendance() {
     setViewing(null);
     setCorrecting(null);
     setAdding(null);
-    setSelected(d > today ? today : d);
+    setSelected(d >= today ? '' : d);
   };
 
   return <div className="db-page">
