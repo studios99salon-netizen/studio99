@@ -15,6 +15,8 @@ import { Avatar } from './corbel';
 import { BarsIcon, BellIcon, BullhornIcon, CalendarIcon, ChartIcon, DownIcon, GearsIcon, HomeIcon, ReceiptIcon, StaffIcon, UsersIcon, type FaIcon } from './icons';
 
 export const DASHBOARD = '/dashboard/';
+/** While true, the owner sees only a full-screen maintenance notice after signing in. The attendance app is not affected. */
+const UNDER_MAINTENANCE: boolean = true;
 /** The old dashboard sign-in address, which now forwards to the one sign-in page. */
 const OLD_DASHBOARD_LOGIN = '/dashboard/login/';
 const LOGIN = '/login/';
@@ -84,6 +86,13 @@ function OwnerOnly({ name, manager, onSignOut }: { name: string; manager: boolea
   </div></div>;
 }
 
+function Maintenance({ onSignOut }: { onSignOut: () => void }) {
+  return <main className="dg-maintenance">
+    <h1>This page is under maintenance</h1>
+    <button type="button" className="btn secondary compact" onClick={onSignOut}>Sign out</button>
+  </main>;
+}
+
 /** How many leave and other requests are waiting for the owner, as a count on the bell. */
 function PendingRequests() {
   const pending = useAdminRequests('pending').data?.counts.pending ?? 0;
@@ -108,6 +117,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
   if (onLogin) return <Canvas>{children}</Canvas>;
   if (loading || !user) return <Canvas><ShellSkeleton /></Canvas>;
   if (access !== 'admin') return <Canvas><OwnerOnly name={user.name} manager={access === 'manager'} onSignOut={() => void logout()} /></Canvas>;
+  if (UNDER_MAINTENANCE) return <Canvas><Maintenance onSignOut={() => void logout()} /></Canvas>;
   if (onboarding.active) return <Canvas><Onboarding surface="dashboard" onDone={onboarding.done} /></Canvas>;
 
   return <DashboardFrame name={user.name} pathname={pathname} onSignOut={() => void logout()} onNeedPage={() => router.push(DASHBOARD)}>{children}</DashboardFrame>;
