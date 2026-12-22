@@ -398,6 +398,8 @@ invoices.post('/invoices', async (c) => {
     created_by: me.id, created_by_name: me.name, created_at: now, voided_at: null, voided_by_name: null, void_reason: null,
   } satisfies Omit<InvoiceDoc, '_id' | 'id'> & { _id: typeof AUTO };
   const due = bill.totalPaise - paid;
+  // A first bill with a mobile number adds the customer to Clients.
+  const known = !customerPhone || !!(await db.customers.findOne({ phone: customerPhone }));
   const [{ insertedId }] = await db.batch([
     db.invoices.insertOne(doc),
     audit(db, me, {
@@ -405,6 +407,10 @@ invoices.post('/invoices', async (c) => {
       summary: `${me.name} made invoice ${number} for ${customerName}, ₹${(bill.totalPaise / 100).toLocaleString('en-IN')}${due > 0 ? `, ₹${(due / 100).toLocaleString('en-IN')} due` : ''}`,
       after: { number, customer: customerName, total: bill.totalPaise, paid },
     }),
+    ...(known ? [] : [db.customers.insertOne({
+      _id: AUTO, name: customerName, phone: customerPhone, gender: null, dingg_code: null, first_visit: date, member: false,
+      source: 'studio99', created_at: now, updated_at: now,
+    })]),
   ]);
   return c.json({ id: insertedId, number }, 201);
 });

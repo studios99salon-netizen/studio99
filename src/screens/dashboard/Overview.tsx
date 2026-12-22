@@ -17,7 +17,7 @@ import {
   Avatar, DUR, Delta, Donut, EXPO, Equaliser, Gauge, Heatmap, KpiTile, Land, MiniBars, MiniRing, MonthBars, Odometer, PaneHeader, Spark, step, type TipRow,
 } from './corbel';
 import { DashHeader, longDate, monthLabel, percent, quantity, rupees } from './parts';
-import SetupChecklist from './SetupChecklist';
+import { PAYMENT_LABEL, PAYMENT_METHODS, type InvoiceList } from '../../invoices';
 
 /** GET /api/admin/trends: the history behind the charts. */
 interface Trends {
@@ -75,6 +75,7 @@ export default function Overview() {
   const day = useSWR<DayData, Error>('/api/admin/attendance', { refreshInterval: 60_000 });
   const trends = useSWR<Trends, Error>('/api/admin/trends');
   const month = useSWR<EmployeesResponse, Error>(isAdmin ? '/api/admin/employees' : null);
+  const sales = useSWR<InvoiceList, Error>(isAdmin && day.data ? `/api/admin/invoices?from=${day.data.date}&to=${day.data.date}` : null, { refreshInterval: 60_000 }).data?.totals;
   const [exporting, setExporting] = useState<'idle' | 'busy' | 'done'>('idle');
   const [exportError, setExportError] = useState<string | null>(null);
   const d = day.data;
@@ -126,7 +127,17 @@ export default function Overview() {
     } catch (err) { setExportError((err as ApiError).message); setExporting('idle'); }
   };
 
+  const money = (paise: number | undefined) => (paise === undefined ? '—' : rupees(paise));
+  const strip: { title: string; items: [string, string][] }[] = [
+    { title: 'Total', items: [['Sales', money(sales?.totalPaise)], ['Services', money(sales?.servicesPaise)], ['Products', money(sales?.productsPaise)], ['Bills', sales ? quantity.format(sales.count) : '—']] },
+    { title: 'Finance', items: [...PAYMENT_METHODS.map((k): [string, string] => [PAYMENT_LABEL[k], money(sales && (sales.byMethod.find((x) => x.method === k)?.amountPaise ?? 0))]), ['Due', money(sales?.duePaise)]] },
+    { title: 'Attendance', items: [['In', whole(present)], ['Late', whole(late)], ['On leave', whole(onLeave)], ['Not in yet', whole(absent)]] },
+  ];
+
   return <div className="flex flex-col gap-4">
+    {isAdmin && <section className="dg-strip" aria-label="Today">
+      {strip.map((g) => <div key={g.title} className="cb-pane"><h2>{g.title}</h2><dl>{g.items.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></div>)}
+    </section>}
     <DashHeader eyebrow={d ? longDate(d.date) : 'Today'} title={`${greeting(new Date().getHours())}, ${firstName}`}>
       <div className="inline-flex h-[34px] items-center gap-[7px] rounded-full bg-[var(--cb-glass)] pl-3 pr-[13px] text-[13.5px] font-semibold text-[#121212] shadow-[inset_0_0_0_1px_var(--cb-line)]" title="People clocked in and not yet clocked out">
         <span className="cb-ping relative h-[7px] w-[7px] rounded-full bg-[var(--cb-up)]" aria-hidden="true" />
@@ -152,7 +163,6 @@ export default function Overview() {
     </m.div>
     {exportError && <p className="text-[12.5px] font-semibold text-[var(--cb-down)]" role="alert">{exportError}</p>}
     {day.error && <ErrorBar error={day.error} retry={() => void day.mutate()} />}
-    {isAdmin && <SetupChecklist month={month.data} />}
 
     <div className="@container">
       <div className="grid grid-cols-12 gap-4 max-sm:gap-3">

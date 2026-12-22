@@ -1,5 +1,5 @@
 // Brings the salon's history over from Dingg: its past invoices and its clients, read from Dingg's own exported
-// reports (src/dingg.ts reads them in the browser). The owner runs it from Invoices → Import from Dingg.
+// reports (src/dingg.ts reads them in the browser). The owner runs it from Settings → Import from Dingg.
 //
 // Importing twice is safe: a bill whose Dingg number is already here is skipped, and a client already here (by mobile
 // number, else by Dingg's client code) only gains what was missing. Bills keep Dingg's numbers (V/2026-27/0022), so
