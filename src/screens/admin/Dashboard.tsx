@@ -115,9 +115,9 @@ export function AddAttendanceDialog({ person, date, timezone, onClose, onSaved }
 export default function Dashboard() {
   const { user: me } = useAuth();
   const [selectedDate, setDate] = useState('');
-  const { data, error, mutate } = useSWR<DayData, Error>(
+  const { data, error, mutate, isValidating } = useSWR<DayData, Error>(
     selectedDate ? `/api/admin/attendance?date=${selectedDate}` : '/api/admin/attendance',
-    { keepPreviousData: false },
+    { keepPreviousData: false, refreshInterval: selectedDate ? 0 : 30_000, revalidateOnFocus: true, revalidateOnReconnect: true },
   );
   const today = data ? dateInTimezone(new Date(), data.timezone) : todayLocal();
   const date = selectedDate || data?.date || today;
@@ -164,7 +164,11 @@ export default function Dashboard() {
 
   const s = data?.summary;
   return <div>
-    <div className="dash-head"><h2>{date === today ? 'Today' : formatDay(date)}</h2><label><span className="sr-only">Attendance date</span><input type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} /></label></div>
+    <div className="dash-head"><h2>{date === today ? 'Today' : formatDay(date)}</h2><label><span className="sr-only">Attendance date</span><input type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value === today ? '' : e.target.value)} /></label></div>
+    {!selectedDate && data && !error && <div className="section-heading">
+      <span className="muted small">Updates every 30 seconds</span>
+      <button className="text-button" disabled={isValidating} onClick={() => void mutate()}>{isValidating ? 'Updating…' : 'Refresh'}</button>
+    </div>}
     {error && <div className="error" role="alert">{error.message}<button className="link" onClick={() => void mutate()}>Try again</button></div>}
     {!data && !error && <ListSkeleton rows={4} label="Loading team attendance" />}
     {data && <>
@@ -187,6 +191,12 @@ export default function Dashboard() {
         <div className="grow"><div>{p.name}</div><div className="muted small">{signInName(p)}</div></div>
         {canEdit(p) && <button className="link" onClick={() => setAdding(p)} aria-label={`Add ${p.name}’s attendance`}>Add attendance</button>}
       </li>)}{data.absent.length === 0 && <li className="muted">{data.notStarted?.length ? 'Attendance hasn’t started yet.' : data.closed ? `Salon closed: ${data.closed}.` : data.onLeave?.length ? 'Everyone else has checked in.' : 'Everyone has checked in.'}</li>}</ul>
+      {!!data.notStarted?.length && <>
+        <h3>Not clocked in · {data.notStarted.length}</h3>
+        <ul className="list">{data.notStarted.map((person) => <li key={person.id} className="person">
+          <div className="grow">{person.name}<div className="muted small">{signInName(person)}</div></div>
+        </li>)}</ul>
+      </>}
       {!!data.onLeave?.length && <><h3>On leave · {data.onLeave.length}</h3><ul className="list">{data.onLeave.map((p) => <li key={p.id} className="person">
         <div className="grow"><div>{p.name}</div><div className="muted small">{signInName(p)}</div></div>
         <span className="pill small-pill neutral">{p.type === 'remote' ? 'Working from home' : 'Approved leave'}</span>

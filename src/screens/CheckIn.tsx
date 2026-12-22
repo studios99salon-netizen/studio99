@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ApiError, api, photoUrl, type AttendanceRecord } from '../api';
+import { ApiError, accessOf, api, photoUrl, type AttendanceRecord } from '../api';
 import { useSWRConfig } from 'swr';
 import { useTodayAttendance } from '../attendance-data';
 import { useAuth } from '../auth';
@@ -251,6 +251,7 @@ export default function CheckIn({ preview = false }: { preview?: boolean }) {
   return (
     <div className="attendance-page">
       <PageHeader title="Attendance" action={<Link className="text-button" href={preview ? '/preview/history' : '/history'}>History</Link>} />
+      {!preview && accessOf(user) !== 'staff' && <Link className="link-arrow" href="/admin/">Team attendance</Link>}
       {setup ? schedule : <>
       <section className="clock-panel" data-state={today ? (finished ? 'done' : record ? 'in' : optedOut ? 'off' : 'out') : undefined} aria-busy={!today && !loadError}>
         <div className="clock-heading"><div><span className="eyebrow">Now</span><LiveClock timeZone={timeZone} className="clock-now" /></div><p className="clock-date">{dateLabel}</p></div>

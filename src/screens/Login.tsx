@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import Signup from './Signup';
 import { ApiError } from '../api';
 import { useAuth } from '../auth';
 import Wordmark from '../components/Wordmark';
@@ -10,12 +11,13 @@ import FlashText from '../motion/FlashText';
 import { useReveal } from '../motion/useReveal';
 
 /**
- * The one sign-in for everyone: staff, branch managers and the owner. Accounts are made by the owner in the dashboard.
+ * The one sign-in for everyone: staff, branch managers and the owner. New staff can join with an owner-issued branch code.
  * After signing in, each person lands where they work (see landing.ts). It uses the dashboard's warm look.
  */
 export default function Login() {
   const { user, login } = useAuth();
   const router = useRouter();
+  const [signup, setSignup] = useState(false);
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -55,9 +57,9 @@ export default function Login() {
             <li>One sign-in for staff, managers and the owner</li>
           </ul>
         </section>
-        <section className="db-login-form">
+        {signup ? <Signup onBack={() => setSignup(false)} /> : <section className="db-login-form">
           <FlashText as="h1" text="Sign in" delay={0.15} />
-          <p className="muted">Use the username and password the owner gave you. Staff can also type their work email.</p>
+          <p className="muted">Use your username or work email.</p>
           <form onSubmit={submit} {...fields}>
             <label>Username
               <input type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required maxLength={254} value={name} onChange={(e) => setName(e.target.value)} />
@@ -71,8 +73,9 @@ export default function Login() {
             {error && <p className="error" role="alert">{error}</p>}
             <button className="btn primary big" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
           </form>
+          <button className="text-button" type="button" disabled={busy} onClick={() => { setPassword(''); setError(null); setSignup(true); }}>Create account with branch code</button>
           <p className="small muted">Forgot your password? Ask the owner or your branch manager to reset it.</p>
-        </section>
+        </section>}
       </div>
     </div>
   </div>;

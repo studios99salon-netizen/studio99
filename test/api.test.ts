@@ -600,3 +600,46 @@ describe('fixes', () => {
     await call('/api/admin/settings', { method: 'PUT', body: JSON.stringify({ timezone: 'Asia/Kolkata' }) }, admin);
   });
 });
+
+describe('branch signup', () => {
+  const invite = (token: string, siteId: number) => call('/api/signup/invite', { method: 'POST', body: JSON.stringify({ siteId }) }, token);
+  const join = (code: string, username = 'ravi') => call('/api/signup/register', { method: 'POST', body: JSON.stringify({
+    code, username, password: 'new-user-pass', name: 'Ravi', age: 24, gender: 'male', start: '09:00', end: '18:00',
+    role: 'admin', siteId: 98765, managedSiteIds: [98765],
+  }) });
+
+  it('only the owner issues codes, and an invite creates one signed-in staff member at the chosen site', async () => {
+    const owner = await login('admin@studio99.test', 'admin-pass-1');
+    const staff = await login('staff@studio99.test', 'staff-pass-1');
+    const siteId = (await db().sites.findOne({ name: 'Office' }))!.id;
+    expect((await invite(staff, siteId)).status).toBe(403);
+    expect((await invite(owner, 98765)).status).toBe(400);
+    const issued = await invite(owner, siteId);
+    expect(issued.status).toBe(201);
+    const { code } = await issued.json() as { code: string };
+    expect((await join('wrong')).status).toBe(400);
+    const response = await join(code.toLowerCase(), 'Ravi');
+    expect(response.status).toBe(201);
+    const { token, user } = await response.json() as { token: string; user: { id: number } };
+    expect(user).toMatchObject({ role: 'staff', username: 'ravi', siteId, managedSiteIds: [], consent: { face: null } });
+    expect((await call('/api/auth/me', {}, token)).status).toBe(200);
+    expect((await call('/api/admin/attendance', {}, token)).status).toBe(403);
+    expect(await db().users.findOne({ _id: user.id })).toMatchObject({ gender: 'male', birth_year: new Date().getUTCFullYear() - 24, usual_hours: { start: '09:00', end: '18:00' } });
+    expect((await join(code, 'second')).status).toBe(400);
+    const people = await (await call('/api/admin/users', {}, owner)).text();
+    expect(people).toContain('"username":"ravi"');
+    expect(people).not.toMatch(/new-user-pass|password_hash|"salt"/);
+    await login('ravi', 'new-user-pass');
+    const next = await (await invite(owner, siteId)).json() as { code: string };
+    expect((await join(next.code)).status).toBe(409);
+    expect((await join(next.code, 'second')).status).toBe(201);
+  });
+
+  it('rejects expired codes', async () => {
+    const owner = await login('admin@studio99.test', 'admin-pass-1');
+    const siteId = (await db().sites.findOne({ name: 'Office' }))!.id;
+    const { code } = await (await invite(owner, siteId)).json() as { code: string };
+    await db().employee_invites.updateMany({}, { $set: { expires_at: 1 } });
+    expect((await join(code)).status).toBe(400);
+  });
+});
