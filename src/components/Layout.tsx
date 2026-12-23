@@ -9,11 +9,12 @@ import { DECELERATION, VelocityTracker, applyRubberBand, nearest, project, sprin
 import { useMotionPreference } from '../motion/use-motion-preference';
 import { useInbox } from '../messages-data';
 import InstallHint from './InstallHint';
-import Icon, { type IconName } from './Icon';
+import Icon from './Icon';
+import WorkspaceIcon, { type WorkspaceName } from './WorkspaceIcon';
 import PullToRefresh from './PullToRefresh';
 import Tour, { startTour, type TourStep } from './Tour';
 
-const tabs: { path: string; label: string; icon: IconName }[] = [
+const tabs: { path: string; label: string; icon: WorkspaceName }[] = [
   { path: '', label: 'Home', icon: 'home' },
   { path: '/attendance', label: 'Attendance', icon: 'clock' },
   { path: '/requests', label: 'Requests', icon: 'history' },
@@ -243,7 +244,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         const active = index === activeIndex;
         return <Link key={tab.label} href={hrefFor(index)} data-tour={`tab-${tab.label.toLowerCase()}`} className={`tab${active ? ' active' : ''}`} aria-label={index === 0 && unread > 0 ? `Home, ${unread} new ${unread === 1 ? 'message' : 'messages'}` : tab.label} aria-current={index === routeIndex ? 'page' : undefined} draggable={false}
           onClick={(event) => { if (!event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) setPressed({ index, from: pathname }); }}>
-          <span className="tab-icon"><Icon name={tab.icon} size={22} />{index === 0 && unread > 0 && <i className="tab-dot" aria-hidden="true" />}</span><span className="tab-label">{tab.label}</span>
+          <span className="tab-icon">{active ? <Icon name={tab.icon === 'history' ? 'calendar' : tab.icon} size={22} /> : <WorkspaceIcon name={tab.icon} />}{index === 0 && unread > 0 && <i className="tab-dot" aria-hidden="true" />}</span><span className="tab-label">{tab.label}</span>
         </Link>;
       })}
     </nav>

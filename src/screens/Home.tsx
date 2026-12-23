@@ -10,6 +10,7 @@ import TaskCards from '../components/TaskCards';
 import { RequestGridSkeleton } from '../components/Skeleton';
 import { previewRequestCounts, previewTasks, previewUser } from '../reference-data';
 import Icon from '../components/Icon';
+import WorkspaceIcon from '../components/WorkspaceIcon';
 import { sentLabel, useInbox, useMarkRead } from '../messages-data';
 import { useMyRequests, useMyTasks, useTaskStatus } from '../work-data';
 import FlashText from '../motion/FlashText';
@@ -45,17 +46,20 @@ export default function Home({ preview = false }: { preview?: boolean }) {
   const firstName = user?.name.split(' ')[0] ?? '';
   const initials = user?.name.split(' ').map((part) => part[0]).slice(0, 2).join('');
   const actions = useReveal({ preset: 'rise', items: true, delay: 0.2 });
-  const tiles = useReveal({ preset: 'slide', items: true, trigger: 'visible', stagger: 0.12 });
+  const tiles = useReveal({ preset: 'fade', items: true, trigger: 'visible', stagger: 0.03 });
 
   return <div className="home-page">
     <header className="home-top">
-      <div><time className="eyebrow" dateTime={today}>{longDate(today)}</time><FlashText as="h1" text={[`${greeting(preview ? 9 : new Date().getHours())},`, firstName]} /></div>
+      <time className="eyebrow" dateTime={today}>{longDate(today)}</time>
       <div className="home-actions" {...actions}>
         {!preview && <Link href="/messages" className="icon-button home-bell" aria-label={unread.length ? `Messages, ${unread.length} new` : 'Messages'}><Icon name="bell" size={22} />{unread.length > 0 && <b className="badge-count" aria-hidden="true">{unread.length > 9 ? '9+' : unread.length}</b>}</Link>}
         <Link href={`${prefix}/settings`} className="avatar" aria-label="Your profile">{initials}</Link></div>
     </header>
 
-    <p className="muted">Your tasks and requests in one place.</p>
+    <FlashText as="h1" className="home-greeting" text={[`${greeting(preview ? 9 : new Date().getHours())},`, firstName]} />
+    <Link href={`${prefix}/attendance`} className="shift-link">
+      <WorkspaceIcon name="clock" />Today’s attendance<Icon name="chevron" size={18} />
+    </Link>
 
     {unread.length > 0 && <section className="section home-messages" aria-label="New messages">
       <div className="section-heading"><h2>New {unread.length === 1 ? 'message' : 'messages'}</h2><Link href="/messages">See all</Link></div>
@@ -67,7 +71,7 @@ export default function Home({ preview = false }: { preview?: boolean }) {
     </section>}
 
     <section className="section" data-tour="home-requests">
-      <div className="section-heading"><FlashText as="h2" text="Requests" trigger="visible" /><Link href={`${prefix}/requests`}><HoverStagger text="See all" /></Link></div>
+      <div className="section-heading"><h2><WorkspaceIcon name="history" size={21} /><FlashText text="Requests" trigger="visible" /></h2><Link href={`${prefix}/requests`}><HoverStagger text="See all" /></Link></div>
       {!counts && requests.error ? <div className="empty-card">
         <strong>Requests unavailable</strong>
         <p role="alert">{requests.error.message}</p>
@@ -76,8 +80,8 @@ export default function Home({ preview = false }: { preview?: boolean }) {
     </section>
 
     <section className="section">
-      <div className="section-heading"><FlashText as="h2" text="Open tasks" trigger="visible" /><Link href={`${prefix}/tasks`}><HoverStagger text="See all" /></Link></div>
-      <TaskCards tasks={openTasks} error={tasks.error} onRetry={() => void tasks.mutate()} onStatus={preview ? undefined : setStatus} skeletons={2} emptyText="Nothing open. New tasks from your admin will show here." />
+      <div className="section-heading"><h2><WorkspaceIcon name="clipboard" size={21} /><FlashText text="Open tasks" trigger="visible" /></h2><Link href={`${prefix}/tasks`}><HoverStagger text="See all" /></Link></div>
+      <TaskCards tasks={openTasks} error={tasks.error} onRetry={() => void tasks.mutate()} onStatus={preview ? undefined : setStatus} skeletons={2} emptyText="You’re all caught up." />
     </section>
   </div>;
 }

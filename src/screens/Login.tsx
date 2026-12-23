@@ -93,7 +93,7 @@ export default function Login() {
     <div className="db-login-screen">
       <div className="db-login">
         <section className="db-login-brand">
-          <Wordmark />
+          <div className="login-signature"><Wordmark /></div>
           <p className="db-login-lede">Attendance, pay and targets for the Studio99 team.</p>
           <ul className="db-login-points">
             <li>Clock in and out with a quick photo check</li>
@@ -120,19 +120,21 @@ export default function Login() {
             </form>
             <button className="text-button" type="button" disabled={busy} onClick={() => { setPassword(''); setError(null); setOwner(false); }}>Sign in with an employee code</button>
           </section>
-          : <section className="db-login-form" key="code">
+          : <section className="db-login-form employee-code" key="code">
             <FlashText as="h1" text="Sign in" delay={0.15} />
-            <p className="muted">Enter the {CODE_LENGTH}-digit code the owner gave you.</p>
+
             <form onSubmit={submitCode} {...codeField}>
-              <label>Employee code
+              <label>{CODE_LENGTH}-digit employee code
                 <input className="code-input" type="text" inputMode="numeric" autoComplete="off" pattern={`[0-9]{${CODE_LENGTH}}`} title={`${CODE_LENGTH} digits`} required maxLength={CODE_LENGTH} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
               </label>
               {error && <p className="error" role="alert">{error}</p>}
               <button className="btn primary big" disabled={busy || code.length !== CODE_LENGTH}>{busy ? 'Checking…' : 'Continue'}</button>
             </form>
-            <button className="text-button" type="button" disabled={busy} onClick={() => { setError(null); setOwner(true); }}>Owner sign in</button>
-            <button className="text-button" type="button" disabled={busy} onClick={() => { setError(null); setSignup('demo'); }}>Try employee demo</button>
-            <p className="small muted">Lost your code? Ask the owner.</p>
+            <p className="small muted">Need a code? Ask the owner.</p>
+            <div className="login-options">
+              <button className="text-button" type="button" disabled={busy} onClick={() => { setError(null); setOwner(true); }}>Owner sign in</button>
+              <button className="text-button" type="button" disabled={busy} onClick={() => { setError(null); setSignup('demo'); }}>Try employee demo</button>
+            </div>
           </section>}
       </div>
     </div>

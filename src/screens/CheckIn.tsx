@@ -18,6 +18,7 @@ import TodayTimes from '../components/TodayTimes';
 import LiveClock from '../components/LiveClock';
 import PageHeader from '../components/PageHeader';
 import Icon from '../components/Icon';
+import WorkspaceIcon from '../components/WorkspaceIcon';
 import AttendanceLog from '../components/AttendanceLog';
 import DayStatusTags from '../components/DayStatusTags';
 import Dialog from '../components/Dialog';
@@ -275,7 +276,6 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
     <div className="attendance-page">
       <PageHeader title="Attendance" action={demo ? <button className="text-button" onClick={() => { clearDemo(); demo.endDemo(); }}>End demo</button> : <Link className="text-button" href={preview ? '/preview/history' : '/history'}>History</Link>} />
       {demo && <p className="demo-identity"><span>{demo.name}</span><span>{demo.start}–{demo.end}</span></p>}
-      {!demo && !preview && accessOf(user) !== 'staff' && <Link className="link-arrow" href="/admin/">Team attendance</Link>}
       {setup ? schedule : <>
       <section className="clock-panel" data-state={today ? (finished ? 'done' : record ? 'in' : optedOut ? 'off' : 'out') : undefined} aria-busy={!today && !loadError}>
         <div className="clock-heading"><div><span className="eyebrow">Now</span><LiveClock timeZone={timeZone} className="clock-now" /></div><p className="clock-date">{dateLabel}</p></div>
@@ -294,6 +294,7 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
       </section>
       {schedule}
       </>}
+      {!demo && !preview && accessOf(user) !== 'staff' && <Link className="shift-link" href="/admin/"><WorkspaceIcon name="user" />Team attendance<Icon name="chevron" size={18} /></Link>}
       {(error || loadError) && <div className="error" role="alert">{error || loadError?.message}{loadError && <button className="link" onClick={load}>Try again</button>}</div>}
       {!setup && <>
         {!demo && record && (record.manual

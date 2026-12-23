@@ -256,10 +256,7 @@ time,.num { font-variant-numeric: tabular-nums; }
 
 /* Home */
 .home-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 8px 0 24px; }
-.home-top > div:first-child { min-width: 0; }
 .home-top time { display: block; margin-bottom: 14px; }
-.home-top h1 { overflow-wrap: anywhere; }
-.home-top h1 > span { display: block; }
 .home-actions { display: flex; align-items: center; gap: 6px; }
 
 /*
@@ -1310,7 +1307,6 @@ a.text-button::after, .section-heading > a::after, a.link-arrow::after { content
 .demo-content { padding-bottom: calc(28px + var(--safe-bottom)); }
 .attendance-page .page-header { align-items: center; min-height: var(--hit); margin: 4px 0 16px; }
 .attendance-page .page-header h1 { font-size: clamp(1.625rem, 8.8vw, 2.25rem); }
-.attendance-page > .link-arrow { margin: -8px 0 8px; }
 .demo-identity { margin-bottom: 14px; font-size: .875rem; overflow-wrap: anywhere; }
 .demo-note { margin: 18px 2px 0; line-height: 1.55; text-wrap: pretty; }
 .clock-heading { gap: 10px; flex-wrap: wrap; }
@@ -1407,3 +1403,60 @@ a.text-button::after, .section-heading > a::after, a.link-arrow::after { content
 /* The Android app behaves like an app, not a web page: labels and icons don't select on a long press. */
 :root[data-native] body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 :root[data-native] :is(input, textarea, .code-digits.large, .message-body, [contenteditable]) { -webkit-user-select: text; user-select: text; }
+
+/* Employee workspace */
+.login-signature { display: flex; align-items: center; gap: 12px; }
+.login-signature::before { content: ''; width: 2.75rem; aspect-ratio: 1; border-radius: 28%; background: url('/pwa-192x192.png') center / cover; }
+.login-signature .wordmark { margin: 0; }
+.login-options { display: flex; flex-wrap: wrap; justify-content: space-evenly; gap: 0 12px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.login-options .text-button { min-height: var(--hit); font-size: .875rem; }
+.employee-login .employee-code form { gap: 20px; }
+.employee-code label { color: var(--muted); }
+.employee-login .employee-code form input.code-input { min-height: 68px; letter-spacing: .45em; text-indent: .45em; background: var(--pane); }
+@media (max-width: 860px) {
+  .employee-login .db-login { gap: clamp(24px, 7svh, 72px); }
+  .employee-login .db-login-form { padding: 0; background: transparent; box-shadow: none; }
+  .employee-login .db-login-brand .wordmark { font-size: 1.625rem; }
+}
+@media (max-height: 530px) {
+  .employee-login .db-login { gap: 16px; }
+}
+
+.home-top { align-items: center; margin: 0 0 16px; }
+.home-top time { margin: 0; font-size: .875rem; }
+.content .home-greeting { overflow-wrap: anywhere; margin: 0 0 24px; font-size: clamp(2rem, 9vw, 2.75rem); }
+.home-greeting span:first-child { display: block; color: var(--muted); font-size: .65em; margin-bottom: 4px; }
+.shift-link { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 12px 16px; margin-top: 12px; border-radius: var(--r); background: var(--soft); color: var(--text); font-size: .9375rem; font-weight: 500; }
+.shift-link svg:last-child { margin-left: auto; color: var(--muted); }
+.shift-link:active { opacity: .7; }
+.content .home-page .stat-strip > a { align-items: center; padding: 8px 0; }
+.content .home-page .stat-strip span { font-size: clamp(.75rem, 3.5vw, .875rem); overflow-wrap: anywhere; max-width: 100%; }
+.content .home-page .stat-strip strong { font-size: 2.25rem; }
+.content .home-page .stat-strip > a strong { opacity: 1; }
+.content .home-page .stat-strip > a:not(.accent,.ok,.bad) strong { color: var(--faint); }
+.content .shift-hours { gap: 20px; padding: 20px 16px; }
+.shift-hours h2 { display: flex; gap: 9px; align-items: center; }
+.shift-hours .muted { font-size: .875rem; line-height: 1.5; }
+.attendance-page .shift-hours input[type=time] { font-size: 1.0625rem; font-variant-numeric: tabular-nums; min-height: 54px; }
+.attendance-page .shift-hours .when-fields.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
+
+/* Carry the launcher blue through the main actions and use the same
+   workspace colours in the dock, section headings and shortcuts. */
+.employee-login, .content {
+  --primary: #2f5bea;
+  --primary-hover: #244ac9;
+  --on-primary: #fff;
+}
+.content .clock-panel[data-state] .btn.primary { background: var(--primary); color: var(--on-primary); }
+.content .clock-panel[data-state] .btn.primary:enabled:hover { background: var(--primary-hover); }
+.home-page .shift-link { color: #145d56; background: #dcefe9; }
+.attendance-page .shift-link { background: #f4e4e9; color: #823052; }
+.shift-link svg { flex: none; }
+.content .stat-strip > button.is-picked { background: #e7edff; color: #2349c5; }
+.content .stat-strip > button.is-picked span { color: inherit; }
+.content .home-actions .avatar, .content .profile-card .avatar { background: #f4e4e9; color: #823052; }
+.content .segmented:has(.chip-count) .selected { background: #ffe4d5; color: #853922; }
+.content .stat-strip > button { align-items: center; text-align: center; padding-inline: 4px; }
+.content .stat-strip > button:not(.is-picked) strong { opacity: 1; }
+.content .stat-strip > button:not(.accent,.ok,.bad,.is-picked) strong { color: var(--faint); }
+.content .section-heading > a { min-height: var(--hit); display: inline-flex; align-items: center; }
