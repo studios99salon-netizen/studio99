@@ -1,5 +1,5 @@
 const MODEL_CACHE = 'studio99-model-v1';
-const OFFLINE_CACHE = 'studio99-offline-v3';
+const OFFLINE_CACHE = 'studio99-offline-v4';
 const OFFLINE_PAGE = '/offline.html';
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {

@@ -19,6 +19,19 @@
   <p>Studio99 needs the internet. Check your Wi-Fi or mobile data. It opens by itself once you are back online.</p>
   <a href="https://dashboard.salon99.studio/">Try again</a>
 </main>
-<script>window.addEventListener('online', function () { location.replace('https://dashboard.salon99.studio/'); });</script>
+<script>
+// A phone says "online" before the internet works, so ask the live app itself and go back only once it answers.
+(function () {
+  var app = 'https://dashboard.salon99.studio/', asking = false;
+  function check() {
+    if (asking || document.hidden) return;
+    asking = true;
+    fetch(app + 'api/health', { mode: 'no-cors', cache: 'no-store' }).then(function () { location.replace(app); }, function () { asking = false; });
+  }
+  setInterval(check, 4000);
+  window.addEventListener('online', check);
+  document.addEventListener('visibilitychange', check);
+})();
+</script>
 </body>
 </html>
