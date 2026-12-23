@@ -260,9 +260,6 @@ time,.num { font-variant-numeric: tabular-nums; }
  * 01 clock in (deep blue) → 02 at work (light sky blue, ink text) → 03 day complete (night navy).
  */
 .clock-panel { --panel-ink: var(--text); --panel-muted: var(--muted); --panel-line: var(--line); position: relative; isolation: isolate; overflow: hidden; padding: 22px; background: var(--surface); color: var(--panel-ink); border-radius: var(--r-lg); }
-.clock-panel[data-state="out"] { --panel-ink: var(--white); --panel-muted: var(--white); --panel-line: rgb(255 255 255 / .24); background: linear-gradient(165deg, #3d68f4 0%, var(--brand-blue-deep) 100%); }
-.clock-panel[data-state="in"] { --panel-ink: var(--brand-ink); --panel-muted: rgb(18 18 18 / .68); --panel-line: rgb(35 73 200 / .16); background: linear-gradient(170deg, #f7f9ff 0%, #d5dffc 100%); }
-.clock-panel[data-state="done"] { --panel-ink: var(--white); --panel-muted: var(--white); --panel-line: rgb(255 255 255 / .2); background: linear-gradient(165deg, var(--brand-blue-deep), var(--brand-blue-night)); }
 .clock-heading .eyebrow { color: var(--panel-ink); }
 .today-times { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); margin: 22px 0; padding: 14px 0; border-block: 1px solid var(--panel-line, var(--line)); }
 .today-times > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding-inline: 12px; border-left: 1px solid var(--panel-line, var(--line)); }
@@ -1028,18 +1025,11 @@ body { background: var(--bg); }
 /* The clock panel: clock in is the one dark surface (the action that matters), at work is a plain pane, the day done a
    quiet warm grey. The button inverts against its panel. */
 .clock-panel { border-radius: var(--r-lg); }
-.clock-panel[data-state="out"] { --panel-ink: #fcfcfb; --panel-muted: rgb(252 252 251 / .7); --panel-line: rgb(252 252 251 / .16); background: #111110; }
-.clock-panel[data-state="in"] { --panel-ink: #111110; --panel-muted: #5e5e5e; --panel-line: var(--line); background: var(--pane); box-shadow: inset 0 0 0 1px var(--pane-rim); }
-.clock-panel[data-state="done"] { --panel-ink: #111110; --panel-muted: #5e5e5e; --panel-line: rgb(17 17 16 / .1); background: #e8e7e2; }
 .clock-panel[data-state] .btn { background: #111110; color: #fcfcfb; }
 .clock-panel[data-state] .btn:enabled:hover { background: #2b2b29; }
-.clock-panel[data-state="out"] .btn { background: #fcfcfb; color: #111110; }
-.clock-panel[data-state="out"] .btn:enabled:hover { background: #e8e7e2; }
 .clock-panel[data-state] .btn.secondary, .clock-panel[data-state] .btn.secondary:enabled:hover { background: transparent; color: var(--panel-ink); border-color: var(--panel-line); }
 .clock-panel[data-state] .pill { background: var(--pane); color: #111110; box-shadow: inset 0 0 0 1px var(--line); }
-.clock-panel[data-state="out"] .pill { box-shadow: none; }
 .clock-panel[data-state] .skeleton { background: var(--subtle); }
-.clock-panel[data-state="out"] .skeleton { background: rgb(252 252 251 / .14); }
 
 /* Counts as tiles: off-white with a hairline, figures in ink, zero counts fade back. A picked filter is ink at 7%. */
 .content .stat-strip { gap: 8px; }
@@ -1189,7 +1179,6 @@ a.text-button::after, .section-heading > a::after, a.link-arrow::after { content
 
 /* The clock panel: dark only when clocking in is the action. Off (clocking in turned off) and at work are plain panes. */
 .clock-panel { padding: 20px 16px; border-radius: var(--r); }
-.clock-panel[data-state="off"] { --panel-ink: #111110; --panel-muted: #5e5e5e; --panel-line: var(--line); background: var(--pane); box-shadow: inset 0 0 0 1px var(--pane-rim); }
 .clock-panel .link-arrow { color: var(--panel-ink, var(--text)); }
 
 /* Profile: the edit link sits quietly beside the name. */
@@ -1436,14 +1425,16 @@ a.text-button::after, .section-heading > a::after, a.link-arrow::after { content
 .content .section-heading > a { min-height: var(--hit); display: inline-flex; align-items: center; }
 
 /* Keep the clock, status and action on one axis at every text size. */
-.attendance-page .clock-panel { text-align: center; padding-block: 24px 16px; overflow-wrap: anywhere; }
-.attendance-page .clock-panel[data-state="out"] {
+.attendance-page .clock-panel { text-align: center; padding: 0 0 12px; overflow-wrap: anywhere; }
+.content .attendance-page .clock-panel {
   --panel-ink: var(--text);
   --panel-muted: var(--muted);
   --panel-line: var(--line);
-  background: var(--pane);
-  box-shadow: inset 0 0 0 1px var(--pane-rim);
+  background: transparent;
+  box-shadow: none;
 }
+.attendance-animation--clock { width: clamp(108px, 18svh, 156px); aspect-ratio: 220 / 202; margin: 0 auto 8px; }
+.attendance-animation--clock .attendance-animation-fallback { background: url('/animations/shift-clock.png') center / contain no-repeat; }
 .clock-date { color: var(--panel-muted); font-size: .9375rem; }
 .clock-now { display: block; margin-top: 6px; font-size: min(3.75rem, 22cqi); line-height: 1.05; font-weight: 420; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
 .clock-panel .clock-caption { margin-top: 16px; font-size: 1.0625rem; text-wrap: balance; }

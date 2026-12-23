@@ -6,7 +6,7 @@ import Icon from './Icon';
 
 const Player = dynamic(() => import('./AttendanceAnimationPlayer'), { ssr: false });
 
-type Kind = 'approved' | 'loader';
+type Kind = 'approved' | 'loader' | 'clock';
 
 /** Decorative motion is loaded only when visible and allowed by the user's motion preference. */
 export default function AttendanceAnimation({ kind, onReady, onFirstFrame, staticOnly = false }: {
@@ -51,7 +51,7 @@ export default function AttendanceAnimation({ kind, onReady, onFirstFrame, stati
 
   return <span ref={container} className={`attendance-animation attendance-animation--${kind}`} aria-hidden="true">
     <span className="attendance-animation-fallback" style={{ visibility: showPlayer && ready ? 'hidden' : 'visible' }}>
-      {kind === 'approved' ? <Icon name="check" size={20} /> : <span className="attendance-animation-placeholder"><i /><i /><i /></span>}
+      {kind === 'clock' ? null : kind === 'approved' ? <Icon name="check" size={20} /> : <span className="attendance-animation-placeholder"><i /><i /><i /></span>}
     </span>
     {showPlayer && <Player kind={kind} onReady={handleReady} onFirstFrame={onFirstFrame ? handleFirstFrame : undefined} />}
   </span>;

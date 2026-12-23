@@ -278,6 +278,7 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
       {demo && <p className="demo-identity"><span>{demo.name}</span><span>{demo.start}–{demo.end}</span></p>}
       {setup ? schedule : <>
       <section className="clock-panel" data-state={today ? (finished ? 'done' : record ? 'in' : optedOut ? 'off' : 'out') : undefined} aria-busy={!today && !loadError}>
+        <AttendanceAnimation kind="clock" />
         <p className="clock-date">{dateLabel}</p>
         <LiveClock timeZone={timeZone} className="clock-now" />
         <p className="clock-caption">
