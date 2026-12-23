@@ -283,11 +283,11 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
         <LiveClock timeZone={timeZone} className="clock-now" />
         <p className="clock-caption">
           {!today ? (loadError ? 'Attendance unavailable' : 'Checking attendance…')
-            : finished ? <>Day complete<span className="muted">Clocked out at {formatTime(record!.checkedOutAt!, timeZone)} · {formatDuration(record!.workMinutes)} worked</span></>
+            : finished ? <>Shift complete<span className="muted">Clocked out at {formatTime(record!.checkedOutAt!, timeZone)} · {formatDuration(record!.workMinutes)} worked</span></>
             : record ? <>Clocked in at {formatTime(record.checkedInAt, timeZone)}<span className="muted">{record.siteName ?? 'Work location'} · clock out when you leave</span></>
             : optedOut && !record ? <>Clocking in from the app is off<span className="muted">You turned off {optedOutWhat} in Privacy, so your manager adds your attendance.</span></>
-            : needsScan ? <>Save your face once<span className="muted">Turn your head and blink. This scan also clocks you {record ? 'out' : 'in'}.</span></>
-            : <>Not clocked in yet<span className="muted">{hours ? 'Look at the camera at your work location' : rules ? `Shift ${formatClock(rules.shiftStart)}–${formatClock(rules.shiftEnd)} · clock in at your work location` : 'Take a selfie at your work location.'}</span></>}
+            : needsScan ? <>Set up face check<span className="muted">Turn your head and blink. This scan also clocks you {record ? 'out' : 'in'}.</span></>
+            : <>Ready to clock in?<span className="muted">{hours ? 'Face the camera when you arrive at the salon.' : rules ? `Shift ${formatClock(rules.shiftStart)}–${formatClock(rules.shiftEnd)} · clock in at your work location` : 'Take a selfie at the salon to start your shift.'}</span></>}
         </p>
         {record && <DayStatusTags record={record} />}
         {!today || finished ? null

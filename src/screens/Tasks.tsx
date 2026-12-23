@@ -9,7 +9,7 @@ import { useMyTasks, useTaskStatus } from '../work-data';
 
 type Group = 'todo' | 'doing' | 'done';
 const GROUPS: { key: Group; label: string; tone: string; empty: string }[] = [
-  { key: 'todo', label: 'To do', tone: 'accent', empty: 'Nothing waiting. New tasks from your admin will show here.' },
+  { key: 'todo', label: 'To do', tone: 'accent', empty: 'New tasks assigned to you will appear here.' },
   { key: 'doing', label: 'In progress', tone: 'ok', empty: 'Nothing in progress. Swipe a task left and tap Start when you begin it.' },
   { key: 'done', label: 'Done', tone: 'ok', empty: 'Nothing finished yet. Swipe a task left and tap Done when it is complete.' },
 ];

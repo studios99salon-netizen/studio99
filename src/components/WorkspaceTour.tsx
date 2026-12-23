@@ -6,16 +6,16 @@ import Wordmark from './Wordmark';
 import Icon from './Icon';
 
 const pages = [
-  { art: 'scissors', title: 'Welcome to Studio 99', body: 'Start each day on Home. Check your messages, open tasks and requests before your first appointment.',
-    question: 'Where are my messages?', tip: 'Tap the bell on Home to read updates from your team.' },
-  { art: 'clock', title: 'Start your shift', body: 'Open Attendance at the salon. Tap Clock in and take a selfie. Clock out before you leave.',
-    question: 'Where can I check my hours?', tip: 'Open History in Attendance. Choose a month to see each shift and its total hours.' },
-  { art: 'calendar', title: 'Plan time off', body: 'Open Requests, choose New request and add your dates. You can check the answer here later.',
-    question: 'What does pending mean?', tip: 'Your manager hasn’t reviewed the request yet. Check for approval before taking leave.' },
-  { art: 'tasks', title: 'Keep track of tasks', body: 'Tap a task to see the details. When you finish, change its status to Done.',
-    question: 'Try a sample task', tip: 'Clean the styling station' },
-  { art: 'profile', title: 'Your profile', body: 'Check your pay and targets, review privacy choices and find help in Profile.',
-    question: 'How can I replay this?', tip: 'Open Profile and tap Take the tour whenever you need a refresher.' },
+  { art: 'clock', title: 'Clock in at the salon', body: 'When you arrive, open Attendance and tap Clock in. Follow the camera prompts, then check that your start time appears.',
+    question: 'First shift here?', tip: 'Save your usual hours if asked. Your first face scan also clocks you in.' },
+  { art: 'scissors', title: 'Clock out before you leave', body: 'At the end of your shift, tap Clock out in Attendance. Check your finish time and hours worked.',
+    question: 'Forgot to clock out?', tip: 'Open History, find the shift and tell your manager the date and the time you left.' },
+  { art: 'calendar', title: 'Check your hours', body: 'Open History in Attendance and pick a month. Check each shift against the hours you worked.',
+    question: 'Need leave or a late start?', tip: 'Open Requests, tap New request and choose Leave or Late arrival. Add your dates and reason, then check back for approval.' },
+  { art: 'tasks', title: 'Your shift tasks', body: 'Check Home for team messages and assigned tasks. Open a task to see what needs doing, then mark it Done.',
+    question: 'Try marking this sample task Done', tip: 'Restock clean towels' },
+  { art: 'profile', title: 'Check your pay', body: 'Open Profile and choose a month under Pay and targets to see your pay, deductions and progress.',
+    question: 'Something looks off?', tip: 'Check your shifts in Attendance history and share any missing dates or hours with your manager.' },
 ] as const;
 
 export const tourKey = 'studio99.tour.app.v1';
@@ -82,7 +82,7 @@ export default function WorkspaceTour({ onClose }: { onClose: () => void }) {
           {expanded && <p className="muted small">{page.tip}</p>}</div>}
       <footer>
         {index > 0 && <button className="text-button" onClick={() => go(index - 1)}><Icon name="arrow" size={18} />Back</button>}
-        <button className="btn primary" onClick={() => last ? finish() : go(index+1)}>{last ? 'Get started' : 'Next'}<Icon name={last ? 'check' : 'chevron'} size={18} /></button>
+        <button className="btn primary" onClick={() => last ? finish() : go(index+1)}>{last ? 'Finish tour' : 'Next'}<Icon name={last ? 'check' : 'chevron'} size={18} /></button>
       </footer>
     </div>
   </dialog>;

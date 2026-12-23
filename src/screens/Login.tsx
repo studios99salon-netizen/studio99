@@ -92,7 +92,7 @@ export default function Login() {
       <div className="db-login">
         <section className="db-login-brand">
           <div className="login-signature"><AttendanceAnimation kind="scissors" /><Wordmark /></div>
-          <p className="db-login-lede">Attendance, pay and targets for the Studio99 team.</p>
+          <p className="db-login-lede">Clock in, check your shifts and review your pay.</p>
           <ul className="db-login-points">
             <li>Clock in and out with a quick photo check</li>
             <li>Hours, pay and targets, month by month</li>
@@ -119,7 +119,7 @@ export default function Login() {
             <button className="text-button" type="button" disabled={busy} onClick={() => { setPassword(''); setError(null); setOwner(false); }}>Sign in with an employee code</button>
           </section>
           : <section className="db-login-form employee-code" key="code">
-            <FlashText as="h1" text="Sign in" delay={0.15} />
+            <FlashText as="h1" text="Employee sign in" delay={0.15} />
 
             <form onSubmit={submitCode}>
               <label>{CODE_LENGTH}-digit employee code
@@ -128,7 +128,7 @@ export default function Login() {
               {error && <p className="error" role="alert">{error}</p>}
               <button className="btn primary big" disabled={busy || code.length !== CODE_LENGTH}>{busy ? 'Checking…' : 'Continue'}</button>
             </form>
-            <p className="small muted">Need a code? Ask the owner.</p>
+            <p className="small muted">Ask the salon owner for your code.</p>
             <div className="login-options">
               <button className="text-button" type="button" disabled={busy} onClick={() => { setError(null); setOwner(true); }}>Owner sign in</button>
               <button className="text-button" type="button" disabled={busy} onClick={() => { setError(null); setSignup('demo'); }}>Try employee demo</button>

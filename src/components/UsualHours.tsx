@@ -42,7 +42,7 @@ export default function UsualHours({ hours, rules, onSaved }: {
       <label>Start time<input type="time" name="start" defaultValue={hours?.start ?? rules.shiftStart} required disabled={busy} /></label>
       <label>End time<input type="time" name="end" defaultValue={hours?.end ?? rules.shiftEnd} required disabled={busy} /></label>
     </div>
-    <p className="muted">Use salon time. Scan your face at the start and end of each shift. Salon rules apply to pay.</p>
+    <p className="muted">Enter your usual shift in salon time. You still need to clock in and out each day. Salon rules apply to pay.</p>
     {error && <p className="error" role="alert">{error}</p>}
     <button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save hours'}</button>
     {hours && <button className="btn secondary" type="button" disabled={busy} onClick={() => setEditing(false)}>Cancel</button>}

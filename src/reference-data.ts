@@ -3,10 +3,10 @@ import type { RequestCounts, Task, WorkRequest } from './api';
 import type { DeviceSessions } from './device';
 
 const referenceTasks = [
-  { id: 1, icon: 'laptop' as const, title: 'New Year Brand Campaign Meeting', status: 'Backlog', tone: 'neutral', time: '10.00 - 11.00', comments: 0, notes: 0, people: 3 },
-  { id: 2, icon: 'doc' as const, title: 'Meet New Client (Culture Dream)', status: 'On Progress', time: '09.00 - 10.00', comments: 23, notes: 3, people: 5 },
-  { id: 3, icon: 'doc' as const, title: 'Create Moodboard for CityNeo Brand', status: 'On Progress', time: '09.00 - 10.00', comments: 12, notes: 6, people: 3 },
-  { id: 4, icon: 'laptop' as const, title: 'Luminous Kick-Off Meeting', status: 'On hold', tone: 'red', time: '13.00 - 14.00', comments: 8, notes: 2, people: 4 },
+  { id: 1, icon: 'laptop' as const, title: 'Set up the styling stations', status: 'Backlog', tone: 'neutral', time: '10.00 - 11.00', comments: 0, notes: 0, people: 3 },
+  { id: 2, icon: 'doc' as const, title: 'Restock clean towels', status: 'On Progress', time: '09.00 - 10.00', comments: 23, notes: 3, people: 5 },
+  { id: 3, icon: 'doc' as const, title: 'Check hair colour stock', status: 'On Progress', time: '09.00 - 10.00', comments: 12, notes: 6, people: 3 },
+  { id: 4, icon: 'laptop' as const, title: 'Update the shift handover notes', status: 'On hold', tone: 'red', time: '13.00 - 14.00', comments: 8, notes: 2, people: 4 },
 ];
 
 export const previewUser = { id: 0, name: 'Rachel Kim', email: 'rachel@studio99.example', role: 'staff' as const };

@@ -54,7 +54,7 @@ export default function Home({ preview = false }: { preview?: boolean }) {
 
     <FlashText as="h1" className="home-greeting" text={[`${greeting(preview ? 9 : new Date().getHours())},`, firstName]} />
     <Link href={`${prefix}/attendance`} className="shift-link">
-      <WorkspaceIcon name="clock" />Today’s attendance<Icon name="chevron" size={18} />
+      <WorkspaceIcon name="clock" />Open attendance<Icon name="chevron" size={18} />
     </Link>
 
     {unread.length > 0 && <section className="section home-messages" aria-label="New messages">
@@ -77,7 +77,7 @@ export default function Home({ preview = false }: { preview?: boolean }) {
 
     <section className="section">
       <div className="section-heading"><h2><WorkspaceIcon name="clipboard" size={21} /><FlashText text="Open tasks" trigger="visible" /></h2><Link href={`${prefix}/tasks`}>See all</Link></div>
-      <TaskCards tasks={openTasks} error={tasks.error} onRetry={() => void tasks.mutate()} onStatus={preview ? undefined : setStatus} skeletons={2} emptyText="You’re all caught up." />
+      <TaskCards tasks={openTasks} error={tasks.error} onRetry={() => void tasks.mutate()} onStatus={preview ? undefined : setStatus} skeletons={2} emptyText="No open tasks for you." />
     </section>
   </div>;
 }
