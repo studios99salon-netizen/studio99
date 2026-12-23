@@ -63,6 +63,20 @@ controlAdmin.use('*', requireAuth);
 
 controlAdmin.get('/app-control', requireCap('settings.manage'), async (c) => c.json(present(await getControl(c.env), true)));
 
+/**
+ * Ends every sign-in on every device except the one asking, e.g. after a leaked password or a stolen phone. Passwords
+ * stay as they are, so people can sign in again; reset a password or remove access to keep one person out.
+ */
+controlAdmin.post('/sign-out-everyone', requireCap('users.manage'), async (c) => {
+  const user = c.get('user');
+  const db = database(c.env);
+  const [removed] = await db.batch([
+    db.sessions.deleteMany({ _id: { $ne: c.get('tokenHash') } }),
+    audit(db, user, { action: 'user.signout', entity: 'settings', summary: `${user.name} signed everyone out on every other device` }),
+  ]);
+  return c.json({ ok: true, signedOut: removed.changes });
+});
+
 controlAdmin.put('/app-control', requireCap('settings.manage'), async (c) => {
   const user = c.get('user');
   if (user.role !== 'admin') throw new HTTPException(403, { message: 'Admins only' });

@@ -30,15 +30,31 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
+      # Remembered so a bad deploy can be undone. Never blocks a deploy: when the site is already down, the fix must go out.
+      - name: Note the version that is live now
+        id: before
+        continue-on-error: true
+        run: |
+          version=$(npx wrangler deployments status --config wrangler.jsonc --json | jq -er '.versions | max_by(.percentage) | .version_id')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if node scripts/check-live.mjs; then echo "healthy=true" >> "$GITHUB_OUTPUT"; fi
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - name: Build and deploy
+        id: deploy
         run: npm run deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - name: Health check
+        id: health
+        run: node scripts/check-live.mjs --tries 9 --build "$(git rev-parse --short=12 HEAD)"
+      # Only when the site worked before this deploy; otherwise the deploy is not what broke it.
+      - name: Put the previous version back
+        if: ${{ failure() && steps.health.outcome == 'failure' && steps.before.outputs.healthy == 'true' }}
         run: |
-          for i in 1 2 3 4 5 6; do
-            if curl -fsS "https://dashboard.salon99.studio/api/health?deep"; then echo; exit 0; fi
-            sleep 10
-          done
-          echo "::error::The live site failed its health check after the deploy. Roll back with: npx wrangler rollback"
-          exit 1
+          npx wrangler rollback "$PREVIOUS" --config wrangler.jsonc --yes --message "Failed its health check: ${GITHUB_SHA::12}"
+          node scripts/check-live.mjs --tries 6
+          echo "::error::This deploy failed its health check, so the previous version is live again. Fix the change and merge it into live."
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PREVIOUS: ${{ steps.before.outputs.version }}

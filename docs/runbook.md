@@ -2,6 +2,36 @@
 
 What to check when something looks wrong, and how to recover data. Commands run from the project folder.
 
+## Remote control
+
+Everything here works from anywhere with a browser. Nothing needs the studio's Mac or anyone's phone in hand.
+
+| You want to | Do this | Takes effect |
+| --- | --- | --- |
+| Ship a change or a fix | Merge into `live` | About 2 minutes; open phones reload within 5 minutes |
+| Undo a bad release | GitHub → Actions → **Roll back** → Run workflow | About 1 minute |
+| Close the app for everyone but admins | App control → Under maintenance or Access off | Within a minute |
+| Tell everyone something | App control → Banner | Within a minute |
+| Sign everyone out | App control → **Sign out everyone** | Their next request |
+| Sign one person out, reset their password, or change or remove their access | People → the person | Their next request |
+| Push a new Android app, or force it | Actions → **Release Android** (tick *required* to block older versions) | Next time the app opens |
+
+How a broken release is contained:
+
+- **Deploy** checks the live site after every deploy (`scripts/check-live.mjs`): the health check, the main pages and the
+  build id. If the site worked before and fails now, it puts the previous version back and the run fails, which GitHub
+  emails about.
+- If a release crashes on start, a small script outside the app (`src/recovery-script.ts`) keeps looking for a newer
+  version and loads it, so phones that keep the app open recover on their own once a fix or rollback is live.
+- A rollback changes code, not data. For data, see Backups and restore.
+
+Control rests on these accounts. Whoever holds them holds the app, so keep two-step verification and recovery codes on
+each: GitHub (`studios99salon-netizen`), Cloudflare and Gmail (studios99salon), the domain registrar for
+`salon99.studio`, and the database provider. Phones load `dashboard.salon99.studio`, so the domain must never lapse.
+
+If every admin is locked out of the app, reset the owner's password with `npm run create-admin -- --username owner --remote`,
+which needs the live database connection string. A second admin account avoids needing it.
+
 ## Is it up?
 
 | Check | How |
@@ -113,4 +143,4 @@ npm run release:android -- --skip-web --note "..."          # native-only change
 
 The APK and `android.json` go to R2 (`studio99-selfies/app-releases/`) and are served at `/api/app/android`; no deploy is needed. Every release must be signed with `android/signing/studio99.keystore` (git-ignored): keep a backup of it, because without it installed phones can never update again.
 
-MongoDB has no schema migrations: new fields are added by the code that writes them, and indexes are created when the Durable Object connects. Keep changes additive so the previous Worker version keeps working until the new one is live. Roll back the Worker with `npx wrangler rollback` if needed.
+MongoDB has no schema migrations: new fields are added by the code that writes them, and indexes are created when the Durable Object connects. Keep changes additive so the previous Worker version keeps working until the new one is live. Roll back with the **Roll back** workflow (see Remote control) or `npx wrangler rollback`.

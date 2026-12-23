@@ -1,11 +1,10 @@
 'use client';
 
 import { useEffect } from 'react';
+import { CURRENT_BUILD as CURRENT, RELOADED_KEY, RUNNING_FLAG } from '../recovery-script';
 
-const CURRENT = process.env.NEXT_PUBLIC_BUILD_ID;
 const CHECK_EVERY_MS = 5 * 60_000;
 const MIN_GAP_MS = 15_000;
-const RELOADED_KEY = 'studio99.reloaded-for';
 
 /** Reloading now would lose something: the camera is on, a dialog or the tour is open, or someone is typing. */
 function busy() {
@@ -22,6 +21,12 @@ function busy() {
  * they differ, waiting until nothing is in progress.
  */
 export default function VersionCheck() {
+  // Tells the script in <head> that the app is running. A crash unmounts this, and that script takes over.
+  useEffect(() => {
+    const flags = window as unknown as Record<string, unknown>;
+    flags[RUNNING_FLAG] = true;
+    return () => { delete flags[RUNNING_FLAG]; };
+  }, []);
   useEffect(() => {
     if (process.env.NODE_ENV !== 'production' || !CURRENT || CURRENT === 'unknown') return;
     let last = 0;
