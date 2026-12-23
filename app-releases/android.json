@@ -1,16 +1,16 @@
 {
-  "version": "1.26",
-  "build": 27,
-  "published": "2026-12-05T07:06:24.633Z",
+  "version": "1.27",
+  "build": 28,
+  "published": "2026-12-23T13:13:05.757Z",
   "notes": [
-    "Studio99 has a new warm look, and team tools open inside the dashboard."
+    "Employees sign in with a 5-digit code. The app always opens the latest version and reconnects by itself."
   ],
   "minBuild": 0,
   "signer": "7c47d69a1ad711322feef797e4b0cbd630946fd8b0c4b60b745b965a26012969",
   "apk": {
-    "file": "studio99-1.26-27.apk",
-    "sha256": "05df74ced69ea96f79ab2d503109328f9295474fd12f29762e7b79a7b2907eb0",
-    "size": 22554418
+    "file": "studio99-1.27-28.apk",
+    "sha256": "981935404abdd35a2e8044c5fd9cf5e5f63f3663429a4fdf648b09ad1c3b6168",
+    "size": 3232022
   },
   "releases": [
     {
@@ -108,6 +108,14 @@
       "published": "2026-12-05T07:06:24.633Z",
       "notes": [
         "Studio99 has a new warm look, and team tools open inside the dashboard."
+      ]
+    },
+    {
+      "version": "1.27",
+      "build": 28,
+      "published": "2026-12-23T13:13:05.757Z",
+      "notes": [
+        "Employees sign in with a 5-digit code. The app always opens the latest version and reconnects by itself."
       ]
     }
   ]
