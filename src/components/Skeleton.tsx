@@ -30,9 +30,3 @@ export function ListSkeleton({ rows = 3, label = 'Loading' }: { rows?: number; l
     <li className="sr-only">{label}…</li>
   </ul>;
 }
-
-export function LogRowsSkeleton({ rows = 4, columns = 4 }: { rows?: number; columns?: number }) {
-  return <>{Array.from({ length: rows }, (_, r) => <tr key={r} aria-hidden="true">
-    {Array.from({ length: columns }, (_, c) => <td key={c}><Skeleton className="sk-line" style={{ width: c === 0 ? 72 : 40, display: 'inline-block' }} /></td>)}
-  </tr>)}</>;
-}

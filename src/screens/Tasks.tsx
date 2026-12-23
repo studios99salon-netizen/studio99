@@ -9,7 +9,7 @@ import { useMyTasks, useTaskStatus } from '../work-data';
 
 type Group = 'todo' | 'doing' | 'done';
 const GROUPS: { key: Group; label: string; tone: string; empty: string }[] = [
-  { key: 'todo', label: 'To do', tone: 'accent', empty: 'Nothing waiting. New tasks from your admin will show here.' },
+  { key: 'todo', label: 'To do', tone: 'accent', empty: 'New tasks assigned to you will appear here.' },
   { key: 'doing', label: 'In progress', tone: 'ok', empty: 'Nothing in progress. Swipe a task left and tap Start when you begin it.' },
   { key: 'done', label: 'Done', tone: 'ok', empty: 'Nothing finished yet. Swipe a task left and tap Done when it is complete.' },
 ];
@@ -27,7 +27,7 @@ export default function Tasks({ preview = false }: { preview?: boolean }) {
   const current = GROUPS.find((g) => g.key === group)!;
   const shown = tasks?.filter((t) => groupOf(t) === group);
 
-  return <><PageHeader title="My tasks" />
+  return <><PageHeader illustration="tasks" title="My tasks" />
     {preview && <p className="page-intro">Sample tasks · preview only.</p>}
     <section className="section" aria-label="Tasks by status">
       <div className="stat-strip" role="group" aria-label="Show tasks">{GROUPS.map((g) => <button key={g.key} type="button" aria-pressed={group === g.key}

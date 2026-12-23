@@ -33,7 +33,7 @@ export default function CompensationCard({ preview }: { preview: boolean }) {
 
   return <section className="card compensation-card" aria-labelledby="compensation-heading">
     <div className="compensation-header">
-      <div><h2 id="compensation-heading">Pay and targets</h2><p className="muted small">Monthly salary, bonuses and progress</p></div>
+      <h2 id="compensation-heading">Pay and targets</h2>
       <label>Month<input type="month" value={month || selected?.month || ''} disabled={preview} onChange={(e) => setMonth(e.target.value)} /></label>
     </div>
     {error ? <p className="error" role="alert">{error.message}<button className="link" onClick={() => void mutate()}>Try again</button></p>
@@ -41,18 +41,18 @@ export default function CompensationCard({ preview }: { preview: boolean }) {
       : !record ? <p className="muted">Your admin hasn’t added pay or targets for this month.</p>
       : <>
         <dl className="pay-figures">
+          <div className="pay-total"><dt>Take-home pay</dt><dd>{rupees(record.netPaise)}</dd></div>
           <div><dt>Base salary</dt><dd>{rupees(record.salaryPaise)}</dd></div>
           <div><dt>Bonus earned</dt><dd>{rupees(record.earnedBonusPaise)}</dd></div>
           {record.overtimePaise > 0 && <div><dt>Overtime · {formatDuration(record.overtimeMinutes)}</dt><dd>{rupees(record.overtimePaise)}</dd></div>}
           <div><dt>Gross total</dt><dd>{rupees(record.grossPaise)}</dd></div>
           {record.deductionsPaise > 0 && <div><dt>Deductions</dt><dd>−{rupees(record.deductionsPaise)}</dd></div>}
           {record.absencePaise > 0 && <div><dt>Absent · {record.absentDays === 1 ? '1 day' : `${record.absentDays} days`}</dt><dd>−{rupees(record.absencePaise)}</dd></div>}
-          {(record.deductionsPaise > 0 || record.absencePaise > 0) && <div><dt>Take-home</dt><dd>{rupees(record.netPaise)}</dd></div>}
         </dl>
         {record.deductions.length > 0 && <p className="muted small">Taken off: {record.deductions.map((d) => `${d.label} ${rupees(d.amountPaise)}`).join(' · ')}</p>}
         <p className="small">{record.paidAt
           ? <><span className="pill green">Paid</span> {new Date(record.paidAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}{record.paidMethod && ` · ${record.paidMethod}`}</>
-          : <span className="muted">Not paid yet</span>}</p>
+          : <span className="pill accent">Payment pending</span>}</p>
         {record.targets.length === 0 ? <p className="muted small">No targets set for this month.</p> : <>
           {record.targets.length > 1 && <p className="small targets-summary">{record.targetsMet} of {record.targets.length} targets met</p>}
           <ul className="target-list">{record.targets.map((t) => <li key={t.label} className={`target-block ${t.targetMet ? 'is-met' : ''}`}>

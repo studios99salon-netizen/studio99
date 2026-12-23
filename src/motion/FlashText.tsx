@@ -2,7 +2,6 @@
 
 import { Fragment, useLayoutEffect, useRef } from 'react';
 import { reveal, type Trigger } from './engine';
-import { DUR } from './tokens';
 
 type Part = string | { text: string; className?: string };
 
@@ -25,7 +24,7 @@ export default function FlashText({ text, as: Tag = 'span', className, trigger =
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    return reveal(el, [el], { duration: DUR.base, delay }, trigger);
+    return reveal(el, trigger, delay);
   }, [key, trigger, delay]);
 
   return <Tag ref={ref as never} className={className} data-motion="">

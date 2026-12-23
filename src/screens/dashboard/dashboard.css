@@ -128,10 +128,6 @@ time,.num { font-variant-numeric: tabular-nums; }
 
 /* Motion engine (src/motion). The head script sets .motion-boot so animated elements never paint before their start state. */
 .motion-boot [data-motion] { visibility: hidden; }
-/* Rolling hover labels: each letter slides inside its own mask. */
-.hover-stagger { display: inline-flex; }
-.hs-char { display: inline-block; overflow: hidden; vertical-align: top; }
-.hs-char > span { display: inline-block; }
 
 /* Shell: one reading column and a floating white pill dock. */
 .app,.app-surface { min-height: 100dvh; }

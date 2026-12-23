@@ -44,7 +44,7 @@ function NewRequest({ onClose, onCreated }: { onClose: () => void; onCreated: ()
       <div className="request-sheet-fields form-stack">
         <div role="group" aria-label="Request type"><p className="field-label" style={{ fontSize: '.8125rem', fontWeight: 500, color: 'var(--muted)', marginBottom: 6 }}>Type</p><div className="chip-row">{TYPES.map((t) => <button type="button" key={t} className={`chip${type === t ? ' selected' : ''}`} aria-pressed={type === t} onClick={() => setType(t)}>{requestTypeLabel[t]}</button>)}</div></div>
         <div className="row wrap"><label>From<input type="date" required value={start} min={todayLocal()} onChange={(e) => { setStart(e.target.value); if (e.target.value > end) setEnd(e.target.value); }} /></label><label>To<input type="date" required value={end} min={start} onChange={(e) => setEnd(e.target.value)} /></label></div>
-        <label>Reason<textarea required rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="A short note for your admin" /></label>
+        <label>Reason<textarea required rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Tell your manager why you’re requesting this" /></label>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn primary" disabled={busy} onMouseDown={(event) => {
@@ -75,13 +75,13 @@ export default function Requests({ preview = false }: { preview?: boolean }) {
     try { await api(`/api/requests/${id}`, { method: 'DELETE' }); await refresh(); } catch (e) { setCancelError((e as ApiError).message); } finally { setCancelling(null); }
   };
 
-  return <><PageHeader title="My requests" action={!preview && <button type="button" className="btn primary compact" onClick={() => setComposing(true)} aria-haspopup="dialog"><Icon name="plus" size={16} />New request</button>} />
+  return <><PageHeader illustration="calendar" title="My requests" action={!preview && <button type="button" className="btn primary compact" onClick={() => setComposing(true)} aria-haspopup="dialog"><Icon name="plus" size={16} />New request</button>} />
     {preview && <p className="page-intro">Sample overview · preview only.</p>}
     <div className="segmented" role="group" aria-label="Filter requests by status">{TILES.map((t) => <button key={t.key} aria-pressed={selected === t.key} className={selected === t.key ? 'selected' : ''} onClick={() => router.replace(`${pathname}?status=${t.key}`, { scroll: false })}>{t.label}{counts && <b className="chip-count">{counts[t.key]}</b>}</button>)}</div>
     {cancelError && <p className="error" role="alert">{cancelError}</p>}
     {error && !data ? <div className="card"><p className="error" role="alert">{error.message}</p><button className="btn secondary" onClick={() => void reload()}>Try again</button></div>
       : !list ? <ListSkeleton rows={3} label="Loading requests" />
-      : list.length === 0 ? <div className="empty-card"><strong>No {requestStatusLabel[selected].toLowerCase()} requests</strong><p>{selected === 'pending' ? (preview ? 'Requests you send appear here until your admin reviews them.' : 'Need leave, a late start or a day from home? Tap New request.') : 'Reviewed requests will show here.'}</p></div>
+      : list.length === 0 ? <div className="empty-card"><strong>No {requestStatusLabel[selected].toLowerCase()} requests</strong><p>{selected === 'pending' ? (preview ? 'Requests you send appear here until your admin reviews them.' : 'Need leave, a late start or a day from home? Tap New request.') : 'You’ll see your manager’s decision here.'}</p></div>
       : <ul className="request-list">{list.map((r) => <li key={r.id} className="request-item">
           <div className="row between"><strong>{requestTypeLabel[r.type]}</strong><span className={`pill ${requestStatusTone[r.status]}`}>{requestStatusLabel[r.status]}</span></div>
           <p className="muted small">{dateSpan(r)}</p>

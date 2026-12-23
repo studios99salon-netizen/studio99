@@ -12,7 +12,6 @@ import GoalsCard from '../components/GoalsCard';
 import Icon from '../components/Icon';
 import PageHeader from '../components/PageHeader';
 import { previewBranch, previewUser } from '../reference-data';
-import { useReveal } from '../motion/useReveal';
 
 const ROLE = { admin: 'Administrator', manager: 'Branch manager', staff: 'Team member' } as const;
 
@@ -118,17 +117,16 @@ export default function Settings({ preview = false }: { preview?: boolean }) {
   const access = preview ? 'staff' : accessOf(user);
   // Employees who sign in with a code have no email of their own.
   const email = user && shownEmail(user.email);
-  const reveal = useReveal({ preset: 'grow', delay: 0.1 });
   const details = data?.profile;
   const { data: devices } = useSWR<DeviceSessions, Error>(preview ? null : '/api/auth/sessions');
   const deviceCount = preview ? 3 : devices?.sessions.length;
   const branch = preview ? previewBranch : details ? details.branch ?? 'Not assigned' : '';
   const base = preview ? '/preview' : '';
   return <>
-    <PageHeader title="Profile" />
+    <PageHeader illustration="profile" title="Profile" />
     {preview && <p className="page-intro">Sample employee profile</p>}
     {notice && <p className="notice" role="status">{notice}</p>}
-    <section className="profile-card card" {...reveal}>
+    <section className="profile-card card">
       <div className="avatar large">{user?.name.split(' ').map((s) => s[0]).slice(0, 2).join('')}</div>
       <div className="profile-details">
         <h2>{user?.name}</h2>{details?.phone && <p>{details.phone}</p>}
@@ -136,6 +134,11 @@ export default function Settings({ preview = false }: { preview?: boolean }) {
       {!preview && <button className="text-button profile-edit" disabled={!details} onClick={() => { setNotice(''); setEditing(true); }}>Edit profile</button>}
     </section>
     {error && <p className="error" role="alert">{error.message}<button className="link" onClick={() => void mutate()}>Try again</button></p>}
+    <nav className="work-shortcuts" aria-label="Your work">
+      <Link href={`${base}/attendance`}><Icon name="clock" size={24} />Attendance</Link>
+      <Link href={`${base}/history`}><Icon name="calendar" size={24} />Shift history</Link>
+      <Link href={`${base}/requests`}><Icon name="history" size={24} />Requests</Link>
+    </nav>
     <CompensationCard preview={preview} />
     <GoalsCard preview={preview} />
     {editing && user && details && <EditProfile name={user.name} phone={details.phone} onClose={() => setEditing(false)} onSave={async (name, phone) => {
@@ -144,11 +147,6 @@ export default function Settings({ preview = false }: { preview?: boolean }) {
       setEditing(false);
       setNotice('Profile saved.');
     }} />}
-    <p className="group-label">Your work</p>
-    <div className="settings-list card">
-      <Link href={preview ? '/preview/history' : '/history'}><Icon name="calendar" size={20} /><span>Attendance history</span><Icon name="chevron" size={18} /></Link>
-      <Link href={preview ? '/preview/requests' : '/requests'}><Icon name="history" size={20} /><span>My requests</span><Icon name="chevron" size={18} /></Link>
-    </div>
     {access !== 'staff' && <>
       <p className="group-label">Team</p>
       <div className="settings-list card">
