@@ -12,7 +12,7 @@ const MAX_UPLOAD_BYTES = 3 * 1024 * 1024; // a 2 MB selfie plus form fields
 /** A batch of bills or clients brought over from Dingg (worker/dingg.ts). */
 const MAX_IMPORT_BYTES = 1024 * 1024;
 
-function clientIp(c: Context<AppEnv>): string {
+export function clientIp(c: Context<AppEnv>): string {
   return c.req.header('CF-Connecting-IP') ?? c.req.header('X-Forwarded-For')?.split(',')[0].trim() ?? 'local';
 }
 

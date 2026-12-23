@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import useSWR from 'swr';
-import { accessOf, api } from '../api';
+import { accessOf, api, shownEmail } from '../api';
 import { useAuth } from '../auth';
 import { hasUpdater, START_UPDATE_EVENT, updater, type DeviceSessions } from '../device';
 import Dialog from '../components/Dialog';
@@ -116,6 +116,8 @@ export default function Settings({ preview = false }: { preview?: boolean }) {
   const [notice, setNotice] = useState('');
   const user = preview ? previewUser : signedInUser;
   const access = preview ? 'staff' : accessOf(user);
+  // Employees who sign in with a code have no email of their own.
+  const email = user && shownEmail(user.email);
   const reveal = useReveal({ preset: 'grow', delay: 0.1 });
   const details = data?.profile;
   const { data: devices } = useSWR<DeviceSessions, Error>(preview ? null : '/api/auth/sessions');
@@ -151,17 +153,18 @@ export default function Settings({ preview = false }: { preview?: boolean }) {
       <p className="group-label">Team</p>
       <div className="settings-list card">
         <Link href="/admin"><Icon name="user" size={20} /><span>{access === 'admin' ? 'Manage team' : 'My branch'}</span><Icon name="chevron" size={18} /></Link>
+        {access === 'admin' && <Link href="/admin/codes"><Icon name="badge" size={20} /><span>Employee codes</span><Icon name="chevron" size={18} /></Link>}
         {access === 'admin' && <Link href="/admin/activity"><Icon name="shield" size={20} /><span>Activity log</span><Icon name="chevron" size={18} /></Link>}
       </div>
     </>}
     <p className="group-label">Account</p>
     <div className="settings-list card">
-      <div className="setting-row"><Icon name="mail" size={20} /><span>Email</span><span className="setting-value">{user?.email}</span></div>
+      {email && <div className="setting-row"><Icon name="mail" size={20} /><span>Email</span><span className="setting-value">{email}</span></div>}
       <div className="setting-row"><Icon name="building" size={20} /><span>Branch</span><span className="setting-value">{branch}</span></div>
       <div className="setting-row"><Icon name="badge" size={20} /><span>Role</span><span className="setting-value">{ROLE[access]}</span></div>
       <Link href={`${base}/settings/devices`}><Icon name="phone" size={20} /><span>Devices</span>
         {!!deviceCount && <span className="setting-value">{deviceCount} signed in</span>}<Icon name="chevron" size={18} /></Link>
-      {!preview && <button type="button" onClick={() => { setNotice(''); setChangingPassword(true); }}><Icon name="lock" size={20} /><span>Change password</span><Icon name="chevron" size={18} /></button>}
+      {access === 'admin' && <button type="button" onClick={() => { setNotice(''); setChangingPassword(true); }}><Icon name="lock" size={20} /><span>Change password</span><Icon name="chevron" size={18} /></button>}
     </div>
     {changingPassword && <ChangePassword onClose={() => setChangingPassword(false)} onDone={() => {
       setChangingPassword(false);

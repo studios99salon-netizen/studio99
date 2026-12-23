@@ -348,6 +348,7 @@ admin.patch('/users/:id', requireCap('users.manage'), async (c) => {
   }
   if (b.role !== undefined) {
     if (b.role !== 'admin' && b.role !== 'staff') bad('Invalid role');
+    if (b.role === 'admin' && !before.user.password_hash && b.password === undefined) bad('Set a password for them first. Admins sign in with a password, not a code.');
     set.role = b.role;
     changes.push(b.role === 'admin' ? 'made an admin' : 'made staff'); after.role = b.role;
   }
@@ -450,6 +451,7 @@ admin.delete('/sites/:id', requireCap('sites.manage'), async (c) => {
     db.users.updateMany({ managed_site_ids: id }, { $pull: { managed_site_ids: id } }),
     db.attendance.updateMany({ site_id: id }, { $set: { site_id: null } }),
     db.employee_invites.updateMany({ site_id: id }, { $set: { site_id: null } }),
+    db.employee_codes.updateMany({ site_id: id }, { $set: { site_id: null } }),
     audit(db, c.get('user'), { action: 'site.delete', entity: 'site', entityId: id, summary: `Removed work location ${site.name}`, before: site }),
   ]);
   return c.json({ ok: true });

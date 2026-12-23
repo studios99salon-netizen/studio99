@@ -94,8 +94,8 @@ export function legalText(doc: LegalDoc, ctx: LegalContext): LegalText {
       intro: `These terms are for everyone who uses Studio99 Attendance at ${studio}. They sit alongside your appointment letter or employment contract and do not replace it. Where they differ, your contract and Indian labour law come first.`,
       sections: [
         { heading: 'Your account', body: [
-          'Your account is yours alone. Keep your password to yourself and sign out of phones that are not yours.',
-          'If you lose your phone or see a device you don’t recognise, sign it out in Profile → Devices, change your password and tell your manager.',
+          'Your account is yours alone. Keep your code or password to yourself and sign out of phones that are not yours.',
+          'If you lose your phone or see a device you don’t recognise, sign it out in Profile → Devices, and tell the owner so they can replace your code.',
           'You must be 18 or older to use the app yourself. If you are under 18, the studio needs verifiable consent from your parent or guardian first.',
         ] },
         { heading: 'Clocking in honestly', body: [

@@ -85,6 +85,12 @@ export interface IdempotencyDoc {
   body: string | null; created_at: number;
 }
 export interface InviteDoc { [k: string]: unknown; _id: string /* email */; email: string; code_hash: string; site_id: number | null; expires_at: number }
+/** An employee's five-digit sign-in code (worker/codes.ts). `user_id` is set once somebody uses it. */
+export interface CodeDoc {
+  [k: string]: unknown;
+  _id: number; code: string; label: string; site_id: number | null; user_id: number | null; created_at: number; created_by: number;
+  first_used_at: number | null; last_used_at: number | null; sign_ins: number; last_device: string | null;
+}
 export interface TargetDoc { label: string; target_quantity: number; completed_quantity: number; bonus_paise: number }
 /** One person's pay for one month, with that month's sales targets (was employee_pay + employee_targets). */
 export interface DeductionDoc { label: string; amount_paise: number }
@@ -179,6 +185,7 @@ export interface Database extends Mongo {
   audit_log: Collection<AuditDoc>;
   idempotency_keys: Collection<IdempotencyDoc>;
   employee_invites: Collection<InviteDoc>;
+  employee_codes: Collection<CodeDoc>;
   employee_pay: Collection<PayDoc>;
   employee_goals: Collection<GoalDoc>;
   change_log: Collection<ChangeDoc>;
@@ -191,7 +198,7 @@ export interface Database extends Mongo {
 
 const NAMES = [
   'users', 'sessions', 'login_failures', 'sites', 'settings', 'attendance', 'requests', 'tasks', 'attendance_faces',
-  'attendance_liveness', 'audit_log', 'idempotency_keys', 'employee_invites', 'employee_pay', 'employee_goals',
+  'attendance_liveness', 'audit_log', 'idempotency_keys', 'employee_invites', 'employee_codes', 'employee_pay', 'employee_goals',
   'change_log', 'freezes', 'messages', 'invoices', 'services', 'customers',
 ] as const;
 

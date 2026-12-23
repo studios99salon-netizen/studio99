@@ -106,7 +106,7 @@ auth.post('/login', sensitiveRateLimit('login'), async (c) => {
       // The attempt is kept, never the password that was typed.
       audit(db, null, {
         action: 'auth.failed', entity: 'auth', entityId: user?.id ?? null, actorName: email,
-        summary: `Failed sign-in as ${email}: ${why}${where(c)}`, after: { email, reason: why, ...place(c) },
+        summary: `Failed sign-in as ${email}: ${why}${whereFrom(c)}`, after: { email, reason: why, ...place(c) },
       }),
     ]);
     throw new HTTPException(401, { message: user && ok ? 'This account has been deactivated' : WRONG });
@@ -115,6 +115,10 @@ auth.post('/login', sensitiveRateLimit('login'), async (c) => {
   if (user.role !== 'admin') {
     const control = await getControl(c.env);
     if (control.mode !== 'open') throw new HTTPException(503, { message: closedMessage(control) });
+    // Passwords are for admins. Staff who had one keep it only until the owner gives them a code (worker/codes.ts).
+    if (!demo && await db.employee_codes.findOne({ user_id: user.id })) {
+      throw new HTTPException(403, { message: 'Sign in with your employee code instead.' });
+    }
   }
 
   const { token, tokenHash, session } = await createSession(c, user.id, demo);
@@ -122,7 +126,7 @@ auth.post('/login', sensitiveRateLimit('login'), async (c) => {
   await db.batch([
     session,
     ...(demo ? [db.sessions.deleteMany({ expires_at: { $lt: now() } })] : [db.login_failures.deleteMany({ email }), audit(db, signedIn, {
-      action: 'auth.login', entity: 'auth', entityId: user.id, summary: `${user.name} signed in${where(c)}`,
+      action: 'auth.login', entity: 'auth', entityId: user.id, summary: `${user.name} signed in${whereFrom(c)}`,
       after: { session: publicId(tokenHash), ...place(c) },
     })]),
   ]);
@@ -157,7 +161,7 @@ function place(c: Context<AppEnv>): Pick<SessionDoc, 'city' | 'region' | 'countr
 }
 
 /** " from Pune, Maharashtra" for log lines, or nothing when the place is unknown. */
-function where(c: Context<AppEnv>): string {
+export function whereFrom(c: Context<AppEnv>): string {
   const p = place(c);
   const text = [p.city, p.region ?? p.country].filter(Boolean).join(', ');
   return text ? ` from ${text}` : '';
@@ -179,9 +183,9 @@ function deviceReport(body: Partial<Record<'name' | 'platform' | 'version' | 'bu
 }
 
 /** Sessions are shown by the start of their token hash: enough to tell them apart, useless for signing in. */
-const publicId = (tokenHash: string) => tokenHash.slice(0, 16);
+export const publicId = (tokenHash: string) => tokenHash.slice(0, 16);
 
-const presentSession = (s: SessionDoc, current: string) => ({
+export const presentSession = (s: SessionDoc, current: string) => ({
   id: publicId(s._id),
   current: s._id === current,
   device: s.device ?? null,
@@ -204,7 +208,11 @@ auth.post('/device', requireAuth, async (c) => {
   const where = place(c);
   // Keep the last known place when this request has none (local development has no Cloudflare location).
   const located = where.city || where.country ? where : {};
-  await database(c.env).sessions.updateOne({ _id: c.get('tokenHash') }, { $set: { ...deviceReport(body), ...located, last_seen_at: now() } });
+  const report = deviceReport(body);
+  const db = database(c.env);
+  await db.sessions.updateOne({ _id: c.get('tokenHash') }, { $set: { ...report, ...located, last_seen_at: now() } });
+  // The owner's list of codes keeps the last device after it signs out.
+  if (report.device) await db.employee_codes.updateOne({ user_id: c.get('user').id }, { $set: { last_device: report.device } });
   return c.json({ ok: true });
 });
 

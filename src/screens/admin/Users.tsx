@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import useSWR from 'swr';
 import { ApiError, api, type AdminUser, type Role, type Site, signInName } from '../../api';
 import { useTodayAttendance } from '../../attendance-data';
@@ -10,7 +11,6 @@ import Icon from '../../components/Icon';
 import { ListSkeleton } from '../../components/Skeleton';
 import EmployeeCompensation from './EmployeeCompensation';
 import EmployeeGoals from './EmployeeGoals';
-import BranchInvite from './BranchInvite';
 import EmployeeFace from './EmployeeFace';
 
 type UserAction = { kind: 'password' | 'role' | 'active' | 'branch'; user: AdminUser };
@@ -26,7 +26,7 @@ export default function Users() {
   const siteName = (id: number | null) => sites.find((s) => s.id === id)?.name;
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'staff' as Role, siteId: '' });
+  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'admin' as Role, siteId: '' });
   const [action, setAction] = useState<UserAction | null>(null);
   const [payFor, setPayFor] = useState<AdminUser | null>(null);
   const [goalsFor, setGoalsFor] = useState<AdminUser | null>(null);
@@ -44,7 +44,7 @@ export default function Users() {
     try {
       await api('/api/admin/users', { method: 'POST', body: JSON.stringify({ ...form, siteId: form.siteId ? Number(form.siteId) : null }) });
       setNotice(`Account created for ${form.name}. Share the sign-in details with them.`);
-      setForm({ name: '', email: '', password: '', role: 'staff', siteId: '' });
+      setForm({ name: '', email: '', password: '', role: 'admin', siteId: '' });
       await mutate();
     } catch (err) { setError((err as ApiError).message); }
     finally { pending.current = false; setBusy(false); }
@@ -81,13 +81,13 @@ export default function Users() {
   return <div>
     {notice && <p className="notice" role="status">{notice}</p>}
     {error && !action && <p className="error" role="alert">{error}</p>}
-    <div className="admin-columns"><section><div className="section-heading"><h2>People</h2><BranchInvite sites={sites} /></div>
+    <div className="admin-columns"><section><div className="section-heading"><h2>People</h2><Link className="text-button" href="/admin/codes">Add employee</Link></div>
       {loadError && <div className="error" role="alert">{loadError.message}<button className="link" onClick={() => void mutate()}>Try again</button></div>}
       {!data && !loadError && <ListSkeleton rows={4} label="Loading people" />}
       {data && <ul className="list">{data.users.map((user) => <li key={user.id} className={`person ${user.active ? '' : 'inactive'}`}>
         <div className="grow">
           <div>{user.name} {user.role === 'admin' && <span className="tag">Admin</span>} {user.managedSiteIds.length > 0 && <span className="tag green">Manager</span>} {!user.active && <span className="tag bad">Deactivated</span>}</div>
-          <div className="muted small">{signInName(user)}</div>
+          <div className="muted small">{user.hasPassword === false ? 'Signs in with a code' : signInName(user)}</div>
           <div className="muted small">{siteName(user.siteId) ? `Branch: ${siteName(user.siteId)}` : 'No branch set'}{user.managedSiteIds.length > 0 && ` · Manages ${user.managedSiteIds.map(siteName).filter(Boolean).join(', ')}`}</div>
         </div>
         <div className="actions">
@@ -98,18 +98,15 @@ export default function Users() {
           <button className="link" disabled={busy} onClick={() => { setNotice(null); setPayFor(user); }} aria-label={`Pay and targets for ${user.name}`}>Pay &amp; targets</button>
           <button className="link" disabled={busy} onClick={() => { setNotice(null); setGoalsFor(user); }} aria-label={`Goals for ${user.name}`}>Goals</button>
           <button className="link" disabled={busy} onClick={() => openAction({ kind: 'branch', user })}>Branch</button>
-          <button className="link" disabled={busy} onClick={() => openAction({ kind: 'password', user })}>Reset password</button>
-          {user.id !== me?.id && <><button className="link" disabled={busy} onClick={() => openAction({ kind: 'role', user })}>{user.role === 'admin' ? 'Make staff' : 'Make admin'}</button><button className="link danger" disabled={busy} onClick={() => openAction({ kind: 'active', user })}>{user.active ? 'Deactivate' : 'Reactivate'}</button></>}
+          {user.hasPassword !== false && <button className="link" disabled={busy} onClick={() => openAction({ kind: 'password', user })}>Reset password</button>}
+          {user.id !== me?.id && <>{user.hasPassword !== false && <button className="link" disabled={busy} onClick={() => openAction({ kind: 'role', user })}>{user.role === 'admin' ? 'Make staff' : 'Make admin'}</button>}<button className="link danger" disabled={busy} onClick={() => openAction({ kind: 'active', user })}>{user.active ? 'Deactivate' : 'Reactivate'}</button></>}
         </div>
       </li>)}{data.users.length === 0 && <li className="muted">No people yet. Add an account to get started.</li>}</ul>}
-    </section><form className="card" onSubmit={create}><h2>Add a person</h2>
+    </section><form className="card" onSubmit={create}><h2>Add an administrator</h2><p className="muted small">Administrators sign in with a password. Employees join with a code: make one in Codes.</p>
       <label>Full name<input autoComplete="name" required maxLength={100} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
       <label>Email<input type="email" autoComplete="email" required maxLength={254} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
       <label>Starting password<input type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /><span className="small">At least 8 characters.</span></label>
-      <div className="when-fields two">
-        <label>Role<select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role })}><option value="staff">Team member</option><option value="admin">Administrator</option></select></label>
-        <label>Branch<select value={form.siteId} onChange={(e) => setForm({ ...form, siteId: e.target.value })}><option value="">Not set</option>{sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-      </div>
+      <label>Branch<select value={form.siteId} onChange={(e) => setForm({ ...form, siteId: e.target.value })}><option value="">Not set</option>{sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
       <button className="btn primary" disabled={busy}>{busy && !action ? 'Creating…' : 'Create account'}</button>
     </form></div>
     {faceFor && <EmployeeFace person={faceFor} basic={faceCheck === 'basic'} onClose={() => setFaceFor(null)} onSaved={(enrolled) => {
