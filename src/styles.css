@@ -1491,20 +1491,20 @@ html:has(.workspace-tour[open]) { overflow: hidden; }
 }
 .guide-body :is(header, footer) { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
 .guide-body .wordmark { font-size: 1.375rem; }
-.guide-art { display: grid; place-items: center; border-radius: 24px; margin-top: 16px; background: #e4ebff; }
-.guide-art[data-art="clock"] { background: #dcf2eb; }
-.guide-art[data-art="calendar"] { background: #ffe9d9; }
-.guide-art[data-art="tasks"] { background: #eee7ff; }
-.guide-art[data-art="profile"] { background: #fbe5ed; }
-.guide-art .attendance-animation { margin: 0; width: min(94%, clamp(150px, 34svh, 300px)); aspect-ratio: 220 / 202; }
+.guide-art { position: absolute; inset: var(--safe-top) 0 auto; height: calc(100dvh - var(--safe-top) - var(--safe-bottom)); pointer-events: none; }
+.guide-art .attendance-animation { margin: 0; width: 100%; height: 100%; aspect-ratio: auto; }
+.guide-art .attendance-animation-fallback { background-position: top center; }
+.guide-body > :not(.guide-art) { position: relative; z-index: 1; }
+.guide-body header { padding-bottom: max(0px, calc(min(49dvh, 107vw) - 56px)); }
 .guide-pages { display: flex; justify-content: center; margin: 6px 0 12px; }
 .guide-pages button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: transparent; }
 .guide-pages button::before { content: ''; width: 32px; height: 5px; border-radius: 99px; background: var(--line-strong); }
 .guide-pages button[aria-current]::before { background: var(--primary); }
 .guide-body h1 { font-size: clamp(1.75rem, 8vw, 2.125rem); line-height: 1.1; outline: none; margin: 0 0 12px; }
 .guide-body > p { font-size: 1rem; line-height: 1.5; }
-.guide-tip { background: var(--pane); border-radius: var(--r); margin-top: 20px; padding: 10px 16px; }
+.guide-tip { margin-top: 16px; }
 .guide-tip :is(button,label) { display: flex; flex-direction: row; align-items: center; gap: 12px; min-height: var(--hit); width: 100%; border: none; background: transparent; text-align: left; font-size: .9375rem; color: var(--text); padding: 0; }
+.guide-tip button { color: #244ac9; }
 .guide-tip svg { margin-left: auto; flex: none; }
 .guide-tip input[type=checkbox] { width: 22px; min-height: 0; height: 22px; flex: none; appearance: auto; accent-color: var(--primary); }
 .guide-tip button + p { padding-bottom: 8px; }

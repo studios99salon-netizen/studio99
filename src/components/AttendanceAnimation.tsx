@@ -11,11 +11,12 @@ export type Illustration = 'clock' | 'calendar' | 'tasks' | 'profile' | 'scissor
 type Kind = 'approved' | 'loader' | Illustration;
 
 /** Decorative motion is loaded only when visible and allowed by the user's motion preference. */
-export default function AttendanceAnimation({ kind, onReady, onFirstFrame, staticOnly = false }: {
+export default function AttendanceAnimation({ kind, onReady, onFirstFrame, staticOnly = false, fullScreen = false }: {
   kind: Kind;
   onReady?: () => void;
   onFirstFrame?: () => void;
   staticOnly?: boolean;
+  fullScreen?: boolean;
 }) {
   const decorative = kind !== 'approved' && kind !== 'loader';
   const [finished, setFinished] = useState(false);
@@ -60,10 +61,10 @@ export default function AttendanceAnimation({ kind, onReady, onFirstFrame, stati
 
   return <span ref={container} className={`attendance-animation attendance-animation--${kind}`} aria-hidden="true">
     <span className="attendance-animation-fallback" style={{
-      backgroundImage: decorative ? `url(/animations/${kind === 'clock' ? 'shift-clock' : kind}.webp)` : undefined,
+      backgroundImage: decorative ? `url(/animations/${fullScreen ? 'tour-' : ''}${kind === 'clock' ? 'shift-clock' : kind}.webp)` : undefined,
       visibility: showPlayer && ready ? 'hidden' : 'visible' }}>
       {decorative ? null : kind === 'approved' ? <Icon name="check" size={20} /> : <span className="attendance-animation-placeholder"><i /><i /><i /></span>}
     </span>
-    {showPlayer && <Player kind={kind} onComplete={decorative ? finish : undefined} onReady={handleReady} onFirstFrame={onFirstFrame ? handleFirstFrame : undefined} />}
+    {showPlayer && <Player kind={kind} fullScreen={fullScreen} onComplete={decorative ? finish : undefined} onReady={handleReady} onFirstFrame={onFirstFrame ? handleFirstFrame : undefined} />}
   </span>;
 }

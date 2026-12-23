@@ -68,7 +68,7 @@ export default function WorkspaceTour({ onClose }: { onClose: () => void }) {
     }}>
     <div className="guide-body">
       <header><Wordmark /><button className="text-button" onClick={finish}>Skip tour</button></header>
-      <div className="guide-art" data-art={page.art}><AttendanceAnimation key={page.art} kind={page.art} /></div>
+      <div className="guide-art"><AttendanceAnimation fullScreen key={page.art} kind={page.art} /></div>
       <div className="guide-pages" aria-label="Tour pages" role="group">{pages.map((item,i) =>
         <button key={item.art} aria-current={i === index ? 'step' : undefined} aria-label={`Step ${i+1} of ${pages.length}, ${item.title}`} onClick={() => go(i)} />)}</div>
       <h1 id="guide-heading" tabIndex={-1} ref={heading}>{page.title}</h1>

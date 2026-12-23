@@ -88,15 +88,30 @@ const illustrations = {
   scissors: [
     part('Pin',0,0,14,14,gold),
     ...[-1,1].map(side=>group('Shear',[
-      part('Opening',0,44,26,26,blue),
-      part('Handle',0,44,47,47,ivory),
-      part('Blade',0,-23,15,103,ivory,0,8),
+      part('Opening',0,44,26,26,['f4f3ef','f4f3ef']),
+      part('Handle',0,44,47,47,blue),
+      part('Blade',0,-23,15,103,['abc2fa','6984d7','273886'],0,8),
     ],0,0,tween(...[[0,25],[16,8],[30,25],[43,8],[63,25]].map(([t,a])=>[t,side*a])))),
-    part('Tile',0,0,159,159,blue,0,42),
   ],
 };
 for (const [name,items] of Object.entries(illustrations)) {
   const art = group(name,items,[[0,110,104],[32,110,93],[72,110,104]],0,tween([0,-6],[32,6],[72,-6]));
   const layer = {...animation.layers[0],nm:name,op:72,shapes:[art,shadow]};
   await writeFile(`public/animations/${name}.json`,JSON.stringify({...animation,op:72,layers:[layer]}));
+}
+
+// A transparent portrait composition. The lower half stays clear for live, scalable text.
+for (const [name, parts] of Object.entries({...illustrations, 'shift-clock': body})) {
+  const isClock = name === 'shift-clock';
+  const duration = isClock ? 216 : 108;
+  const subject = isClock ? clock : group(name, parts, [[0,110,104],[38,110,95],[duration,110,104]],0,
+    tween([0,-6],[38,5],[duration,-6]));
+  const art = group('Portrait', [subject,shadow], 0, 42);
+  const sparkles = [[26,93],[192,126],[23,187],[174,211]].map(([x,y],i) => {
+    const color = i%2 ? blue : gold;
+    return group('Glint', [part('Light',0,0,3,13,color,0,2),part('Light',0,0,13,3,color,0,2)],
+      x,y,tween([0,0],[duration,90]),100,tween([0,0,0],[10+i*10,0,0],[26+i*10,100,100],[58+i*10,0,0]));
+  });
+  const layer = {...animation.layers[0],nm:name,op:duration,shapes:[...sparkles,art]};
+  await writeFile(`public/animations/tour-${name}.json`,JSON.stringify({...animation,h:480,op:duration,layers:[layer]}));
 }
