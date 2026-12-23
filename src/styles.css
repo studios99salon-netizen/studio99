@@ -1284,6 +1284,8 @@ a.text-button::after, .section-heading > a::after, a.link-arrow::after { content
   background-position: right 9px center;
   position: relative;
 }
+/* Android also keeps 24px after the time for that arrow, which cut off “10:00 AM” at larger text sizes. */
+:is(.db-login-form,.attendance-page) .when-fields input[type=time]::-webkit-date-and-time-value { margin-inline: 0; }
 :is(.db-login-form,.attendance-page) input[type=time]::-webkit-calendar-picker-indicator { position: absolute; right: 0; width: 32px; height: 100%; margin: 0; padding: 0; opacity: 0; }
 .db-login-form .db-password input { padding-right: 4.5rem; }
 .db-login-form .personal-fields { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
