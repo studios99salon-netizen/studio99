@@ -2,7 +2,6 @@
 //
 //   node scripts/release-android.mjs --note "New app icon"                 (optional update)
 //   node scripts/release-android.mjs --required --note "Works with ..."    (older versions must update first)
-//   node scripts/release-android.mjs --skip-web --note "..."               (native-only change: reuse the last web build)
 //   node scripts/release-android.mjs --verify                               (check the live site serves the last release)
 //
 // Web-only changes never need this: `npm run deploy` reaches phones on their next open. Use this for native changes
@@ -66,8 +65,7 @@ console.log(`Releasing Studio99 ${version} (build ${build})`);
 
 const apkPath = join(ROOT, 'android/app/build/outputs/apk/release/app-release.apk');
 try {
-  if (flag('--skip-web') && existsSync(join(ROOT, 'out'))) run('npx', ['cap', 'sync', 'android']);
-  else run('node', ['scripts/build-android.mjs']);
+  run('node', ['scripts/build-android.mjs']);
   run('./gradlew', ['-q', 'assembleRelease'], join(ROOT, 'android'));
   if (!existsSync(apkPath)) throw new Error('no APK');
 } catch {

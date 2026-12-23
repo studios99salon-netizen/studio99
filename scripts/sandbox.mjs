@@ -66,7 +66,7 @@ const account = (email, name, role, siteId) => {
 const monthParts = new Intl.DateTimeFormat('en', { timeZone: timezone, year: 'numeric', month: '2-digit' }).formatToParts();
 const month = ['year', 'month'].map((part) => monthParts.find(({ type }) => type === part).value).join('-');
 
-run(['npm', 'run', 'build'], { ...process.env, NEXT_PUBLIC_API_BASE: '', NEXT_PUBLIC_NATIVE_APP: 'false' });
+run(['npm', 'run', 'build'], { ...process.env, NEXT_PUBLIC_API_BASE: '' });
 const { client, db } = await connect(SANDBOX_DB);
 try {
   const sites = db.collection('sites');

@@ -8,6 +8,7 @@ import { ApiError, api } from '../api';
 import { AuthProvider, useAuth } from '../auth';
 import { reportDevice } from '../device';
 import AppGate from './AppGate';
+import AppShellOnly from './AppShellOnly';
 import ServiceWorker from './ServiceWorker';
 import VersionCheck from './VersionCheck';
 
@@ -49,6 +50,7 @@ export default function Providers({ children }: { children: ReactNode }) {
   return <MotionConfig reducedMotion="user" transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}>
     <LazyMotion features={loadMotionFeatures} strict>
       <AuthProvider><AppGate><AccountCache>{children}</AccountCache></AppGate></AuthProvider>
+      <AppShellOnly />
       <ServiceWorker />
       <VersionCheck />
     </LazyMotion>
