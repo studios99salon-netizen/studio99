@@ -126,10 +126,6 @@ time,.num { font-variant-numeric: tabular-nums; }
 
 /* Motion engine (src/motion). The head script sets .motion-boot so animated elements never paint before their start state. */
 .motion-boot [data-motion] { visibility: hidden; }
-/* Rolling hover labels: each letter slides inside its own mask. */
-.hover-stagger { display: inline-flex; }
-.hs-char { display: inline-block; overflow: hidden; vertical-align: top; }
-.hs-char > span { display: inline-block; }
 
 /* Shell: one reading column and a floating white pill dock. */
 .app,.app-surface { min-height: 100dvh; }
@@ -143,7 +139,7 @@ time,.num { font-variant-numeric: tabular-nums; }
 @keyframes pull-spin { to { transform: rotate(360deg); } }
 /* The dock: a floating capsule. Other tabs are icons; the current tab opens into a blue capsule with its label.
    --tab-open is the open tab's width, in icon-tab widths (Layout.tsx reads it to place the capsule). */
-.tabbar { --tab-pad: 6px; --tab-open: 2.35fr; --tab-expanded: minmax(var(--hit), var(--tab-open)); --tab-closed: minmax(var(--hit), 1fr); position: fixed; inset-inline: calc(14px + var(--safe-left)) calc(14px + var(--safe-right)); bottom: calc(12px + var(--safe-bottom)); z-index: 20; display: grid; grid-template-columns: repeat(5, var(--tab-closed)); max-width: 400px; margin-inline: auto; padding: var(--tab-pad); background: var(--white); border-radius: 999px; box-shadow: var(--shadow-float); isolation: isolate; touch-action: none; user-select: none; -webkit-user-select: none; transition: grid-template-columns 300ms var(--ease), transform 280ms var(--ease-spring), opacity 200ms var(--ease); }
+.tabbar { --tab-pad: 6px; --tab-open: 2.35fr; --tab-expanded: minmax(var(--hit), var(--tab-open)); --tab-closed: minmax(var(--hit), 1fr); position: fixed; inset-inline: calc(14px + var(--safe-left)) calc(14px + var(--safe-right)); bottom: calc(12px + var(--safe-bottom)); z-index: 20; display: grid; grid-template-columns: repeat(5, var(--tab-closed)); max-width: 400px; margin-inline: auto; padding: var(--tab-pad); background: var(--white); border-radius: 999px; box-shadow: var(--shadow-float); isolation: isolate; touch-action: none; user-select: none; -webkit-user-select: none; transition: transform 280ms var(--ease-spring), opacity 200ms var(--ease); }
 .tabbar[data-active="0"] { grid-template-columns: var(--tab-expanded) var(--tab-closed) var(--tab-closed) var(--tab-closed) var(--tab-closed); }
 .tabbar[data-active="1"] { grid-template-columns: var(--tab-closed) var(--tab-expanded) var(--tab-closed) var(--tab-closed) var(--tab-closed); }
 .tabbar[data-active="2"] { grid-template-columns: var(--tab-closed) var(--tab-closed) var(--tab-expanded) var(--tab-closed) var(--tab-closed); }
@@ -161,7 +157,7 @@ time,.num { font-variant-numeric: tabular-nums; }
 .tab { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0; min-height: 48px; padding: 0 6px; overflow: hidden; border-radius: 999px; color: var(--dock-text); font-size: .8125rem; line-height: 1; font-weight: 500; letter-spacing: -.005em; white-space: nowrap; transition: color 160ms var(--ease); user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .tab-icon { display: grid; place-items: center; width: 24px; height: 24px; flex: none; transition: transform 260ms var(--ease-spring); }
 .tab-label { display: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.tab.active .tab-label { display: block; animation: tab-label-in 260ms var(--ease) 70ms backwards; }
+.tab.active .tab-label { display: block; animation: tab-label-in 160ms var(--ease) backwards; }
 @keyframes tab-label-in { from { opacity: 0; transform: translate3d(-6px, 0, 0); } }
 .tab.active { color: var(--white); transition-delay: 60ms; }
 .tab:focus-visible { outline-color: var(--brand-blue); outline-offset: -2px; }
@@ -790,8 +786,8 @@ textarea { display: block; min-height: 96px; resize: vertical; line-height: 1.45
  * Shared motion for everything that isn't a heading (those use FlashText). One vocabulary, all compositor-only
  * (opacity and transform), so it holds the frame budget at 60, 90 or 120 Hz on any phone.
  *  - Press: controls dip slightly under the finger and spring back on release.
- *  - Arrive: rows of every list rise in one after another when they first mount (data replacing a skeleton, a
- *    filter switch). Rows already on screen don't replay when data refreshes, since React keeps their elements.
+ *  - Arrive: a list rises in once, as one piece, when it first mounts. One layer per list, not one per row, so a
+ *    tab switch doesn't have to move a dozen things while the screen is still being drawn.
  */
 :is(.chip,.segmented button,.subnav a,.section-heading > a,.text-button,.icon-button,.round-button,.link,a.avatar,.month-select,.goal-check) { transition: background-color 160ms var(--ease), color 160ms var(--ease), border-color 160ms var(--ease), opacity 160ms var(--ease), transform 260ms var(--ease-spring); }
 :is(.chip,.segmented button,.subnav a,.section-heading > a,.text-button,a.avatar,.month-select):active:not(:disabled) { transform: scale(.96); transition-duration: 160ms, 160ms, 160ms, 160ms, 80ms; }
@@ -799,20 +795,13 @@ textarea { display: block; min-height: 96px; resize: vertical; line-height: 1.45
 .link:active:not(:disabled) { opacity: .6; transition-duration: 60ms; }
 .btn:active:not(:disabled) { transition-duration: 160ms, 160ms, 160ms, 80ms; }
 
-@keyframes row-in { from { opacity: 0; transform: translate3d(0, 12px, 0); } }
-:is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.today-times,.system-grid) > * { animation: row-in 420ms var(--ease) backwards; }
-.log-table tbody tr,.employee-table tbody tr { animation: fade 280ms ease-out backwards; }
-:is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.today-times,.system-grid,.log-table tbody,.employee-table tbody) > :nth-child(2) { animation-delay: 40ms; }
-:is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.today-times,.system-grid,.log-table tbody,.employee-table tbody) > :nth-child(3) { animation-delay: 80ms; }
-:is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.today-times,.system-grid,.log-table tbody,.employee-table tbody) > :nth-child(4) { animation-delay: 120ms; }
-:is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.today-times,.system-grid,.log-table tbody,.employee-table tbody) > :nth-child(5) { animation-delay: 160ms; }
-:is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.today-times,.system-grid,.log-table tbody,.employee-table tbody) > :nth-child(6) { animation-delay: 200ms; }
-:is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.today-times,.system-grid,.log-table tbody,.employee-table tbody) > :nth-child(n+7) { animation-delay: 240ms; }
-.empty-card,.error,.notice { animation: row-in 320ms var(--ease) backwards; }
+@keyframes row-in { from { opacity: 0; transform: translate3d(0, 8px, 0); } }
+:is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.today-times,.system-grid,.message-cards) { animation: row-in 200ms var(--ease) backwards; }
+.log-table,.employee-table { animation: fade 200ms ease-out backwards; }
+.empty-card,.error,.notice { animation: row-in 200ms var(--ease) backwards; }
 
 /* Budget phones (data-perf="lite", src/adaptive/device-profile.ts): same moves, cheaper paint. */
 :root[data-perf="lite"] .dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
-:root[data-perf="lite"] :is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.today-times,.system-grid) > * { animation-name: fade; animation-duration: 240ms; }
 
 /* Phones on their side: little height, so the dock and headers get compact and the column keeps the space. */
 @media (orientation: landscape) and (max-height: 500px) {
@@ -1152,7 +1141,7 @@ select:not([multiple]) { -webkit-appearance: none; appearance: none; padding-rig
 .tab-dot { position: absolute; top: 0; right: -2px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 2px var(--pane); }
 .tab.active .tab-dot { background: var(--on-primary); box-shadow: 0 0 0 2px var(--primary); }
 .message-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.message-cards li { display: flex; flex-direction: column; gap: 8px; padding: 14px 0; animation: row-in 260ms var(--ease) backwards; }
+.message-cards li { display: flex; flex-direction: column; gap: 8px; padding: 14px 0; }
 .message-cards li + li { box-shadow: inset 0 1px 0 var(--line); }
 .message-cards li:first-child { padding-top: 0; }
 .message-cards li > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

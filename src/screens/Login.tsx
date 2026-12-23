@@ -43,7 +43,7 @@ export default function Login() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
-  const fields = useReveal({ items: true, delay: 0.3 });
+  const fields = useReveal();
 
   useEffect(() => { if (user) goTo(landingFor(user), router.replace); }, [user, router]);
 
@@ -86,7 +86,7 @@ export default function Login() {
           </ul>
         </section>
         {signup ? <Signup key={signup} onBack={endDemo} onDemo={signup === 'demo' ? setProfile : undefined} /> : <section className="db-login-form">
-          <FlashText as="h1" text="Sign in" delay={0.15} />
+          <FlashText as="h1" text="Sign in" />
           <p className="muted">Use your username or work email.</p>
           <form onSubmit={submit} {...fields}>
             <label>Username

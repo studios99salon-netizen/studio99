@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { dockSlots, type DockSlot } from '../adaptive/dock-slots';
 import { DECELERATION, VelocityTracker, applyRubberBand, nearest, project, springFromResponse } from '../motion/physics';
+import { EASE } from '../motion/tokens';
 import { useMotionPreference } from '../motion/use-motion-preference';
 import { useInbox } from '../messages-data';
 import InstallHint from './InstallHint';
@@ -31,8 +32,10 @@ const APP_TOUR: TourStep[] = [
   { target: 'tab-profile', title: 'Pay, targets and help', body: 'Your pay, sales targets, devices and help live in Profile. You can take this tour again from there.' },
 ];
 
-/** The capsule snapping between tabs: fast, with a touch of bounce. */
+/** The capsule settling after a slide of the finger: fast, with a touch of bounce. */
 const PILL = springFromResponse(0.28, 0.86);
+/** How long the capsule and the icons take to reach their places after a tap, in ms. */
+const SLIDE_MS = 200;
 const LOCK = 10;
 /** The furthest the pill can be pulled past the first or last tab. */
 const OVERSCRUB = 16;
@@ -64,14 +67,14 @@ export default function Layout({ children }: { children: ReactNode }) {
 
   const dock = useRef<HTMLElement>(null);
   const track = useRef<HTMLSpanElement>(null);
-  const { spring } = useMotionPreference();
+  const { spring, reduceMotion } = useMotionPreference();
 
-  // The pill is one full-width shape clipped to the current tab, so moving it only repaints: no layout per frame.
+  // The pill is one full-width shape clipped to the current tab. A finger sliding along the dock moves the clip.
   const center = useMotionValue(0);
   const width = useMotionValue(0);
   const geometry = useRef({ slots: [] as DockSlot[], trackWidth: 0, radius: 24, grow: 2.35, minimum: 44 });
   // The open tab is wider than the others, so where each tab sits depends on which one is open. Worked out from the
-  // track width instead of read from the page, because the columns are still easing over when the capsule sets off.
+  // track width instead of read from the page, which would force a layout in the middle of a tab switch.
   const slotsFor = (open: number) => {
     const { trackWidth, grow, minimum } = geometry.current;
     return dockSlots(tabs.length, open, trackWidth, grow, minimum);
@@ -137,8 +140,36 @@ export default function Layout({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    if (activeIndex >= 0 && heading.current !== activeIndex && scrub.current.phase !== 'scrubbing') sendTo(activeIndex);
+  // A tap opens the new tab at once: the columns and the capsule take their final places in one layout, then slide
+  // there from where they were. The browser runs these on its own thread, so they stay smooth while the next screen
+  // renders, which is when animating the columns themselves dropped frames.
+  const slides = useRef(new Map<HTMLElement, Animation>());
+  const slideFrom = (el: HTMLElement, offset: number) => {
+    const running = slides.current.get(el);
+    // Tapped again mid-slide: carry on from where it is now.
+    const now = running?.playState === 'running' ? new DOMMatrixReadOnly(getComputedStyle(el).transform).m41 : 0;
+    running?.cancel();
+    slides.current.delete(el);
+    if (reduceMotion || Math.abs(offset + now) < 0.5 || typeof el.animate !== 'function') return;
+    slides.current.set(el, el.animate([{ transform: `translateX(${offset + now}px)` }, { transform: 'translateX(0)' }], { duration: SLIDE_MS, easing: EASE }));
+  };
+  const previous = useRef(activeIndex);
+  useLayoutEffect(() => {
+    const nav = dock.current;
+    const rail = track.current;
+    if (!nav || !rail || previous.current === activeIndex) return;
+    const before = slotsFor(previous.current);
+    const after = slotsFor(activeIndex);
+    previous.current = activeIndex;
+    nav.querySelectorAll<HTMLElement>('.tab').forEach((tab, i) => slideFrom(tab, before[i].center - after[i].center));
+    const slot = after[activeIndex];
+    if (!slot || heading.current === activeIndex || scrub.current.phase === 'scrubbing') return;
+    heading.current = activeIndex;
+    const from = center.get();
+    center.jump(slot.center);
+    width.jump(slot.width);
+    paint();
+    slideFrom(rail, from - slot.center);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeIndex]);
 
@@ -212,6 +243,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         if (Math.hypot(dx, dy) < LOCK) return;
         if (Math.abs(dx) <= Math.abs(dy)) { s.phase = 'idle'; s.id = -1; return; }
         try { event.currentTarget.setPointerCapture(event.pointerId); } catch { s.phase = 'idle'; s.id = -1; return; }
+        slides.current.get(track.current!)?.cancel();
         measure();
         center.stop();
         width.stop();
