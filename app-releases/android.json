@@ -1,16 +1,16 @@
 {
-  "version": "1.27",
-  "build": 28,
-  "published": "2026-12-23T13:13:05.757Z",
+  "version": "1.28",
+  "build": 29,
+  "published": "2026-12-23T16:11:37.855Z",
   "notes": [
-    "Employees sign in with a 5-digit code. The app always opens the latest version and reconnects by itself."
+    "Clock in and out with a clearer Attendance screen, review your shifts and explore the new employee tour from Profile. Look for the new blue scissors icon."
   ],
   "minBuild": 0,
   "signer": "7c47d69a1ad711322feef797e4b0cbd630946fd8b0c4b60b745b965a26012969",
   "apk": {
-    "file": "studio99-1.27-28.apk",
-    "sha256": "981935404abdd35a2e8044c5fd9cf5e5f63f3663429a4fdf648b09ad1c3b6168",
-    "size": 3232022
+    "file": "studio99-1.28-29.apk",
+    "sha256": "4ded88078e69c305a68325220ea4dd1e638aa810532de17a84ebb810bcfd8bb0",
+    "size": 3347250
   },
   "releases": [
     {
@@ -116,6 +116,14 @@
       "published": "2026-12-23T13:13:05.757Z",
       "notes": [
         "Employees sign in with a 5-digit code. The app always opens the latest version and reconnects by itself."
+      ]
+    },
+    {
+      "version": "1.28",
+      "build": 29,
+      "published": "2026-12-23T16:11:37.855Z",
+      "notes": [
+        "Clock in and out with a clearer Attendance screen, review your shifts and explore the new employee tour from Profile. Look for the new blue scissors icon."
       ]
     }
   ]
