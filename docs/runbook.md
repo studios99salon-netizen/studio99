@@ -130,6 +130,7 @@ Until this is done, live runs on Atlas. The previous Worker keeps reading Atlas,
 1. Pick a quiet time. Team management → App control → **Under maintenance**, so nobody clocks in during the copy. Admins must not change anything either.
 2. Copy and compare every record. Atlas is only read, and a backup file is written first:
    `MONGODB_URI=<live> npm run db:copy-from-mongo -- --remote --target-url <Neon main branch URL>`
+   Then build the client demo's data there: `DATABASE_URL=<Neon main branch URL> npm run seed:demo`.
 3. `npx wrangler secret put DATABASE_URL` with the `main` branch's pooled URL. The live Worker ignores it.
 4. Merge the pull request. Deploy checks the database and puts the previous version back if it doesn't answer.
 5. Sign in, open attendance, invoices and history, then set App control back to **Open**. The closed state was copied too.

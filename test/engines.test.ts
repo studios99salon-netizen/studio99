@@ -308,14 +308,14 @@ describe('monitoring engine', () => {
   it('backs the database up to R2 every night, in the db:restore-check format, keeping 30 days', async () => {
     const id = await addUser('staff@s.test');
     const summary = await runMaintenance(env);
-    expect(summary.backupKey).toMatch(/^db-backups\/studio99_test-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(summary.backupKey).toMatch(/^db-backups\/studio99_\w*test-\d{4}-\d{2}-\d{2}\.json$/);
     expect(summary.backupBytes).toBeGreaterThan(0);
     const stored = await env.PHOTOS.get(summary.backupKey!);
     expect(stored).not.toBeNull();
     const backup = JSON.parse(await stored!.text()) as {
       database: string; exportedAt: string; collections: Record<string, { _id: unknown; email?: string }[]>;
     };
-    expect(backup.database).toBe('studio99_test');
+    expect(backup.database).toBe(env.MONGODB_DB);
     expect(backup.collections.users.map((u) => [u._id, u.email])).toEqual([[id, 'staff@s.test']]);
 
     // Forty days on, today's file is past the 30 days kept and goes; the new one stays.

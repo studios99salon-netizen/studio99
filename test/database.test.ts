@@ -40,6 +40,13 @@ describe('writes at the same moment', () => {
   });
 });
 
+it('sets $setOnInsert values on a new record only', async () => {
+  const save = (n: number) => db().settings.updateOne({ _id: 'once' }, { $set: { value: `v${n}` }, $setOnInsert: { first: n } }, { upsert: true });
+  await save(1);
+  await save(2);
+  expect(await db().settings.findOne({ _id: 'once' })).toMatchObject({ value: 'v2', first: 1 });
+});
+
 describe('batches', () => {
   it('saves nothing when a later step matches nothing', async () => {
     const id = await insertSite('Office', 1, 1);

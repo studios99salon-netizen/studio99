@@ -453,7 +453,7 @@ function ensureNestedObjectsSql(base: string, parts: string[]): string {
   return expr;
 }
 
-const UPDATE_OPS: ReadonlySet<string> = new Set(['$set', '$unset', '$inc', '$pull', '$addToSet']);
+const UPDATE_OPS: ReadonlySet<string> = new Set(['$set', '$setOnInsert', '$unset', '$inc', '$pull', '$addToSet']);
 /** Anything not translated must fail loudly: ignoring it would report a write that never happened. */
 function assertUpdate(update: Doc) {
   for (const op of Object.keys(update)) if (!UPDATE_OPS.has(op)) throw new Error(`Unsupported update operator ${op}`);
@@ -519,9 +519,10 @@ function buildUpsertBase(filter: Filter, update: Doc): Doc {
       if (parts.length === 1) base[parts[0]] = v;
     }
   }
-  // Apply update operators in JS to construct the inserted document.
-  if (update.$set && typeof update.$set === 'object') {
-    for (const [k, v] of Object.entries(update.$set as Doc)) {
+  // Apply update operators in JS to construct the inserted document. $setOnInsert counts only here: an update of an
+  // existing record leaves it out (compileUpdateExpr).
+  for (const values of [update.$setOnInsert, update.$set]) {
+    for (const [k, v] of Object.entries((values ?? {}) as Doc)) {
       if (v === undefined) continue;
       const parts = validPath(k);
       if (parts.length === 1) base[parts[0]] = v;
@@ -538,7 +539,8 @@ function buildUpsertBase(filter: Filter, update: Doc): Doc {
   if (update.$inc && typeof update.$inc === 'object') {
     for (const [k, v] of Object.entries(update.$inc as Doc)) {
       const parts = validPath(k);
-      if (parts.length === 1) base[parts[0]] = Number(base[parts[0]] ?? 0) + Number(v);
+      if (parts.length > 1) throw new Error(`Unsupported nested $inc on a new record: ${k}`);
+      base[parts[0]] = Number(base[parts[0]] ?? 0) + Number(v);
     }
   }
   if (update.$addToSet && typeof update.$addToSet === 'object') {
