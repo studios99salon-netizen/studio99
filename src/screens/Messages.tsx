@@ -20,7 +20,7 @@ export default function Messages() {
   return <><PageHeader title="Messages" backHref="/" />
     {error && !data ? <div className="card"><p className="error" role="alert">{error.message}</p><button className="btn secondary" onClick={() => void mutate()}>Try again</button></div>
       : !data ? <ListSkeleton rows={3} label="Loading messages" />
-      : data.messages.length === 0 ? <div className="empty-card"><strong>No messages yet</strong><p>Notes from your admin or branch manager will show here.</p></div>
+      : data.messages.length === 0 ? <div className="empty-card"><strong>No messages yet</strong><p>Updates from the salon owner or your branch manager will appear here.</p></div>
       : <ul className="request-list message-list">{data.messages.map((m) => <li key={m.id} className="request-item">
           <div className="row between"><strong>{m.from}</strong>{fresh.current?.has(m.id) && <span className="pill accent">New</span>}</div>
           <p className="item-body message-body">{m.body}</p>
