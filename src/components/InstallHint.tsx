@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useReveal } from '../motion/useReveal';
 
 const KEY = 'studio99.installHintDismissed';
 
@@ -17,7 +16,6 @@ function shouldShow(): boolean {
 export default function InstallHint() {
   const [show, setShow] = useState(false);
   // Like a cookie notice: wait 2 s, then fade in slowly. It mounts only then, so it never holds an empty gap open.
-  const reveal = useReveal({ duration: 0.8 });
   useEffect(() => {
     const timer = window.setTimeout(() => setShow(shouldShow()), 2000);
     return () => window.clearTimeout(timer);
@@ -28,7 +26,7 @@ export default function InstallHint() {
     setShow(false);
   };
   return (
-    <div className="install-hint" {...reveal}>
+    <div className="install-hint">
       <span>Install this app: tap <b>Share</b> <span aria-hidden>⎋</span> then <b>Add to Home Screen</b>.</span>
       <button onClick={dismiss} aria-label="Dismiss">×</button>
     </div>

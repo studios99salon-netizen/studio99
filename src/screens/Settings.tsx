@@ -12,7 +12,6 @@ import GoalsCard from '../components/GoalsCard';
 import Icon from '../components/Icon';
 import PageHeader from '../components/PageHeader';
 import { previewBranch, previewUser } from '../reference-data';
-import { useReveal } from '../motion/useReveal';
 
 const ROLE = { admin: 'Administrator', manager: 'Branch manager', staff: 'Team member' } as const;
 
@@ -118,17 +117,16 @@ export default function Settings({ preview = false }: { preview?: boolean }) {
   const access = preview ? 'staff' : accessOf(user);
   // Employees who sign in with a code have no email of their own.
   const email = user && shownEmail(user.email);
-  const reveal = useReveal({ preset: 'grow', delay: 0.1 });
   const details = data?.profile;
   const { data: devices } = useSWR<DeviceSessions, Error>(preview ? null : '/api/auth/sessions');
   const deviceCount = preview ? 3 : devices?.sessions.length;
   const branch = preview ? previewBranch : details ? details.branch ?? 'Not assigned' : '';
   const base = preview ? '/preview' : '';
   return <>
-    <PageHeader title="Profile" />
+    <PageHeader illustration="profile" title="Profile" />
     {preview && <p className="page-intro">Sample employee profile</p>}
     {notice && <p className="notice" role="status">{notice}</p>}
-    <section className="profile-card card" {...reveal}>
+    <section className="profile-card card">
       <div className="avatar large">{user?.name.split(' ').map((s) => s[0]).slice(0, 2).join('')}</div>
       <div className="profile-details">
         <h2>{user?.name}</h2>{details?.phone && <p>{details.phone}</p>}

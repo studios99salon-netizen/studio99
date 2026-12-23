@@ -8,10 +8,10 @@ import Onboarding from '../components/Onboarding';
 import { ApiError, api, setToken, type User } from '../api';
 import { useAuth } from '../auth';
 import { CODE_LENGTH } from '../employee-codes';
+import AttendanceAnimation from '../components/AttendanceAnimation';
 import Wordmark from '../components/Wordmark';
 import { goTo, landingFor } from '../landing';
 import FlashText from '../motion/FlashText';
-import { useReveal } from '../motion/useReveal';
 
 const DemoAttendance = dynamic(() => import('./CheckIn'), { ssr: false });
 
@@ -48,8 +48,6 @@ export default function Login() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
-  const fields = useReveal({ items: true });
-  const codeField = useReveal({ items: true, delay: 0.3 });
 
   useEffect(() => { if (user) goTo(landingFor(user), router.replace); }, [user, router]);
 
@@ -93,7 +91,7 @@ export default function Login() {
     <div className="db-login-screen">
       <div className="db-login">
         <section className="db-login-brand">
-          <div className="login-signature"><Wordmark /></div>
+          <div className="login-signature"><AttendanceAnimation kind="scissors" /><Wordmark /></div>
           <p className="db-login-lede">Attendance, pay and targets for the Studio99 team.</p>
           <ul className="db-login-points">
             <li>Clock in and out with a quick photo check</li>
@@ -105,7 +103,7 @@ export default function Login() {
           : owner ? <section className="db-login-form" key="owner">
             <FlashText as="h1" text="Owner sign in" delay={0.15} />
             <p className="muted">Use your username or work email.</p>
-            <form onSubmit={submit} {...fields}>
+            <form onSubmit={submit}>
               <label>Username
                 <input type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required maxLength={254} value={name} onChange={(e) => setName(e.target.value)} />
               </label>
@@ -123,7 +121,7 @@ export default function Login() {
           : <section className="db-login-form employee-code" key="code">
             <FlashText as="h1" text="Sign in" delay={0.15} />
 
-            <form onSubmit={submitCode} {...codeField}>
+            <form onSubmit={submitCode}>
               <label>{CODE_LENGTH}-digit employee code
                 <input className="code-input" type="text" inputMode="numeric" autoComplete="off" pattern={`[0-9]{${CODE_LENGTH}}`} title={`${CODE_LENGTH} digits`} required maxLength={CODE_LENGTH} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
               </label>

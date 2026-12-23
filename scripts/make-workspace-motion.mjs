@@ -54,3 +54,49 @@ const animation = {
     shapes: [clock, shadow] }],
 };
 await writeFile('public/animations/shift-clock.json', JSON.stringify(animation));
+
+// The smaller illustrations return to their resting pose after a single gesture.
+const ivory = ['ffffff', 'edf0ff', 'c8cef0'];
+const plum = ['e0cbff', '9264f1', '5234aa'];
+const rose = ['ffbdd3', 'f37397', 'b13363'];
+const mint = ['9ff9de', '24bb99', '097361'];
+const pop = t => tween([0,100,100], [t,100,100], [t+10,120,120], [t+22,100,100]);
+const illustrations = {
+  calendar: [
+    ...[-31,31].map(x => part('Ring', x, -51, 11, 30, ink, 0, 6)),
+    ...[-31,0,31].flatMap((x,i) => [-1,27].map((y,j) =>
+      group('Day', [part('Date',0,0,17,16,i===1 && j ? rose : blue,0,5)],x,y,0,100,pop(6+i*9+j*4)))),
+    part('Paper',0,9,121,93,ivory,0,16),
+    part('Cover',0,2,128,119,rose,0,20),
+  ],
+  tasks: [
+    part('Clip',0,-55,54,23,gold,0,9),
+    ...[-25,5,35].flatMap((y,i) => [
+      group('Check', [part('Dot',0,0,17,17,mint)],-29,y,0,100,pop(7+12*i)),
+      part('Line',13,y,46,8,plum,0,4),
+    ]),
+    part('Paper',0,1,96,119,ivory,0,12),
+    part('Board',0,2,112,135,plum,0,16),
+  ],
+  profile: [
+    group('Gold badge', [part('Centre',0,0,25,25,gold),part('Badge',0,0,37,37,ivory)],42,33,0,100,pop(18)),
+    part('Head',0,-20,47,47,ivory),
+    part('Shoulders',0,26,80,36,ivory,0,18),
+    part('Medallion',0,0,130,130,rose),
+    part('Rim',2,4,132,132,plum),
+  ],
+  scissors: [
+    part('Pin',0,0,14,14,gold),
+    ...[-1,1].map(side=>group('Shear',[
+      part('Opening',0,44,26,26,blue),
+      part('Handle',0,44,47,47,ivory),
+      part('Blade',0,-23,15,103,ivory,0,8),
+    ],0,0,tween(...[[0,25],[16,8],[30,25],[43,8],[63,25]].map(([t,a])=>[t,side*a])))),
+    part('Tile',0,0,159,159,blue,0,42),
+  ],
+};
+for (const [name,items] of Object.entries(illustrations)) {
+  const art = group(name,items,[[0,110,104],[32,110,93],[72,110,104]],0,tween([0,-6],[32,6],[72,-6]));
+  const layer = {...animation.layers[0],nm:name,op:72,shapes:[art,shadow]};
+  await writeFile(`public/animations/${name}.json`,JSON.stringify({...animation,op:72,layers:[layer]}));
+}

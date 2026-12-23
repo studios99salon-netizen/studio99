@@ -5,21 +5,7 @@
  */
 export const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
 
-export const DUR = { base: 0.3, slow: 0.45 } as const;
-export const STAGGER = { items: 0.05 } as const;
-
-/** Hidden start states. Each reveal eases back to the element's natural style. */
-export const PRESETS = {
-  /** Default: content and list rows. */
-  fade: { duration: DUR.base },
-  /** Header controls: rise and grow into place. */
-  rise: { transform: 'translateY(8px) scale(0.97)', duration: 0.35 },
-  /** Feature panels: grow from slightly smaller. */
-  grow: { transform: 'scale(0.97)', duration: DUR.slow },
-  /** Rows of tiles: slide in from the side. */
-  slide: { transform: 'translateX(16px)', duration: DUR.base },
-} as const;
-export type Preset = keyof typeof PRESETS;
+export const DUR = { base: 0.3 } as const;
 
 /** One-time reveals start when the element's top reaches 90% of the viewport height. */
 export const ENTER_MARGIN = '0px 0px -10% 0px';

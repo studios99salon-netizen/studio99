@@ -16,7 +16,7 @@ Phones load the live site, so a web deploy reaches the Android app on its next o
 
 Branches:
 - `live` is the default branch and what is deployed. Every push to it deploys, and cloud sessions start from it.
-- Work happens on feature branches (such as `fluid-interactions`). Agents work on their own branch, open a pull request into `live` and merge it.
+- Work happens on feature branches. Agents work on their own branch, open a pull request into `live` and merge it.
 - `main` is no longer used.
 - Every added or removed feature goes live straight away (the owner's decision, 2026-12-10). Once typecheck, build and
   the tests pass, the agent merges its own pull request into `live` without waiting, then checks that the deploy run

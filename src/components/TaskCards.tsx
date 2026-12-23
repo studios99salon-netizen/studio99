@@ -7,7 +7,6 @@ import { taskStatusLabel, taskStatusTone } from '../work-data';
 import Dialog from './Dialog';
 import Icon from './Icon';
 import SwipeRow, { type SwipeAction } from './SwipeRow';
-import { useReveal } from '../motion/useReveal';
 import { TaskCardsSkeleton } from './Skeleton';
 
 const STATUS_ORDER: TaskStatus[] = ['backlog', 'in_progress', 'on_hold', 'done'];
@@ -28,7 +27,6 @@ export default function TaskCards({ tasks, error, onRetry, onStatus, skeletons =
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const rows = useReveal<HTMLUListElement>({ items: true, trigger: 'visible' });
   const openRow = useRef<(() => void) | null>(null);
   const selected = tasks?.find((t) => t.id === selectedId) ?? null;
 
@@ -50,7 +48,7 @@ export default function TaskCards({ tasks, error, onRetry, onStatus, skeletons =
   ] : [];
 
   return <>
-    <ul className="task-list" {...rows}>
+    <ul className="task-list">
       {tasks.map((task) => <SwipeRow key={task.id} actions={swipeActions(task)} openRow={openRow}><button className={`task-row${task.status === 'done' ? ' is-done' : ''}`} onClick={() => { setFailure(null); setSelectedId(task.id); }} aria-haspopup="dialog">
         <span className="grow"><strong>{task.title}</strong>{taskMeta(task) && <span className="meta">{taskMeta(task)}</span>}</span>
         <span className={`pill ${taskStatusTone[task.status]}`}>{taskStatusLabel[task.status]}</span>

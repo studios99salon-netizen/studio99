@@ -27,7 +27,7 @@ export default function Tasks({ preview = false }: { preview?: boolean }) {
   const current = GROUPS.find((g) => g.key === group)!;
   const shown = tasks?.filter((t) => groupOf(t) === group);
 
-  return <><PageHeader title="My tasks" />
+  return <><PageHeader illustration="tasks" title="My tasks" />
     {preview && <p className="page-intro">Sample tasks · preview only.</p>}
     <section className="section" aria-label="Tasks by status">
       <div className="stat-strip" role="group" aria-label="Show tasks">{GROUPS.map((g) => <button key={g.key} type="button" aria-pressed={group === g.key}

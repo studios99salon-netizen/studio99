@@ -105,8 +105,3 @@ export const nearest = (value: number, points: number[]) =>
   points.reduce((best, p) =>
     Math.abs(p - value) < Math.abs(best - value) ? p : best,
   );
-
-export const nearestPoint = (point: Point, points: Point[]) => {
-  const distance = (p: Point) => Math.hypot(p.x - point.x, p.y - point.y);
-  return points.reduce((best, p) => (distance(p) < distance(best) ? p : best));
-};
