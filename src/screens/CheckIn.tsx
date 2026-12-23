@@ -278,14 +278,15 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
       {demo && <p className="demo-identity"><span>{demo.name}</span><span>{demo.start}–{demo.end}</span></p>}
       {setup ? schedule : <>
       <section className="clock-panel" data-state={today ? (finished ? 'done' : record ? 'in' : optedOut ? 'off' : 'out') : undefined} aria-busy={!today && !loadError}>
-        <div className="clock-heading"><div><span className="eyebrow">Now</span><LiveClock timeZone={timeZone} className="clock-now" /></div><p className="clock-date">{dateLabel}</p></div>
+        <p className="clock-date">{dateLabel}</p>
+        <LiveClock timeZone={timeZone} className="clock-now" />
         <p className="clock-caption">
           {!today ? (loadError ? 'Attendance unavailable' : 'Checking attendance…')
             : finished ? <>Day complete<span className="muted">Clocked out at {formatTime(record!.checkedOutAt!, timeZone)} · {formatDuration(record!.workMinutes)} worked</span></>
             : record ? <>Clocked in at {formatTime(record.checkedInAt, timeZone)}<span className="muted">{record.siteName ?? 'Work location'} · clock out when you leave</span></>
             : optedOut && !record ? <>Clocking in from the app is off<span className="muted">You turned off {optedOutWhat} in Privacy, so your manager adds your attendance.</span></>
             : needsScan ? <>Save your face once<span className="muted">Turn your head and blink. This scan also clocks you {record ? 'out' : 'in'}.</span></>
-            : <>Not clocked in yet<span className="muted">{hours ? 'Look at the camera at your work location' : rules ? `Shift ${formatClock(rules.shiftStart)}–${formatClock(rules.shiftEnd)} · clock in at your work location` : 'Take a selfie at your work location to clock in'}</span></>}
+            : <>Not clocked in yet<span className="muted">{hours ? 'Look at the camera at your work location' : rules ? `Shift ${formatClock(rules.shiftStart)}–${formatClock(rules.shiftEnd)} · clock in at your work location` : 'Take a selfie at your work location.'}</span></>}
         </p>
         {record && <DayStatusTags record={record} />}
         {!today || finished ? null
@@ -301,7 +302,7 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
           ? <SelfieReceipt title="Check-in added by your manager" detail={record.siteName ?? 'Work location'} />
           : <SelfieReceipt path={preview ? undefined : `/api/attendance/photo/${record.id}`} title="Check-in saved" detail={preview ? 'Sample attendance' : `${record.siteName ?? 'Work location'} · ${record.distanceM} m away`} />)}
         {!demo && record?.hasCheckoutPhoto && <SelfieReceipt path={preview ? undefined : `/api/attendance/photo/${record.id}?kind=checkout`} title="Check-out saved" detail={preview ? 'Sample attendance' : formatTime(record.checkedOutAt!, timeZone)} />}
-        <div className="attendance-today"><span className="eyebrow">Today</span><TodayTimes record={record} timeZone={timeZone} /></div>
+        {record && <div className="attendance-today"><span className="eyebrow">Today</span><TodayTimes record={record} timeZone={timeZone} /></div>}
         {demo ? <p className="demo-note muted small">Demo only. Face and GPS checks run on this phone without a branch boundary. End demo to erase your scan and times.</p> : <AttendanceLog preview={preview} />}
       </>}
       {capture && <Dialog label={capture.enroll ? 'Face scan' : capture.action === 'out' ? 'Face check to clock out' : 'Face check to clock in'} className="camera-dialog" onClose={cancel} dismissible={!busy}>

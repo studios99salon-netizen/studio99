@@ -6,7 +6,7 @@
 export const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
 
 export const DUR = { base: 0.3, slow: 0.45 } as const;
-export const STAGGER = { chars: 0.02, items: 0.05 } as const;
+export const STAGGER = { items: 0.05 } as const;
 
 /** Hidden start states. Each reveal eases back to the element's natural style. */
 export const PRESETS = {

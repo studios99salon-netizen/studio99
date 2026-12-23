@@ -14,7 +14,6 @@ import WorkspaceIcon from '../components/WorkspaceIcon';
 import { sentLabel, useInbox, useMarkRead } from '../messages-data';
 import { useMyRequests, useMyTasks, useTaskStatus } from '../work-data';
 import FlashText from '../motion/FlashText';
-import HoverStagger from '../motion/HoverStagger';
 import { useReveal } from '../motion/useReveal';
 
 const TILES = [{ key: 'pending', label: 'Pending', tone: 'accent' }, { key: 'approved', label: 'Approved', tone: 'ok' }, { key: 'declined', label: 'Declined', tone: 'bad' }] as const;
@@ -71,7 +70,7 @@ export default function Home({ preview = false }: { preview?: boolean }) {
     </section>}
 
     <section className="section" data-tour="home-requests">
-      <div className="section-heading"><h2><WorkspaceIcon name="history" size={21} /><FlashText text="Requests" trigger="visible" /></h2><Link href={`${prefix}/requests`}><HoverStagger text="See all" /></Link></div>
+      <div className="section-heading"><h2><WorkspaceIcon name="history" size={21} /><FlashText text="Requests" trigger="visible" /></h2><Link href={`${prefix}/requests`}>See all</Link></div>
       {!counts && requests.error ? <div className="empty-card">
         <strong>Requests unavailable</strong>
         <p role="alert">{requests.error.message}</p>
@@ -80,7 +79,7 @@ export default function Home({ preview = false }: { preview?: boolean }) {
     </section>
 
     <section className="section">
-      <div className="section-heading"><h2><WorkspaceIcon name="clipboard" size={21} /><FlashText text="Open tasks" trigger="visible" /></h2><Link href={`${prefix}/tasks`}><HoverStagger text="See all" /></Link></div>
+      <div className="section-heading"><h2><WorkspaceIcon name="clipboard" size={21} /><FlashText text="Open tasks" trigger="visible" /></h2><Link href={`${prefix}/tasks`}>See all</Link></div>
       <TaskCards tasks={openTasks} error={tasks.error} onRetry={() => void tasks.mutate()} onStatus={preview ? undefined : setStatus} skeletons={2} emptyText="You’re all caught up." />
     </section>
   </div>;

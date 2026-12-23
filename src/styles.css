@@ -126,10 +126,6 @@ time,.num { font-variant-numeric: tabular-nums; }
 
 /* Motion engine (src/motion). The head script sets .motion-boot so animated elements never paint before their start state. */
 .motion-boot [data-motion] { visibility: hidden; }
-/* Rolling hover labels: each letter slides inside its own mask. */
-.hover-stagger { display: inline-flex; }
-.hs-char { display: inline-block; overflow: hidden; vertical-align: top; }
-.hs-char > span { display: inline-block; }
 
 /* Shell: one reading column and a floating white pill dock. */
 .app,.app-surface { min-height: 100dvh; }
@@ -335,9 +331,6 @@ time,.num { font-variant-numeric: tabular-nums; }
 .attendance-intro-skeletons { flex: 1; display: grid; grid-template-rows: repeat(3, minmax(76px, 1fr)); }
 .attendance-intro-skeleton { display: grid; align-content: center; gap: 12px; padding: 18px 0; border-top: 1px solid var(--line); }
 .clock-panel { container-type: inline-size; }
-.clock-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
-.clock-now { display: block; font-size: clamp(2.75rem, 12vw, 4.5rem); font-size: clamp(2.75rem, 16cqi, 4.5rem); line-height: .9; font-weight: 400; letter-spacing: -.065em; font-variant-numeric: tabular-nums; margin: 12px 0 0 -.04em; }
-.clock-date { margin: 0 0 3px; text-align: right; color: var(--panel-muted, var(--muted)); font-size: .875rem; }
 .clock-caption { margin-top: 22px; font-size: 1.25rem; line-height: 1.2; letter-spacing: -.025em; font-weight: 500; }
 .clock-caption .muted { display: block; margin-top: 6px; color: var(--panel-muted); font-size: .8125rem; line-height: 1.4; letter-spacing: 0; font-weight: 400; }
 .clock-panel > .btn { margin-top: 22px; }
@@ -369,15 +362,6 @@ time,.num { font-variant-numeric: tabular-nums; }
 .month-select select { appearance: none; -webkit-appearance: none; width: auto; max-width: 100%; min-height: var(--hit); padding: 6px 30px 6px 14px; border: 1px solid var(--line-strong); border-radius: var(--pill); background: transparent; color: var(--text); font-size: .75rem; font-weight: 500; box-shadow: none; }
 .month-select svg { position: absolute; right: 11px; pointer-events: none; color: var(--muted); }
 /* The log is pure editorial: hairlines only, no card. */
-.log-table-wrap { min-width: 0; overflow-x: auto; border-top: 1px solid var(--accent); }
-.log-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.log-table th { text-align: left; color: var(--muted); font-size: .75rem; font-weight: 500; letter-spacing: .01em; padding: 10px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-.log-table td { padding: 14px 10px; font-size: .875rem; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: top; }
-.log-table th:first-child,.log-table td:first-child { padding-left: 0; }
-.log-table th:last-child,.log-table td:last-child { padding-right: 0; text-align: right; }
-.log-table td:first-child { font-weight: 500; letter-spacing: -.01em; }
-.log-table tbody tr { transition: background-color 160ms var(--ease); }
-.log-table .dash { color: var(--faint); }
 .empty-cell { text-align: left !important; white-space: normal !important; padding: 20px 0 !important; color: var(--muted); font-weight: 400 !important; }
 .empty-cell strong { display: block; color: var(--text); font-weight: 500; }
 .sample-caption { font-size: .75rem; color: var(--muted); margin-top: 12px; }
@@ -772,7 +756,6 @@ textarea { display: block; min-height: 96px; resize: vertical; line-height: 1.45
   .stat-strip > a,.stat-strip > button { padding-inline: 14px; }
   .stat-strip > :first-child { padding-left: 0; }
   .stat-strip strong { font-size: 2.125rem; }
-  .log-table th,.log-table td { padding-inline: 6px; font-size: .8125rem; }
   .stats.four { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .stats.four .stat:nth-child(3) { border-left: 0; padding-left: 0; }
   .stats.four .stat:nth-child(n+3) { border-top: 1px solid var(--line); }
@@ -797,19 +780,19 @@ textarea { display: block; min-height: 96px; resize: vertical; line-height: 1.45
 .btn:active:not(:disabled) { transition-duration: 160ms, 160ms, 160ms, 80ms; }
 
 @keyframes row-in { from { opacity: 0; transform: translate3d(0, 12px, 0); } }
-:is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.today-times,.system-grid) > * { animation: row-in 420ms var(--ease) backwards; }
-.log-table tbody tr,.employee-table tbody tr { animation: fade 280ms ease-out backwards; }
-:is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.today-times,.system-grid,.log-table tbody,.employee-table tbody) > :nth-child(2) { animation-delay: 40ms; }
-:is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.today-times,.system-grid,.log-table tbody,.employee-table tbody) > :nth-child(3) { animation-delay: 80ms; }
-:is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.today-times,.system-grid,.log-table tbody,.employee-table tbody) > :nth-child(4) { animation-delay: 120ms; }
-:is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.today-times,.system-grid,.log-table tbody,.employee-table tbody) > :nth-child(5) { animation-delay: 160ms; }
-:is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.today-times,.system-grid,.log-table tbody,.employee-table tbody) > :nth-child(6) { animation-delay: 200ms; }
-:is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.today-times,.system-grid,.log-table tbody,.employee-table tbody) > :nth-child(n+7) { animation-delay: 240ms; }
+:is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.system-grid) > * { animation: row-in 420ms var(--ease) backwards; }
+.employee-table tbody tr { animation: fade 280ms ease-out backwards; }
+:is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.system-grid,.employee-table tbody) > :nth-child(2) { animation-delay: 40ms; }
+:is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.system-grid,.employee-table tbody) > :nth-child(3) { animation-delay: 80ms; }
+:is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.system-grid,.employee-table tbody) > :nth-child(4) { animation-delay: 120ms; }
+:is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.system-grid,.employee-table tbody) > :nth-child(5) { animation-delay: 160ms; }
+:is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.system-grid,.employee-table tbody) > :nth-child(6) { animation-delay: 200ms; }
+:is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.system-grid,.employee-table tbody) > :nth-child(n+7) { animation-delay: 240ms; }
 .empty-card,.error,.notice { animation: row-in 320ms var(--ease) backwards; }
 
 /* Budget phones (data-perf="lite", src/adaptive/device-profile.ts): same moves, cheaper paint. */
 :root[data-perf="lite"] .dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
-:root[data-perf="lite"] :is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.today-times,.system-grid) > * { animation-name: fade; animation-duration: 240ms; }
+:root[data-perf="lite"] :is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.system-grid) > * { animation-name: fade; animation-duration: 240ms; }
 
 /* Phones on their side: little height, so the dock and headers get compact and the column keeps the space. */
 @media (orientation: landscape) and (max-height: 500px) {
@@ -1106,7 +1089,7 @@ input:focus, select:focus, textarea:focus { border-color: #111110; background: v
 
 /* Arrivals: shorter and closer than before, on the one curve. */
 @keyframes row-in { from { opacity: 0; transform: translate3d(0, 6px, 0); } }
-:is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.today-times,.system-grid) > *, .message-cards li, .empty-card, .error, .notice { animation-duration: 260ms; }
+:is(.request-list,.device-list,.info-list,.goal-list,.list,.settings-list,.stats,.pay-figures,.system-grid) > *, .message-cards li, .empty-card, .error, .notice { animation-duration: 260ms; }
 
 /* Guided tour: a soft scrim with a spotlight cut around one part of the screen, and an off-white card beside it. */
 .tour { position: fixed; inset: 0; z-index: 1000; }
@@ -1183,7 +1166,6 @@ b, strong { font-weight: 500; }
 .content .attendance-today, .content .attendance-log { margin-top: 12px; padding: 16px; border-top: 0; border-radius: var(--r); background: var(--pane); box-shadow: inset 0 0 0 1px var(--pane-rim); }
 .content .attendance-today .today-times { margin: 10px 0 0; }
 .content .attendance-log > .section-heading { margin-bottom: 8px; }
-.log-table-wrap { border-top: 0; }
 .content .empty-card:not(:is(.section, .card, .attendance-log, .attendance-today, .dialog, .admin-columns > section, .work-locations, .request-list, .cb-pane) .empty-card),
 .content .request-list:not(:is(.section, .card, .admin-columns > section) .request-list) { margin-top: 12px; padding: 16px; border-radius: var(--r); background: var(--pane); box-shadow: inset 0 0 0 1px var(--pane-rim); }
 
@@ -1219,7 +1201,7 @@ a.text-button::after, .section-heading > a::after, a.link-arrow::after { content
 /* ── The quiet layer, part two: team management (/admin) and the dashboard's shared sections ── */
 
 /* Labels under figures and table headings are plain 13px grey text; no coloured dots (the label carries the meaning). */
-.stat span, .content .stat-strip span, .today-times dt, .log-table th, .employee-table thead th { font-size: .8125rem; font-weight: 420; letter-spacing: 0; }
+.stat span, .content .stat-strip span, .today-times dt, .employee-table thead th { font-size: .8125rem; font-weight: 420; letter-spacing: 0; }
 .stat span::before { display: none; }
 
 /* Sub-navigation: quiet grey text, the current section in ink at 7%. No outlined pills. */
@@ -1309,9 +1291,6 @@ a.text-button::after, .section-heading > a::after, a.link-arrow::after { content
 .attendance-page .page-header h1 { font-size: clamp(1.625rem, 8.8vw, 2.25rem); }
 .demo-identity { margin-bottom: 14px; font-size: .875rem; overflow-wrap: anywhere; }
 .demo-note { margin: 18px 2px 0; line-height: 1.55; text-wrap: pretty; }
-.clock-heading { gap: 10px; flex-wrap: wrap; }
-.clock-date { text-wrap: balance; font-variant-numeric: tabular-nums; }
-.clock-now { white-space: nowrap; }
 .clock-panel > .btn { padding-inline: 12px; }
 .clock-panel > .btn svg { flex-shrink: 0; }
 .attendance-page > .section-heading { margin: 10px 0 0; flex-wrap: wrap; }
@@ -1348,10 +1327,6 @@ a.text-button::after, .section-heading > a::after, a.link-arrow::after { content
 }
 
 .attendance-log { container-type: inline-size; }
-@container (max-width: 17rem) {
-  .log-table :is(td,th) { padding-inline: 4px; font-size: .75rem; }
-  .log-table td:first-child { white-space: normal; }
-}
 .onboard-body .text-link { display: inline; text-align: left; }
 
 /*
@@ -1369,7 +1344,6 @@ a.text-button::after, .section-heading > a::after, a.link-arrow::after { content
 .content :is(.section, .admin-columns > section) > .section-heading:first-child:has(> :is(a, .text-button)) { margin-bottom: 4px; }
 .content .section.home-messages { padding-bottom: 4px; }
 .content .profile-edit.text-button { padding-inline: 0; }
-.content .attendance-log .log-table tbody tr:last-child td { padding-bottom: 0; border-bottom: 0; }
 
 /* Pay figures: two to a row, so an amount and its minus sign stay on one line at larger text sizes. */
 .content .pay-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1460,3 +1434,51 @@ a.text-button::after, .section-heading > a::after, a.link-arrow::after { content
 .content .stat-strip > button:not(.is-picked) strong { opacity: 1; }
 .content .stat-strip > button:not(.accent,.ok,.bad,.is-picked) strong { color: var(--faint); }
 .content .section-heading > a { min-height: var(--hit); display: inline-flex; align-items: center; }
+
+/* Keep the clock, status and action on one axis at every text size. */
+.attendance-page .clock-panel { text-align: center; padding-block: 24px 16px; overflow-wrap: anywhere; }
+.attendance-page .clock-panel[data-state="out"] {
+  --panel-ink: var(--text);
+  --panel-muted: var(--muted);
+  --panel-line: var(--line);
+  background: var(--pane);
+  box-shadow: inset 0 0 0 1px var(--pane-rim);
+}
+.clock-date { color: var(--panel-muted); font-size: .9375rem; }
+.clock-now { display: block; margin-top: 6px; font-size: min(3.75rem, 22cqi); line-height: 1.05; font-weight: 420; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.clock-panel .clock-caption { margin-top: 16px; font-size: 1.0625rem; text-wrap: balance; }
+.clock-panel .status-tags { justify-content: center; }
+.clock-panel .btn { white-space: normal; height: auto; }
+.shift-list { list-style: none; margin: 0; padding: 0; font-variant-numeric: tabular-nums; }
+.shift-list li { padding-block: 14px; overflow-wrap: anywhere; }
+.shift-list li + li { border-top: 1px solid var(--line); }
+.shift-list li:first-child { padding-top: 4px; }
+.shift-list li:last-child { padding-bottom: 0; }
+.shift-summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: .9375rem; font-weight: 500; }
+.shift-list p { margin-top: 3px; }
+.shift-placeholder { display: block; height: 3rem; margin-top: 12px; }
+.attendance-today, .task-list, .settings-list, .tab.active { container-type: inline-size; }
+@container (max-width: 19rem) {
+  .task-row { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .attendance-today .today-times { grid-template-columns: 1fr; gap: 8px; }
+  .attendance-today .today-times > div { padding-inline: 0; border: none; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px; }
+}
+@container (max-width: 7rem) {
+  .tab.active .tab-icon { display: none; }
+}
+.content .settings-list .setting-value { white-space: normal; overflow-wrap: anywhere; overflow: visible; }
+.content .settings-list > :has(.setting-value) { flex-wrap: wrap; gap: 6px 10px; }
+.content .settings-list > :has(.setting-value) .setting-value { margin-left: auto; }
+.content .pay-figures { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); }
+.content .pay-figures dd { white-space: normal; overflow-wrap: anywhere; }
+
+/* Reserve a solid strip behind the dock so rows cannot peek through its edges. */
+:root:not([data-keyboard]) .app-surface:has(> .tabbar)::after {
+  content: '';
+  position: fixed;
+  z-index: 19;
+  inset: auto 0 0;
+  height: calc(var(--dock-height, 60px) + 16px + var(--safe-bottom));
+  background: var(--bg);
+  pointer-events: none;
+}
