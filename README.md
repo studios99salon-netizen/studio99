@@ -185,7 +185,7 @@ The Worker serves `out/` and handles `/api/*` before static assets. Keep generat
 
 On iPhone, open the deployed HTTPS site in Safari and use **Share → Add to Home Screen**.
 
-For Android, set `NEXT_PUBLIC_API_BASE` in `.env.android` to the deployed HTTPS Worker URL, then run `npm run build:android`. This builds the Next export and syncs it into Capacitor from `out/`, without a localhost development-server URL or web service worker. It needs Java 21 and the Android SDK to produce the APK:
+The Android app opens the live site, so the APK holds no web pages, only the “No connection” page in `android/shell`. `npm run build:android` prepares the project. It needs Java 21 and the Android SDK to produce the APK:
 
 ```bash
 cd android

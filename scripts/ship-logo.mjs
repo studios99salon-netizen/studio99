@@ -54,7 +54,7 @@ if (dry) { console.log(`Dry run: ${LIVE} is ready at ${git(LIVE, 'rev-parse', '-
 
 // 3. Web first, then the Android release (which reuses that web build).
 run('npm', ['run', 'deploy'], LIVE);
-run('node', ['scripts/release-android.mjs', '--skip-web', '--note', note], LIVE);
+run('node', ['scripts/release-android.mjs', '--note', note], LIVE);
 const version = JSON.parse(readFileSync(join(LIVE, 'app-releases/android.json'), 'utf8'));
 run('git', ['add', '--', ...RELEASE], LIVE);
 run('git', ['commit', '-q', '-m', `Release Android ${version.version} (build ${version.build})`], LIVE);

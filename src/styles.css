@@ -1403,3 +1403,7 @@ a.text-button::after, .section-heading > a::after, a.link-arrow::after { content
 .content .stats.four.code-stats > .code-stat { padding: 16px; text-align: left; }
 .code-stat[aria-pressed="true"] { background: var(--soft); }
 .code-search { display: block; margin: 12px 0; }
+
+/* The Android app behaves like an app, not a web page: labels and icons don't select on a long press. */
+:root[data-native] body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+:root[data-native] :is(input, textarea, .code-digits.large, .message-body, [contenteditable]) { -webkit-user-select: text; user-select: text; }

@@ -140,7 +140,6 @@ Web changes reach phones with `npm run deploy` on their next open. Native change
 ```sh
 npm run release:android -- --note "What changed"            # phones show an Update prompt on next open
 npm run release:android -- --required --note "..."          # older versions are blocked until they update
-npm run release:android -- --skip-web --note "..."          # native-only change, faster
 ```
 
 The APK and `android.json` go to R2 (`studio99-selfies/app-releases/`) and are served at `/api/app/android`; no deploy is needed. Every release must be signed with `android/signing/studio99.keystore` (git-ignored): keep a backup of it, because without it installed phones can never update again.

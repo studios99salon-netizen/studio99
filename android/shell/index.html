@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Studio99</title>
+<style>
+  :root { color-scheme: light; font-family: system-ui, Roboto, sans-serif; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; background: #F4F3EF; color: #111110; text-align: center; -webkit-user-select: none; user-select: none; }
+  main { padding: 32px 24px; max-width: 360px; }
+  h1 { font-size: 2.25rem; font-weight: 500; margin: 0 0 12px; letter-spacing: -.035em; }
+  p { margin: 0 0 32px; color: #5E5E5E; line-height: 1.5; }
+  a { display: block; padding: 16px; border-radius: 999px; background: #111110; color: #FCFCFB; font-weight: 500; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+</style>
+</head>
+<body>
+<main>
+  <h1>No connection</h1>
+  <p>Studio99 needs the internet. Check your Wi-Fi or mobile data. It opens by itself once you are back online.</p>
+  <a href="https://dashboard.salon99.studio/">Try again</a>
+</main>
+<script>window.addEventListener('online', function () { location.replace('https://dashboard.salon99.studio/'); });</script>
+</body>
+</html>
