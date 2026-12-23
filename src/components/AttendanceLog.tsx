@@ -43,7 +43,7 @@ export default function AttendanceLog({ preview = false }: { preview?: boolean }
     ? previewAttendance.filter((r) => r.date.startsWith(month))
     : data?.records.map((r) => ({ tags: logTags(r), id: r.id, date: r.date, clockIn: clock(r.checkedInAt, data.timezone), clockOut: r.checkedOutAt ? clock(r.checkedOutAt, data.timezone) : '—', workHours: formatDuration(r.workMinutes) }));
   return <section className="attendance-log">
-    <div className="section-heading"><FlashText as="h2" text="Attendance log" trigger="visible" />
+    <div className="section-heading"><FlashText as="h2" text="Attendance log" />
       <label className="month-select"><span className="sr-only">Attendance month</span><select value={month} onChange={(e) => setMonth(e.target.value)}>{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select><Icon name="chevronDown" size={14} /></label>
     </div>
     {error ? <div className="card"><p className="error" role="alert">{error.message}</p><button className="btn secondary" onClick={() => void mutate()}>Try again</button></div> : <div className="log-table-wrap" aria-busy={!rows}><table className="log-table"><thead><tr><th scope="col">Date</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Worked</th></tr></thead><tbody>

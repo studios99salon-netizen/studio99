@@ -80,14 +80,14 @@ Motion confirms that something happened.
   - In the app it is `EASE` from [motion/tokens.ts](../../../src/motion/tokens.ts).
 - **Short durations.**
   - Dashboard: `DUR.fast` 0.16s (hover and menus), `DUR.base` 0.26s (arrivals), `DUR.draw` 0.6s (charts drawing).
-  - App: `DUR.base` 0.3s and `DUR.slow` 0.45s.
-  - Longer moments come from staggering, never from a slow tween. Use `step(i)` (0.03s apart, capped at 6) in the dashboard and `STAGGER` in the app.
+  - App: `DUR.base` 0.2s, with no delays and no staggers. A block or list arrives as one piece; staggered rows made tab switches drop frames on real phones.
+  - Dashboard: longer moments come from staggering, never from a slow tween. Use `step(i)` (0.03s apart, capped at 6).
 - **Opacity and transform only.** No blur, filter, width, height or colour tweens on large areas. Entrances are a fade with at most an 8px rise or a 0.97 scale.
 - **Headings fade.** Text doesn't slide or rise: use `RiseTitle` in the dashboard, and `PageHeader` / `FlashText` / `useReveal` in the app.
 - **Page changes crossfade** under a still header and dock, using React's `<ViewTransition key={pathname} enter="dash-in" exit="dash-out" default="none">` in [Shell.tsx](../../../src/screens/dashboard/Shell.tsx). The CSS is at the end of [corbel.css](../../../src/screens/dashboard/corbel.css): the old page leaves in 120ms and the new one arrives in 260ms with a 6px rise.
 - **Native scrolling.** No scroll hijacking and no scroll-driven animation.
 - **Reduced motion is respected everywhere.** The shared pieces already handle it; any new keyframes need a `prefers-reduced-motion` rule.
-- **Budget phones** (`data-perf="lite"`) get the same motion with shorter staggers.
+- **Budget phones** (`data-perf="lite"`) get the same motion without backdrop blur.
 - **Imports.**
   - Import motion components as `import * as m from 'motion/react-m'`, never `motion` or `m` from `motion/react`, which pulls the whole feature set into startup JavaScript.
   - Reveals in `src/motion` use the Web Animations API. Don't add an animation library.
@@ -145,7 +145,7 @@ The old `--brand-blue*`, `--accent` and `--primary` names are re-pointed to ink 
   - Actions: `cb-btn`, `cb-btn-ink`, `cb-link`.
   - Floating pieces: `cb-tip`, `cb-dock-btn`.
 - **App pieces:**
-  - Headings and reveals: `PageHeader`, `FlashText`, `HoverStagger`, `useReveal` (in `src/motion`).
+  - Headings and reveals: `PageHeader`, `FlashText`, `useReveal` (in `src/motion`).
   - Content and dialogs: `Dialog`, `TaskCards`, `Skeleton`.
   - Shared classes in styles.css: `.btn`, `.pill`, `.stat-strip`, `.empty-card`, `.section-heading`.
 - **Page shell:** [Shell.tsx](../../../src/screens/dashboard/Shell.tsx) holds the dock, the view transition and the `Canvas` wrapper. The `.cb` wrapper is what turns a page into the dashboard look.

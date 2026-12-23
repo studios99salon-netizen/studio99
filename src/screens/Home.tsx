@@ -13,7 +13,6 @@ import Icon from '../components/Icon';
 import { sentLabel, useInbox, useMarkRead } from '../messages-data';
 import { useMyRequests, useMyTasks, useTaskStatus } from '../work-data';
 import FlashText from '../motion/FlashText';
-import HoverStagger from '../motion/HoverStagger';
 import { useReveal } from '../motion/useReveal';
 
 const TILES = [{ key: 'pending', label: 'Pending', tone: 'accent' }, { key: 'approved', label: 'Approved', tone: 'ok' }, { key: 'declined', label: 'Declined', tone: 'bad' }] as const;
@@ -44,8 +43,8 @@ export default function Home({ preview = false }: { preview?: boolean }) {
   const today = preview ? '2026-01-26' : todayLocal();
   const firstName = user?.name.split(' ')[0] ?? '';
   const initials = user?.name.split(' ').map((part) => part[0]).slice(0, 2).join('');
-  const actions = useReveal({ preset: 'rise', items: true, delay: 0.2 });
-  const tiles = useReveal({ preset: 'slide', items: true, trigger: 'visible', stagger: 0.12 });
+  const actions = useReveal<HTMLDivElement>({ preset: 'rise' });
+  const tiles = useReveal<HTMLDivElement>();
 
   return <div className="home-page">
     <header className="home-top">
@@ -67,7 +66,7 @@ export default function Home({ preview = false }: { preview?: boolean }) {
     </section>}
 
     <section className="section" data-tour="home-requests">
-      <div className="section-heading"><FlashText as="h2" text="Requests" trigger="visible" /><Link href={`${prefix}/requests`}><HoverStagger text="See all" /></Link></div>
+      <div className="section-heading"><FlashText as="h2" text="Requests" /><Link href={`${prefix}/requests`}>See all</Link></div>
       {!counts && requests.error ? <div className="empty-card">
         <strong>Requests unavailable</strong>
         <p role="alert">{requests.error.message}</p>
@@ -76,7 +75,7 @@ export default function Home({ preview = false }: { preview?: boolean }) {
     </section>
 
     <section className="section">
-      <div className="section-heading"><FlashText as="h2" text="Open tasks" trigger="visible" /><Link href={`${prefix}/tasks`}><HoverStagger text="See all" /></Link></div>
+      <div className="section-heading"><FlashText as="h2" text="Open tasks" /><Link href={`${prefix}/tasks`}>See all</Link></div>
       <TaskCards tasks={openTasks} error={tasks.error} onRetry={() => void tasks.mutate()} onStatus={preview ? undefined : setStatus} skeletons={2} emptyText="Nothing open. New tasks from your admin will show here." />
     </section>
   </div>;

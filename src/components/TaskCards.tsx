@@ -28,7 +28,7 @@ export default function TaskCards({ tasks, error, onRetry, onStatus, skeletons =
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const rows = useReveal<HTMLUListElement>({ items: true, trigger: 'visible' });
+  const rows = useReveal<HTMLUListElement>();
   const openRow = useRef<(() => void) | null>(null);
   const selected = tasks?.find((t) => t.id === selectedId) ?? null;
 
