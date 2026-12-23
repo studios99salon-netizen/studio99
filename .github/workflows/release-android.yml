@@ -43,6 +43,9 @@ jobs:
           java-version: 21
           cache: gradle
       - uses: android-actions/setup-android@v3
+        with:
+          # The default also asks for `tools`, which Google has removed.
+          packages: platform-tools
       - run: npm ci --no-audit --no-fund
 
       # Every release must be signed with the key the installed app was signed with, or phones refuse the update.
