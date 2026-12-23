@@ -692,7 +692,7 @@ describe('employee codes', () => {
     expect((await enter(code)).status).toBe(429); // even the right code, so a guesser learns nothing
     expect((await enter(code, '198.51.100.7')).status).toBe(200);
     const at = Math.floor(Date.now() / 1000) - 3600;
-    for (let i = 0; i < 95; i++) await db().login_failures.insertOne({ email: 'code:all', at });
+    await db().login_failures.insertMany(Array.from({ length: 95 }, () => ({ email: 'code:all', at })));
     expect((await enter(code, '198.51.100.7')).status).toBe(429);
     expect((await list(owner)).wrongCodes.today).toBe(100);
     expect((await call('/api/admin/codes/resume', { method: 'POST' }, owner)).status).toBe(200);
