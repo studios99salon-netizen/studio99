@@ -36,4 +36,5 @@ const codes = await Promise.all(GROUPS.map((group, i) => new Promise((resolve) =
     resolve(code ?? 1);
   });
 })));
-process.exit(codes.some((c) => c !== 0) ? 1 : 0);
+// Not process.exit(): on GitHub that cuts off output still being written, hiding the failure.
+process.exitCode = codes.some((c) => c !== 0) ? 1 : 0;
