@@ -75,17 +75,17 @@ People who hit a limit see “Too many requests… wait a minute”. Raise a lim
 
 ### CPU time and the Workers plan
 
-Each API request opens its own connection to Atlas, which costs roughly 70–170 ms of CPU. The Workers **free** plan allows 10 ms per request and only tolerates more in bursts: on 2026-12-03 it stopped 24 requests with `Worker exceeded CPU time limit` (`outcome: "exceededCpu"` in Workers Logs). The account should be on **Workers Paid**, where a request may use up to 30 s. Once it is, `limits.cpu_ms` in `wrangler.jsonc` caps a runaway request (free accounts reject that setting).
+Reads and single writes go to Neon as one HTTPS request each, with no database connection to set up. A write that is recorded in history opens a short connection for its transaction. On Atlas every request opened a connection, at 70–170 ms of CPU; measure again after the move. The Workers **free** plan allows 10 ms per request, so the account should still be on **Workers Paid**. Once it is, `limits.cpu_ms` in `wrangler.jsonc` caps a runaway request (free accounts reject that setting).
 
 To see CPU per route, filter Workers Logs (Observability) for the Worker and sort by CPU time, or look for `outcome` other than `ok`.
 
 ## Backups and restore
 
-The database is MongoDB Atlas (cluster `studio99`, database `studio99`). The Worker runs next to it in AWS Mumbai (`placement` in `wrangler.jsonc`) and opens one connection per request, closed when the request ends (`worker/mongo.ts`). Only the client demo runs in a Durable Object. Local development uses `studio99_dev`, tests use `studio99_test`, and the sandbox uses `studio99_sandbox`. All of them live on the same cluster. The connection string is the `MONGODB_URI` secret, set in production with `npx wrangler secret put MONGODB_URI` and kept locally in the gitignored `.dev.vars`.
+The database is Neon Postgres (project `wispy-voice-24455139`, AWS Singapore). The live data is the `studio99` schema on the `main` branch. The separate `dev` branch holds `studio99_dev` (local development), `studio99_sandbox`, and the `studio99_…_test` schemas that tests empty. The Worker runs next to it (`placement` in `wrangler.jsonc`), and `worker/mongo.ts` turns the app's queries into SQL. The connection string is the `DATABASE_URL` secret, set in production with `npx wrangler secret put DATABASE_URL`; the gitignored `.dev.vars` holds the `dev` branch's.
 
-### 1. Atlas snapshots
+### 1. Neon history
 
-Paid Atlas clusters (M10 and up) keep automatic snapshots with point-in-time restore. The free M0 tier does not, so on M0 the file backups below are the only copy you control.
+Neon can put a branch back to an earlier moment (Neon console → Backup & Restore). How far back depends on the plan, so check it there and keep the file backups below as well.
 
 ### 2. Nightly backups in R2
 
@@ -104,16 +104,17 @@ The files are also listed in the Cloudflare dashboard → R2 → `studio99-selfi
 
 ```sh
 npm run db:backup                                   # live → backups/studio99-<time>.json
-npm run db:restore-check -- backups/<file>.json     # loads it into a throwaway database, checks it, drops it
+npm run db:restore-check -- backups/<file>.json     # loads it into a throwaway schema, checks it, drops it
 ```
 
 Backups hold personal data (names, emails, locations). Keep them private; `backups/` is git-ignored. Run one before every deploy that changes how data is stored, and weekly.
 
-To restore, load the file into a new database, check it, then point the Worker at it:
+To restore, load the file into a new schema, check it, then point the Worker at it:
 
 ```sh
 npm run db:restore-check -- backups/<file>.json --into studio99_restored
-# set "MONGODB_DB": "studio99_restored" in wrangler.jsonc, then npm run deploy
+# add DATABASE_URL=<main branch> in front to restore on the live branch
+# then set "DATABASE_SCHEMA": "studio99_restored" in wrangler.jsonc and merge it into live
 ```
 
 Selfies live in the R2 bucket `studio99-selfies` and are not part of these backups. Records keep working if a photo is missing; the photo just shows as unavailable.
@@ -122,12 +123,25 @@ Selfies live in the R2 bucket `studio99-selfies` and are not part of these backu
 
 Most changes can be undone in the app from the **Activity log**, which shows the before and after values and who made the change. Attendance times are fixed with **Correct** (a reason is required and kept).
 
+## Moving live from Atlas to Neon
+
+Until this is done, live runs on Atlas. The previous Worker keeps reading Atlas, so rolling back returns to it, but anything saved on Neon in the meantime is not there. Keep the app closed until the checks pass.
+
+1. Pick a quiet time. Team management → App control → **Under maintenance**, so nobody clocks in during the copy. Admins must not change anything either.
+2. Copy and compare every record. Atlas is only read, and a backup file is written first:
+   `MONGODB_URI=<live> npm run db:copy-from-mongo -- --remote --target-url <Neon main branch URL>`
+3. `npx wrangler secret put DATABASE_URL` with the `main` branch's pooled URL. The live Worker ignores it.
+4. Merge the pull request. Deploy checks the database and puts the previous version back if it doesn't answer.
+5. Sign in, open attendance, invoices and history, then set App control back to **Open**. The closed state was copied too.
+
+To go back: run the **Roll back** workflow. Keep the Atlas cluster until Neon has run for a few weeks.
+
 ## Deploying
 
 Merging into `live` on GitHub deploys automatically (`.github/workflows/deploy.yml`), and so does **Run workflow** on the Deploy action. See [cloud.md](cloud.md). To deploy from a machine instead:
 
 ```sh
-npm test                                       # API, engine and performance tests (uses studio99_test on Atlas)
+npm run test:parallel && npm run test:performance   # database tests in groups, then the rest
 npm run db:backup
 npm run deploy
 curl "https://dashboard.salon99.studio/api/health?deep"
@@ -144,4 +158,4 @@ npm run release:android -- --required --note "..."          # older versions are
 
 The APK and `android.json` go to R2 (`studio99-selfies/app-releases/`) and are served at `/api/app/android`; no deploy is needed. Every release must be signed with `android/signing/studio99.keystore` (git-ignored): keep a backup of it, because without it installed phones can never update again.
 
-MongoDB has no schema migrations: new fields are added by the code that writes them, and indexes are created when the Durable Object connects. Keep changes additive so the previous Worker version keeps working until the new one is live. Roll back with the **Roll back** workflow (see Remote control) or `npx wrangler rollback`.
+Records are stored as JSON, so new fields are added by the code that writes them. Missing tables and indexes are created on the Worker's first query. Keep changes additive so the previous Worker version keeps working until the new one is live. Roll back with the **Roll back** workflow (see Remote control) or `npx wrangler rollback`.

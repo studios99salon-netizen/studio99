@@ -1,5 +1,5 @@
-# Checks every push and pull request. The Atlas tests run only on pull requests into `live` (and on demand),
-# because the full suite takes about 20 minutes; they need the MONGODB_URI_TEST secret (see docs/cloud.md).
+# Checks every push and pull request. The database tests run only on pull requests into `live` (and on demand).
+# They use Neon's dev branch and need the DATABASE_URL_TEST secret (see docs/cloud.md).
 name: CI
 
 on:
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       tests:
-        description: Also run the Atlas test suite (about 20 minutes)
+        description: Also run the database test suite
         type: boolean
         default: true
 
@@ -37,15 +37,14 @@ jobs:
   test:
     if: (github.event_name == 'pull_request' && github.base_ref == 'live') || (github.event_name == 'workflow_dispatch' && inputs.tests)
     runs-on: ubuntu-latest
-    # Cross-region database requests can take the full serial suite past 75 minutes.
-    timeout-minutes: 120
-    # Every run empties the one shared studio99_test database before each test, so two runs at once (two pull
-    # requests) delete each other's data and fail at random. Queue them instead.
+    timeout-minutes: 60
+    # The test groups run at the same time, each in its own schema, but every run uses the same schemas
+    # (scripts/test-parallel.mjs). Two runs at once would delete each other's data, so queue them.
     concurrency:
-      group: atlas-test-database
+      group: neon-test-database
       cancel-in-progress: false
     env:
-      MONGODB_URI: ${{ secrets.MONGODB_URI_TEST }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL_TEST }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -53,9 +52,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Atlas tests (studio99_test database)
-        if: env.MONGODB_URI != ''
-        run: npm test
+      - name: Neon Postgres tests (throwaway schemas on the dev branch)
+        if: env.DATABASE_URL != ''
+        run: npm run test:parallel -- --prefix ci && npm run test:performance
       - name: No test database configured
-        if: env.MONGODB_URI == ''
-        run: echo "::warning::MONGODB_URI_TEST is not set, so the Atlas tests were skipped. See docs/cloud.md."
+        if: env.DATABASE_URL == ''
+        run: echo "::warning::DATABASE_URL_TEST is not set, so the database tests were skipped. See docs/cloud.md."

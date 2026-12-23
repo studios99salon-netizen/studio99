@@ -1,4 +1,4 @@
-// Test helpers for the MongoDB test database (studio99_test on the Atlas cluster).
+// Test helpers for the test database (a throwaway schema on Neon's dev branch; see vitest.config.ts).
 import { env } from 'cloudflare:test';
 import { database, newUser } from '../worker/db';
 import { AUTO, withDatabase } from '../worker/mongo';

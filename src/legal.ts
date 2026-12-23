@@ -69,7 +69,7 @@ export function legalText(doc: LegalDoc, ctx: LegalContext): LegalText {
         ] },
         { heading: 'Who can see it', body: [
           'You see your own records. Branch managers see the people in their branches. Admins see everyone, including the history of changes.',
-          'Your data is never sold or used for advertising. It is stored with the studio’s service providers, Cloudflare (app and photos) and MongoDB Atlas (database, in Mumbai), who process it only for the studio. It is shared with others only when the law requires, for example with labour, tax or police authorities.',
+          'Your data is never sold or used for advertising. It is stored with the studio’s service providers, Cloudflare (app and photos) and Neon (database, in Singapore), who process it only for the studio. It is shared with others only when the law requires, for example with labour, tax or police authorities.',
         ] },
         { heading: 'How long it is kept', body: [
           'Your face scan is kept only while face check is on. Turn it off in Profile → Privacy and it is deleted at once.',

@@ -99,21 +99,21 @@ Admins open **Dashboard → History & control** to see, check, undo and freeze a
 
 - **Activity** lists every action with who did it and the reason they gave: clock-ins and clock-outs, corrections, approvals, pay, access changes, settings, undo and freezes. Open an entry to see each record it changed, field by field, and undo the whole action.
 - **Sign-ins** lists every sign-in, sign-out and failed attempt, with the email used, why a failure failed (no such account, wrong password, access removed) and the approximate city. The password that was typed is never recorded, and neither is the network address.
-- **Record changes** is the change journal. Any write to people, branches, settings, attendance, requests, tasks, face references, invites, pay or goals saves the whole record before and after the change, who made it and the request ID, in the same MongoDB transaction as the write ([worker/journal.ts](worker/journal.ts), applied in [worker/mongo.ts](worker/mongo.ts)). A route can't skip this, and a change can't be saved without its copy. Open a change to undo it, see that record's full history, or freeze it.
+- **Record changes** is the change journal. Any write to people, branches, settings, attendance, requests, tasks, face references, invites, pay or goals saves the whole record before and after the change, who made it and the request ID, in the same database transaction as the write ([worker/journal.ts](worker/journal.ts), applied in [worker/mongo.ts](worker/mongo.ts)). A route can't skip this, and a change can't be saved without its copy. Open a change to undo it, see that record's full history, or freeze it.
 - **Undo** puts a record back the way it was before a change and requires a reason. If the record changed again afterwards, the app says so, and the admin can undo the newer change first or overwrite it. An undo is itself a logged change, so it can be undone too. Passwords, face templates and invite codes are not copied into history (only a short fingerprint that shows they changed), so undo leaves them as they are now. Use **Reset password** or **Face scan** for those instead.
 - **Freeze** locks a person (their account, attendance, pay, requests, tasks and goals, which also stops them clocking in), one month of attendance, pay or requests (for example once payroll is done), one record, or every record of one kind. While something is frozen, nobody can change it, admins included, and anyone who tries sees the reason (HTTP 423). Unfreezing is logged.
 
-History is append-only: the API has no way to edit or delete it. Scripts that write to MongoDB directly (`seed:dev`, `sandbox`, `create-admin`) bypass the journal. Selfie and face photos deleted from R2 (a replaced check-out photo, a face reset) are not brought back by undo; the record points to the old key again.
+History is append-only: the API has no way to edit or delete it. Scripts that write to the database directly (`seed:dev`, `sandbox`, `create-admin`) bypass the journal. Selfie and face photos deleted from R2 (a replaced check-out photo, a face reset) are not brought back by undo; the record points to the old key again.
 
 ## Client demo
 
 Use `demo@studio99.example` in the normal app and dashboard sign-in forms. The account opens a read-only workspace with fictional Indian staff, four branches, attendance, requests, tasks, pay and targets, goals, and activity history. Sign-in sessions expire after 24 hours. The demo uses the dedicated `studio99_client_demo` database. Attendance records and employee profiles are photo-free.
 
-Run `npm run seed:demo` to build or refresh the dataset relative to today's date in India. The first run generates and prints a password. Later runs keep it unless you provide a new value through `DEMO_PASSWORD`, which also signs out existing demo sessions. Use the same Atlas cluster as the Worker that will serve the demo.
+Run `npm run seed:demo` to build or refresh the dataset relative to today's date in India. The first run generates and prints a password. Later runs keep it unless you provide a new value through `DEMO_PASSWORD`, which also signs out existing demo sessions. Use the same Neon branch as the Worker that will serve the demo.
 
 ## Employee sandbox
 
-`npm run sandbox` starts an isolated app at [http://localhost:5299](http://localhost:5299). It keeps its records in the `studio99_sandbox` MongoDB database and its R2 photos in `.wrangler/employee-sandbox`. Use the sandbox admin `owner@sandbox.test` or employee `employee@sandbox.test` with the password `studio99-sandbox-123`.
+`npm run sandbox` starts an isolated app at [http://localhost:5299](http://localhost:5299). It keeps its records in the `studio99_sandbox` database schema and its R2 photos in `.wrangler/employee-sandbox`. Use the sandbox admin `owner@sandbox.test` or employee `employee@sandbox.test` with the password `studio99-sandbox-123`.
 
 The sandbox starts with a 150 m work zone at a sample Bengaluru location, a 10:00–19:00 IST shift with 10 minutes of grace, and an employee target at 39 of 40 appointments. To test with a phone’s real GPS, set the sandbox work location to a known map pin. You can also change the shift for a particular scenario.
 
@@ -170,14 +170,14 @@ Day to day, merging into `live` on GitHub deploys, and native Android releases r
 ```bash
 npx wrangler login
 npx wrangler r2 bucket create studio99-selfies
-npx wrangler secret put MONGODB_URI      # the Atlas connection string (mongodb+srv://...)
+npx wrangler secret put DATABASE_URL     # the Neon main branch's pooled connection string
 npm run create-admin -- --username owner --email you@company.com --name "Your Name" --remote
 npm run deploy
 ```
 
 Staff addresses on the studio's domain are forwarded by the zone's Email Routing catch-all rule to `EMAIL_FORWARD_TO`, a verified destination address (`EMAIL_CATCH_ALL` is `"true"` in `wrangler.jsonc`). To forward only real staff addresses instead, set `EMAIL_CATCH_ALL` to `"false"`, disable the catch-all rule, and give the Worker `CLOUDFLARE_EMAIL_TOKEN`, a Cloudflare API token with only **Email Routing Rules: Edit** on the zone; the app then adds one rule per address, up to Cloudflare's 200 rules per domain ([worker/mail.ts](worker/mail.ts)).
 
-Data lives in MongoDB Atlas. In Atlas, **Network Access** must allow `0.0.0.0/0`, because Workers connect from many changing Cloudflare addresses, so keep the database user's password long and random. For local development, put `MONGODB_URI` and `MONGODB_DB="studio99_dev"` in `.dev.vars` (gitignored), then run `npm run seed:dev`. Data from the old D1 database is moved with `npm run db:copy-from-d1 -- --to studio99`.
+Data lives in Neon Postgres. For local development, put the `dev` branch's `DATABASE_URL` and `DATABASE_SCHEMA="studio99_dev"` in `.dev.vars` (gitignored), then run `npm run seed:dev`. See [docs/runbook.md](docs/runbook.md) for backups and for moving the live data over.
 
 The Worker serves `out/` and handles `/api/*` before static assets. Keep generated Next routes and hashed `_next/static` assets together when deploying. Do not reuse the old Vite `dist/` directory. The replacement service worker removes legacy Workbox caches when it activates.
 

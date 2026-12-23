@@ -16,11 +16,10 @@
   },
   // Node APIs the MongoDB driver needs (TCP sockets, crypto, streams).
   "compatibility_flags": ["nodejs_compat"],
-  // Run the API next to the database (Atlas, AWS Mumbai). Some Indian ISPs reach Cloudflare through Europe,
-  // and each database step would otherwise cross that distance.
-  "placement": { "mode": "targeted", "region": "aws:ap-south-1" },
-  // MongoDB Atlas is the database. One Durable Object keeps the connection open; see worker/mongo.ts.
-  // The connection string is a secret: `wrangler secret put MONGODB_URI` (and MONGODB_URI in .dev.vars locally).
+  // Run the API next to the Neon database (AWS Singapore, aws-ap-southeast-1).
+  "placement": { "mode": "targeted", "region": "aws:ap-southeast-1" },
+  // Neon Serverless Postgres is the database (see worker/mongo.ts).
+  // The connection string is a secret: `wrangler secret put DATABASE_URL` (and DATABASE_URL in .dev.vars locally).
   "durable_objects": { "bindings": [{ "name": "MONGO", "class_name": "MongoDO" }] },
   "migrations": [{ "tag": "v1-mongo", "new_sqlite_classes": ["MongoDO"] }],
   "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "studio99-selfies" }],
@@ -40,7 +39,8 @@
     // "basic": selfie + on-device face detection only (no face verifier deployed).
     // "verified": server liveness and 1:1 face match; needs FACE_VERIFIER_URL and FACE_VERIFIER_SECRET.
     "FACE_CHECK_MODE": "basic",
-    // Database name inside the Atlas cluster. Local dev overrides it in .dev.vars; tests use studio99_test.
+    // Postgres schema name inside Neon. Local dev overrides it in .dev.vars; tests use studio99_test.
+    "DATABASE_SCHEMA": "studio99",
     "MONGODB_DB": "studio99",
     // Company email addresses (worker/mail.ts): staff sign in as name@EMAIL_DOMAIN and Cloudflare Email Routing
     // forwards their mail to EMAIL_FORWARD_TO, which must be a verified destination address on the zone.

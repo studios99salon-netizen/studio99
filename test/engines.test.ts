@@ -1,5 +1,4 @@
 import { env } from 'cloudflare:test';
-import { BSON } from 'mongodb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { nightlyBackup } from '../worker/backup';
 import { hashPassword } from '../worker/crypto';
@@ -313,7 +312,7 @@ describe('monitoring engine', () => {
     expect(summary.backupBytes).toBeGreaterThan(0);
     const stored = await env.PHOTOS.get(summary.backupKey!);
     expect(stored).not.toBeNull();
-    const backup = BSON.EJSON.parse(await stored!.text(), { relaxed: true }) as {
+    const backup = JSON.parse(await stored!.text()) as {
       database: string; exportedAt: string; collections: Record<string, { _id: unknown; email?: string }[]>;
     };
     expect(backup.database).toBe('studio99_test');

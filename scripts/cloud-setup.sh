@@ -4,8 +4,8 @@
 # Codex, Cursor...) run `bash scripts/cloud-setup.sh --force`. Without --force it does nothing outside Claude's cloud,
 # so it never touches a developer's own machine.
 #
-# The cloud environment provides MONGODB_URI as an environment variable (see docs/cloud.md). It must point at a
-# database user that can reach only studio99_dev and studio99_test, never the live studio99 database.
+# The cloud environment provides DATABASE_URL as an environment variable (see docs/cloud.md). It must point at a
+# the Neon dev branch, never the main branch that holds the live data.
 set -euo pipefail
 
 [ "${CLAUDE_CODE_REMOTE:-}" = "true" ] || [ "${1:-}" = "--force" ] || exit 0
@@ -15,11 +15,11 @@ if [ ! -d node_modules ] || [ package-lock.json -nt node_modules/.package-lock.j
   npm ci --no-audit --no-fund --loglevel=error
 fi
 
-# wrangler dev and the seed scripts read .dev.vars (gitignored); tests read MONGODB_URI from the environment.
-if [ ! -f .dev.vars ] && [ -n "${MONGODB_URI:-}" ]; then
-  printf 'MONGODB_URI="%s"\nMONGODB_DB="studio99_dev"\n' "$MONGODB_URI" > .dev.vars
+# wrangler dev and the seed scripts read .dev.vars (gitignored); tests read DATABASE_URL from the environment.
+if [ ! -f .dev.vars ] && [ -n "${DATABASE_URL:-}" ]; then
+  printf 'DATABASE_URL="%s"\nDATABASE_SCHEMA="studio99_dev"\nMONGODB_DB="studio99_dev"\n' "$DATABASE_URL" > .dev.vars
 fi
 
-if [ -z "${MONGODB_URI:-}" ]; then
-  echo "cloud-setup: MONGODB_URI is not set, so npm test and the local API cannot reach Atlas. typecheck and build still work." >&2
+if [ -z "${DATABASE_URL:-}" ]; then
+  echo "cloud-setup: DATABASE_URL is not set, so npm test and the local API cannot reach Neon. typecheck and build still work." >&2
 fi

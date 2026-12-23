@@ -1,6 +1,6 @@
 # Deploys the live site (dashboard.salon99.studio) whenever `live` changes, or on demand from the Actions tab.
 # Phones load the live site, so this also updates the Android app on its next open.
-# Production secrets (MONGODB_URI and so on) live in the Worker on Cloudflare; this only needs CLOUDFLARE_API_TOKEN.
+# Production secrets (DATABASE_URL and so on) live in the Worker on Cloudflare; this only needs CLOUDFLARE_API_TOKEN.
 name: Deploy
 
 on:
