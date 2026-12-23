@@ -6,7 +6,7 @@ import { hashPassword } from '../worker/crypto';
 import { forgetPolicy } from '../worker/settings';
 import { app } from '../worker/index';
 import { EMBEDDING, withFaceTicket } from './face-fixture';
-import { db, insertSite, insertUser, resetDb } from './db';
+import { db, insertAttendance, insertSite, insertUser, resetDb } from './db';
 
 const OFFICE = { lat: 12.9716, lng: 77.5946 };
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1, 0xff, 0xd9]);
@@ -601,45 +601,103 @@ describe('fixes', () => {
   });
 });
 
-describe('branch signup', () => {
-  const invite = (token: string, siteId: number) => call('/api/signup/invite', { method: 'POST', body: JSON.stringify({ siteId }) }, token);
-  const join = (code: string, username = 'ravi') => call('/api/signup/register', { method: 'POST', body: JSON.stringify({
-    code, username, password: 'new-user-pass', name: 'Ravi', age: 24, gender: 'male', start: '09:00', end: '18:00',
-    role: 'admin', siteId: 98765, managedSiteIds: [98765],
+describe('employee codes', () => {
+  const issue = (token: string, body: object) => call('/api/admin/codes', { method: 'POST', body: JSON.stringify(body) }, token);
+  const enter = (code: string, ip = '203.0.113.9') => call('/api/signup/code', { method: 'POST', headers: { 'CF-Connecting-IP': ip }, body: JSON.stringify({ code }) });
+  const join = (code: string, name = 'Ravi') => call('/api/signup/register', { method: 'POST', headers: { 'CF-Connecting-IP': '203.0.113.9' }, body: JSON.stringify({
+    code, name, age: 24, gender: 'male', start: '09:00', end: '18:00', role: 'admin', siteId: 98765, managedSiteIds: [98765],
   }) });
-
-  it('only the owner issues codes, and an invite creates one signed-in staff member at the chosen site', async () => {
+  type Row = { id: number; code: string; person: { name: string } | null; signIns: number; devices: { device: string }[]; attendance: { date: string }[]; lastDevice: string | null };
+  const list = async (token: string) => await (await call('/api/admin/codes', {}, token)).json() as { codes: Row[]; withoutCode: { id: number; name: string }[]; activity: { kind: string; device: string | null }[]; wrongCodes: { today: number } };
+  const setUp = async () => {
     const owner = await login('admin@studio99.test', 'admin-pass-1');
-    const staff = await login('staff@studio99.test', 'staff-pass-1');
     const siteId = (await db().sites.findOne({ name: 'Office' }))!.id;
-    expect((await invite(staff, siteId)).status).toBe(403);
-    expect((await invite(owner, 98765)).status).toBe(400);
-    const issued = await invite(owner, siteId);
-    expect(issued.status).toBe(201);
-    const { code } = await issued.json() as { code: string };
-    expect((await join('wrong')).status).toBe(400);
-    const response = await join(code.toLowerCase(), 'Ravi');
-    expect(response.status).toBe(201);
-    const { token, user } = await response.json() as { token: string; user: { id: number } };
-    expect(user).toMatchObject({ role: 'staff', username: 'ravi', siteId, managedSiteIds: [], consent: { face: null } });
-    expect((await call('/api/auth/me', {}, token)).status).toBe(200);
+    const made = await (await issue(owner, { siteId, name: 'Ravi' })).json() as { id: number; code: string };
+    return { owner, siteId, ...made };
+  };
+
+  it('signs an employee up once, signs them in after that, and shows the owner who, where and when', async () => {
+    const { owner, siteId, code } = await setUp();
+    const staff = await login('staff@studio99.test', 'staff-pass-1');
+    expect((await issue(staff, { siteId })).status).toBe(403);
+    expect((await call('/api/admin/codes', {}, staff)).status).toBe(403);
+    expect((await issue(owner, { siteId: 98765 })).status).toBe(400);
+    expect(code).toMatch(/^[1-9]\d{4}$/);
+    expect(await (await enter(code)).json()).toEqual({ setup: true, name: 'Ravi', branch: 'Office' });
+    const joined = await join(code);
+    expect(joined.status).toBe(201);
+    const { token, user } = await joined.json() as { token: string; user: { id: number } };
+    expect(user).toMatchObject({ name: 'Ravi', role: 'staff', siteId, managedSiteIds: [], consent: { face: null } });
     expect((await call('/api/admin/attendance', {}, token)).status).toBe(403);
-    expect(await db().users.findOne({ _id: user.id })).toMatchObject({ gender: 'male', birth_year: new Date().getUTCFullYear() - 24, usual_hours: { start: '09:00', end: '18:00' } });
-    expect((await join(code, 'second')).status).toBe(400);
-    const people = await (await call('/api/admin/users', {}, owner)).text();
-    expect(people).toContain('"username":"ravi"');
-    expect(people).not.toMatch(/new-user-pass|password_hash|"salt"/);
-    await login('ravi', 'new-user-pass');
-    const next = await (await invite(owner, siteId)).json() as { code: string };
-    expect((await join(next.code)).status).toBe(409);
-    expect((await join(next.code, 'second')).status).toBe(201);
+    expect(await db().users.findOne({ _id: user.id })).toMatchObject({ gender: 'male', birth_year: new Date().getUTCFullYear() - 24, usual_hours: { start: '09:00', end: '18:00' }, password_hash: '' });
+    expect((await join(code, 'Someone else')).status).toBe(409);
+
+    const again = await (await enter(code)).json() as { token: string; user: { id: number } };
+    expect(again.user.id).toBe(user.id);
+    await call('/api/auth/device', { method: 'POST', body: JSON.stringify({ name: 'Galaxy A15', platform: 'android', version: '1.26', build: 27 }) }, again.token);
+    await insertAttendance({ userId: user.id, date: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10), checkedInAt: Math.floor(Date.now() / 1000) - 86_400 });
+    const [row] = (await list(owner)).codes;
+    expect(row).toMatchObject({ code, person: { name: 'Ravi' }, signIns: 2, lastDevice: 'Galaxy A15' });
+    expect(row.devices).toHaveLength(2);
+    expect(row.devices.map((d) => d.device)).toContain('Galaxy A15');
+    expect(row.attendance).toHaveLength(1);
+    const feed = (await list(owner)).activity;
+    expect(feed.map((e) => e.kind)).toEqual(['sign-in', 'joined', 'code']);
+    expect(feed[0].device).toBe('Galaxy A15');
   });
 
-  it('rejects expired codes', async () => {
-    const owner = await login('admin@studio99.test', 'admin-pass-1');
-    const siteId = (await db().sites.findOne({ name: 'Office' }))!.id;
-    const { code } = await (await invite(owner, siteId)).json() as { code: string };
-    await db().employee_invites.updateMany({}, { $set: { expires_at: 1 } });
-    expect((await join(code)).status).toBe(400);
+  it('replacing a code stops the old one and signs its devices out; only unused codes can be removed', async () => {
+    const { owner, siteId, id, code } = await setUp();
+    const { token } = await (await join(code)).json() as { token: string };
+    const fresh = await (await call(`/api/admin/codes/${id}/replace`, { method: 'POST' }, owner)).json() as { code: string };
+    expect(fresh.code).not.toBe(code);
+    expect((await call('/api/auth/me', {}, token)).status).toBe(401);
+    expect((await enter(code)).status).toBe(401);
+    expect((await enter(fresh.code)).status).toBe(200);
+    expect((await call(`/api/admin/codes/${id}`, { method: 'DELETE' }, owner)).status).toBe(409);
+    const spare = await (await issue(owner, { siteId })).json() as { id: number; code: string };
+    expect((await call(`/api/admin/codes/${spare.id}`, { method: 'DELETE' }, owner)).status).toBe(200);
+    expect((await enter(spare.code)).status).toBe(401);
+  });
+
+  it('moves someone with a password over to a code, and never opens an admin or removed account', async () => {
+    const { owner } = await setUp();
+    const person = (await list(owner)).withoutCode.find((p) => p.id)!;
+    const staff = (await db().users.findOne({ email: 'staff@studio99.test' }))!;
+    expect((await list(owner)).withoutCode.map((p) => p.id)).toContain(staff.id);
+    expect(person).toBeTruthy();
+    const { code } = await (await issue(owner, { userId: staff.id })).json() as { code: string };
+    expect((await issue(owner, { userId: staff.id })).status).toBe(409);
+    const withPassword = await call('/api/auth/login', { method: 'POST', body: JSON.stringify({ login: 'staff@studio99.test', password: 'staff-pass-1' }) });
+    expect(withPassword.status).toBe(403);
+    expect(((await (await enter(code)).json()) as { user: { id: number } }).user.id).toBe(staff.id);
+    const admin = (await db().users.findOne({ email: 'admin@studio99.test' }))!;
+    expect((await issue(owner, { userId: admin.id })).status).toBe(400);
+    await db().users.updateOne({ _id: staff.id }, { $set: { role: 'admin' } });
+    expect((await enter(code)).status).toBe(401);
+    await db().users.updateOne({ _id: staff.id }, { $set: { role: 'staff', active: false } });
+    expect((await enter(code)).status).toBe(401);
+  });
+
+  it('will not make someone without a password an admin', async () => {
+    const { owner, code } = await setUp();
+    const { user } = await (await join(code)).json() as { user: { id: number } };
+    expect((await call(`/api/admin/users/${user.id}`, { method: 'PATCH', body: JSON.stringify({ role: 'admin' }) }, owner)).status).toBe(400);
+  });
+
+  it('stops guessing: per network, then for the whole salon', async () => {
+    const { owner, code } = await setUp();
+    const wrong = code === '10000' ? '10001' : '10000';
+    for (let i = 0; i < 5; i++) expect((await enter(wrong)).status).toBe(401);
+    expect((await enter(code)).status).toBe(429); // even the right code, so a guesser learns nothing
+    expect((await enter(code, '198.51.100.7')).status).toBe(200);
+    const at = Math.floor(Date.now() / 1000) - 3600;
+    for (let i = 0; i < 95; i++) await db().login_failures.insertOne({ email: 'code:all', at });
+    expect((await enter(code, '198.51.100.7')).status).toBe(429);
+    expect((await list(owner)).wrongCodes.today).toBe(100);
+    expect((await call('/api/admin/codes/resume', { method: 'POST' }, owner)).status).toBe(200);
+    expect((await enter(code)).status).toBe(200);
+    const log = JSON.stringify(await db().audit_log.find({ action: 'auth.failed' }));
+    expect(log).not.toContain(wrong);
   });
 });

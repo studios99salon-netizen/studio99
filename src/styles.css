@@ -1389,3 +1389,17 @@ a.text-button::after, .section-heading > a::after, a.link-arrow::after { content
 .content .work-locations .person > .grow + .link { margin-left: -8px; }
 /* A task's Delete sits on the same line as its two menus once there is room for all three. */
 @media (min-width: 400px) { .content .request-item .item-controls .link { align-self: center; margin-block: 0; } }
+/* Employee codes: sign-in (Login.tsx) and the owner's list (admin/Codes.tsx). */
+.employee-login .db-login-form form input.code-input { min-height: 60px; font-size: 1.75rem; letter-spacing: .3em; text-indent: .3em; text-align: center; font-variant-numeric: tabular-nums; }
+.code-digits { font-variant-numeric: tabular-nums; letter-spacing: .06em; font-weight: 500; }
+.code-digits.large { font-size: 2.25rem; line-height: 1.1; letter-spacing: .12em; user-select: all; }
+.list.code-list > li:has(> .code-row) { padding: 0; }
+.code-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: var(--hit); padding: 14px 0; text-align: left; }
+.code-row > .grow { display: flex; flex-direction: column; gap: 2px; }
+.code-row > .tag { flex: none; }
+.code-alert { display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; margin: 12px 0; padding: 4px 16px; border-radius: var(--r); background: var(--pane); box-shadow: inset 0 0 0 1px var(--pane-rim); color: var(--bad); font-size: .875rem; }
+.code-alert .link { flex: none; min-height: var(--hit); }
+.content .stats.code-stats { padding: 0; overflow: hidden; }
+.content .stats.four.code-stats > .code-stat { padding: 16px; text-align: left; }
+.code-stat[aria-pressed="true"] { background: var(--soft); }
+.code-search { display: block; margin: 12px 0; }

@@ -17,7 +17,7 @@ type Pending = { kind: 'one'; session: DeviceSession } | { kind: 'others'; count
 
 const deviceName = (s: DeviceSession) => s.device ?? 'Unknown device';
 
-function DeviceRow({ session, latest, onSignOut }: { session: DeviceSession; latest: LatestRelease; onSignOut?: () => void }) {
+export function DeviceRow({ session, latest, onSignOut }: { session: DeviceSession; latest: LatestRelease; onSignOut?: () => void }) {
   const place = formatPlace(session);
   const active = formatLastActive(session);
   const { text, pill } = versionStatus(session, latest);
@@ -60,7 +60,7 @@ function ConfirmSignOut({ pending, onClose, onConfirm }: { pending: Pending; onC
         <button autoFocus className="icon-button" disabled={busy} onClick={onClose} aria-label="Cancel signing out"><Icon name="close" /></button>
       </div>
       {one && formatPlace(pending.session) && <p>{formatPlace(pending.session)}</p>}
-      <p className="muted">{one ? 'It' : 'Each one'} will need your username and password to sign in again. This device stays signed in.</p>
+      <p className="muted">{one ? 'It' : 'Each one'} will have to sign in again. This device stays signed in.</p>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn danger" disabled={busy} onClick={() => void confirm()}>{busy ? 'Signing out…' : one ? 'Sign out device' : 'Sign out all other devices'}</button>
     </div>

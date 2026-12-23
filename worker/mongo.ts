@@ -83,6 +83,7 @@ const INDEXES: Record<string, IndexSpec[]> = {
   audit_log: [{ key: { at: -1 } }, { key: { entity: 1, entity_id: 1 } }],
   idempotency_keys: [{ key: { created_at: 1 } }],
   employee_invites: [{ key: { code_hash: 1 }, unique: true }, { key: { expires_at: 1 } }],
+  employee_codes: [{ key: { code: 1 }, unique: true }, { key: { user_id: 1 }, unique: true, partialFilterExpression: { user_id: { $type: 'number' } } }],
   employee_pay: [{ key: { user_id: 1, month: 1 }, unique: true }],
   employee_goals: [{ key: { user_id: 1, done_at: 1, created_at: 1 } }],
   attendance_liveness: [{ key: { expires_at: 1 } }],
@@ -96,7 +97,7 @@ const INDEXES: Record<string, IndexSpec[]> = {
 
 const COLLECTIONS = [
   'counters', 'users', 'sessions', 'login_failures', 'sites', 'settings', 'attendance', 'requests', 'tasks',
-  'attendance_faces', 'attendance_liveness', 'audit_log', 'idempotency_keys', 'employee_invites', 'employee_pay',
+  'attendance_faces', 'attendance_liveness', 'audit_log', 'idempotency_keys', 'employee_invites', 'employee_codes', 'employee_pay',
   'employee_goals', 'change_log', 'freezes', 'messages', 'invoices', 'services', 'customers',
 ] as const;
 

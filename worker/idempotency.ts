@@ -13,8 +13,8 @@ const MAX_STORED_BODY = 64 * 1024;
 export const IDEMPOTENCY_TTL_S = 24 * 3600;
 
 export const idempotency = createMiddleware<AppEnv>(async (c, next) => {
-  // Never persist a one-use invite code in a replay body.
-  if (c.req.path === '/api/signup/invite') return next();
+  // Never keep an employee's sign-in code in a replay body.
+  if (c.req.path.startsWith('/api/admin/codes')) return next();
   const key = c.req.header('Idempotency-Key');
   const method = c.req.method;
   if (!key || method === 'GET' || method === 'HEAD' || method === 'OPTIONS' || !c.req.header('Authorization')) return next();

@@ -144,7 +144,7 @@ export default function Onboarding({ surface, onDone, demoUser, onExit }: {
 
   if (!user || !step || settled) return null;
   const contact = info?.contact ?? null;
-  const footer = demoUser ? null : <p className="onboard-signout small muted">Signed in as {signInName(user)}. <button type="button" className="text-link" onClick={() => void logout()}>Not you? Sign out</button></p>;
+  const footer = demoUser ? null : <p className="onboard-signout small muted">Signed in as {signInName(user) || user.name}. <button type="button" className="text-link" onClick={() => void logout()}>Not you? Sign out</button></p>;
 
   return <div className="onboard-screen" data-surface={surface}>
     <main className="onboard" key={step}>

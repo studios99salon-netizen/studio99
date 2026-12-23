@@ -9,6 +9,7 @@ import PageHeader from '../../components/PageHeader';
 
 const sections = [
   { path: '/admin', label: 'Attendance', title: 'Team attendance' },
+  { path: '/admin/codes', label: 'Codes', title: 'Employee codes', adminOnly: true },
   { path: '/admin/employees', label: 'Employees', title: 'Employees', adminOnly: true },
   { path: '/admin/requests', label: 'Team requests', title: 'Review requests' },
   { path: '/admin/tasks', label: 'Team tasks', title: 'Team tasks' },

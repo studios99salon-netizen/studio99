@@ -13,7 +13,8 @@ Everything here works from anywhere with a browser. Nothing needs the studio's M
 | Close the app for everyone but admins | App control → Under maintenance or Access off | Within a minute |
 | Tell everyone something | App control → Banner | Within a minute |
 | Sign everyone out | App control → **Sign out everyone** | Their next request |
-| Sign one person out, reset their password, or change or remove their access | People → the person | Their next request |
+| An employee lost their phone or shared their code | Codes → the person → **Replace code** | Their next request |
+| Sign one person out, reset an admin's password, or change or remove their access | People → the person | Their next request |
 | Push a new Android app, or force it | Actions → **Release Android** (tick *required* to block older versions) | Next time the app opens |
 
 How a broken release is contained:
@@ -66,6 +67,7 @@ A cron trigger deletes expired sessions, old failed sign-ins and expired retry k
 | --- | --- | --- |
 | Any API call | 240 / minute per signed-in session (per IP when signed out) | `RL_API` in `wrangler.jsonc` |
 | Sign-in | 10 / minute per IP, plus lockout after 8 wrong passwords in 15 minutes | `RL_SENSITIVE`, `worker/auth.ts` |
+| Employee codes | 5 wrong codes in 15 minutes or 20 a day per network, 100 a day for the whole salon | `worker/codes.ts` |
 | Check-in / clock-out | 10 / minute per person | `RL_SENSITIVE` |
 | Request body | 32 KB JSON, 3 MB selfie upload | `worker/protect.ts` |
 

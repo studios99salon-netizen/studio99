@@ -11,8 +11,8 @@ export default function Help({ preview = false }: { preview?: boolean }) {
     { title: 'Your face is not recognised', body: <>Remove sunglasses or a mask and face a light. If it still fails, ask an admin to reset your face scan, then scan again from Attendance.</> },
     { title: 'Missed a clock-in or clock-out', body: <>File a request from <Link href={`${base}/requests`}>Requests</Link> with the time you started or left. Your manager can add the entry for you.</> },
     { title: 'Updating the app', body: <>When a new version is ready, a blue bar appears at the top. Tap Update. You can also check under Profile, App version.</> },
-    { title: 'Forgot your password', body: <>Ask your manager to reset it. A reset signs you out on every device.</> },
-    { title: 'A device you don’t recognise', body: <>Go to Profile, <Link href={`${base}/settings/devices`}>Devices</Link>, sign it out, then change your password.</> },
+    { title: 'Lost your code', body: <>Ask the owner. They can look it up or give you a new one.</> },
+    { title: 'A device you don’t recognise', body: <>Go to Profile, <Link href={`${base}/settings/devices`}>Devices</Link>, sign it out, then ask the owner for a new code.</> },
   ];
   return <>
     <PageHeader title="Help" backHref={`${base}/settings`} />

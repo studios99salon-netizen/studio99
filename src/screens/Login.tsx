@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
-import Signup, { type DemoProfile } from './Signup';
+import Signup, { type CodeSetup, type DemoProfile } from './Signup';
 import Onboarding from '../components/Onboarding';
-import { ApiError } from '../api';
+import { ApiError, api, setToken, type User } from '../api';
 import { useAuth } from '../auth';
+import { CODE_LENGTH } from '../employee-codes';
 import Wordmark from '../components/Wordmark';
 import { goTo, landingFor } from '../landing';
 import FlashText from '../motion/FlashText';
@@ -15,14 +16,17 @@ import { useReveal } from '../motion/useReveal';
 const DemoAttendance = dynamic(() => import('./CheckIn'), { ssr: false });
 
 /**
- * The one sign-in for everyone: staff, branch managers and the owner. New staff can join with an owner-issued branch code.
+ * The one sign-in page. Employees and branch managers type their code, and a code used for the first time asks for a
+ * profile. The owner and other admins switch to a username and password.
  * After signing in, each person lands where they work (see landing.ts).
  */
 export default function Login() {
-  const { user, login } = useAuth();
+  const { user, login, applyUser } = useAuth();
   const router = useRouter();
-  const [signup, setSignup] = useState<'join' | 'demo' | null>(null);
-  // A demo exists in memory only. A background update must wait until the user exits.
+  const [signup, setSignup] = useState<CodeSetup | 'demo' | null>(null);
+  const [owner, setOwner] = useState(false);
+  const [code, setCode] = useState('');
+  // A demo or a half-filled profile exists in memory only. A background update must wait until the user exits.
   useEffect(() => {
     if (!signup) return;
     document.documentElement.setAttribute('data-signup', '');
@@ -34,38 +38,50 @@ export default function Login() {
     setProfile(null);
     setAllowed(null);
     setSignup(null);
+    setCode('');
     window.scrollTo(0, 0);
   };
-  useEffect(() => { window.scrollTo(0, 0); }, [signup, profile, allowed]);
+  useEffect(() => { window.scrollTo(0, 0); }, [signup, owner, profile, allowed]);
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
-  const fields = useReveal({ items: true, delay: 0.3 });
+  const fields = useReveal({ items: true });
+  const codeField = useReveal({ items: true, delay: 0.3 });
 
   useEffect(() => { if (user) goTo(landingFor(user), router.replace); }, [user, router]);
 
-  const submit = async (e: FormEvent) => {
+  const signIn = async (e: FormEvent, work: () => Promise<void>, clear: () => void) => {
     e.preventDefault();
     if (submitting.current) return;
     submitting.current = true;
     setBusy(true);
     setError(null);
     try {
-      await login(name.trim(), password);
+      await work();
     } catch (err) {
       setError(err instanceof ApiError && err.status === 0 ? 'No internet connection. Check it and try again.' : (err as Error).message.replace(/ \(ref [^)]+\)$/, ''));
-      setPassword('');
+      clear();
     } finally {
       setBusy(false);
       submitting.current = false;
     }
   };
 
+  const submit = (e: FormEvent) => signIn(e, () => login(name.trim(), password), () => setPassword(''));
+  const submitCode = (e: FormEvent) => signIn(e, async () => {
+    const r = await api<{ token: string; user: User } | { setup: true; name: string; branch: string | null }>('/api/signup/code', {
+      method: 'POST', body: JSON.stringify({ code }),
+    });
+    if ('setup' in r) return setSignup({ code, name: r.name, branch: r.branch });
+    setToken(r.token);
+    applyUser(r.user);
+  }, () => {});
+
   if (profile) {
-    if (allowed === null) return <Onboarding surface="app" demoUser={{ id: 0, role: 'staff', name: profile.name, username: profile.username, email: '' }} onDone={setAllowed} onExit={endDemo} />;
+    if (allowed === null) return <Onboarding surface="app" demoUser={{ id: 0, role: 'staff', name: profile.name, email: '' }} onDone={setAllowed} onExit={endDemo} />;
     if (!allowed) return <main className="content"><div className="card dialog-form">
       <h2>Face check is off</h2><p>Allow both face check and location to try clocking in.</p>
       <button className="btn primary" onClick={() => setAllowed(null)}>Review choices</button>
@@ -82,29 +98,42 @@ export default function Login() {
           <ul className="db-login-points">
             <li>Clock in and out with a quick photo check</li>
             <li>Hours, pay and targets, month by month</li>
-            <li>One sign-in for staff, managers and the owner</li>
+            <li>Your own code, no password to remember</li>
           </ul>
         </section>
-        {signup ? <Signup key={signup} onBack={endDemo} onDemo={signup === 'demo' ? setProfile : undefined} /> : <section className="db-login-form">
-          <FlashText as="h1" text="Sign in" delay={0.15} />
-          <p className="muted">Use your username or work email.</p>
-          <form onSubmit={submit} {...fields}>
-            <label>Username
-              <input type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required maxLength={254} value={name} onChange={(e) => setName(e.target.value)} />
-            </label>
-            <label>Password
-              <span className="db-password">
-                <input type={showPassword ? 'text' : 'password'} autoComplete="current-password" required maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} />
-                <button type="button" className="link" onClick={() => setShowPassword((v) => !v)} aria-pressed={showPassword}>{showPassword ? 'Hide' : 'Show'}</button>
-              </span>
-            </label>
-            {error && <p className="error" role="alert">{error}</p>}
-            <button className="btn primary big" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-          </form>
-          <button className="text-button" type="button" disabled={busy} onClick={() => { setPassword(''); setError(null); setSignup('join'); }}>Create account with branch code</button>
-          <button className="text-button" type="button" disabled={busy} onClick={() => { setPassword(''); setError(null); setSignup('demo'); }}>Try employee demo</button>
-          <p className="small muted">Forgot your password? Ask the owner or your branch manager to reset it.</p>
-        </section>}
+        {signup ? <Signup setup={signup === 'demo' ? undefined : signup} onBack={endDemo} onDemo={signup === 'demo' ? setProfile : undefined} />
+          : owner ? <section className="db-login-form" key="owner">
+            <FlashText as="h1" text="Owner sign in" delay={0.15} />
+            <p className="muted">Use your username or work email.</p>
+            <form onSubmit={submit} {...fields}>
+              <label>Username
+                <input type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required maxLength={254} value={name} onChange={(e) => setName(e.target.value)} />
+              </label>
+              <label>Password
+                <span className="db-password">
+                  <input type={showPassword ? 'text' : 'password'} autoComplete="current-password" required maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} />
+                  <button type="button" className="link" onClick={() => setShowPassword((v) => !v)} aria-pressed={showPassword}>{showPassword ? 'Hide' : 'Show'}</button>
+                </span>
+              </label>
+              {error && <p className="error" role="alert">{error}</p>}
+              <button className="btn primary big" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+            </form>
+            <button className="text-button" type="button" disabled={busy} onClick={() => { setPassword(''); setError(null); setOwner(false); }}>Sign in with an employee code</button>
+          </section>
+          : <section className="db-login-form" key="code">
+            <FlashText as="h1" text="Sign in" delay={0.15} />
+            <p className="muted">Enter the {CODE_LENGTH}-digit code the owner gave you.</p>
+            <form onSubmit={submitCode} {...codeField}>
+              <label>Employee code
+                <input className="code-input" type="text" inputMode="numeric" autoComplete="off" pattern={`[0-9]{${CODE_LENGTH}}`} title={`${CODE_LENGTH} digits`} required maxLength={CODE_LENGTH} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
+              </label>
+              {error && <p className="error" role="alert">{error}</p>}
+              <button className="btn primary big" disabled={busy || code.length !== CODE_LENGTH}>{busy ? 'Checking…' : 'Continue'}</button>
+            </form>
+            <button className="text-button" type="button" disabled={busy} onClick={() => { setError(null); setOwner(true); }}>Owner sign in</button>
+            <button className="text-button" type="button" disabled={busy} onClick={() => { setError(null); setSignup('demo'); }}>Try employee demo</button>
+            <p className="small muted">Lost your code? Ask the owner.</p>
+          </section>}
       </div>
     </div>
   </div>;

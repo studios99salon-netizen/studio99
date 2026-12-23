@@ -96,7 +96,7 @@ export default function Employees() {
           {rows.map((e) => <tr key={e.id} className={e.active ? '' : 'inactive'}>
             <th scope="row">
               <div className="employee-name">{e.name} {e.role === 'admin' && <span className="tag">Admin</span>} {!e.active && <span className="tag bad">Deactivated</span>}</div>
-              <div className="muted small">{[e.branch ?? 'No branch', e.phone || signInName(e)].join(' · ')}</div>
+              <div className="muted small">{[e.branch ?? 'No branch', e.phone || signInName(e)].filter(Boolean).join(' · ')}</div>
             </th>
             <td className="num" data-label="Age">{e.age ?? <button className="link" onClick={() => setDetailsFor(e)} aria-label={`Add ${e.name}’s date of birth`}>Add</button>}</td>
             <td className="num" data-label="Salary">{e.compensation ? rupees(e.compensation.salaryPaise) : <span className="muted">—</span>}</td>
