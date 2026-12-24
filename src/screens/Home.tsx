@@ -28,7 +28,6 @@ export default function Home({ preview = false }: { preview?: boolean }) {
   useEffect(() => {
     if (preview || !signedInUser) return;
     const destination = landingFor(signedInUser);
-    if (destination === '/attendance/' && (window.location.search === '?home' || window.location.search === '?tour')) return;
     if (destination !== '/') goTo(destination, router.replace);
   }, [preview, signedInUser, router]);
   const requests = useMyRequests(null, !preview);

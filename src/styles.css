@@ -1689,3 +1689,34 @@ html:has(.workspace-tour[open]) { overflow: hidden; }
 .signup-questions .signup-options label:has(:checked) { border-color: var(--primary); }
 .signup-questions .signup-options input[type=radio] { appearance: auto; accent-color: var(--primary); width: 20px; height: 20px; min-height: 0; flex: none; }
 :root[data-keyboard] .signup-questions .attendance-animation { display: none; }
+
+/* A local selfie dissolves into the saved shift's Lottie portrait. */
+.shift-badge { margin: 0 auto 12px; text-align: center; }
+.shift-badge p { font-size: .875rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.shift-portrait { position: relative; width: clamp(148px, 24svh, 212px); aspect-ratio: 1; margin: 0 auto; }
+.shift-portrait > div, .shift-portrait .attendance-animation { width: 100%; height: 100%; }
+.shift-whiskers { position: absolute; inset: 0; width: 100%; opacity: 0; pointer-events: none; }
+.shift-selfie { position: absolute; inset: 10%; width: 80%; height: 80%; border-radius: 50%; object-fit: cover; }
+@media (prefers-reduced-motion: no-preference) {
+  .shift-portrait[data-new] > div { animation: badge-arrive 1.35s cubic-bezier(.36,0,.26,1) both; }
+  .shift-whiskers { animation: whiskers 1.3s cubic-bezier(.36,0,.26,1) both; }
+  .shift-selfie { animation: selfie-reveal 1.3s cubic-bezier(.36,0,.26,1) both; }
+}
+@media (prefers-reduced-motion: reduce) { .shift-selfie { display: none; } }
+@keyframes badge-arrive {
+  0%, 25% { opacity: 0; transform: scale(.81) rotate(-7deg); }
+  65% { opacity: 1; transform: scale(1.06) rotate(2deg); }
+  86% { transform: scale(.98) rotate(-1deg); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes whiskers {
+  0%, 18% { opacity: 0; transform: scale(.7); }
+  36%, 54% { opacity: 1; transform: scale(1); }
+  76%, 100% { opacity: 0; transform: scale(.88); }
+}
+@keyframes selfie-reveal {
+  0% { opacity: 0; transform: scale(.94); }
+  15%, 37% { opacity: 1; transform: scale(1); }
+  62% { opacity: .55; transform: scale(.86, .74); border-radius: 45% 45% 52% 52%; }
+  85%, 100% { opacity: 0; transform: scale(.56); }
+}

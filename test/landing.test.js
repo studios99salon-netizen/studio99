@@ -6,7 +6,7 @@ afterEach(() => { vi.restoreAllMocks(); });
 
 it.each([true, false])('routes only browser owners to the dashboard (native = %s)', (native) => {
   vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(native);
-  expect(landingFor({ role: 'admin' })).toBe(native ? '/attendance/' : '/dashboard/');
-  expect(landingFor({ role: 'staff', access: 'manager' })).toBe(native ? '/attendance/' : '/');
-  expect(landingFor({ role: 'staff' })).toBe(native ? '/attendance/' : '/');
+  expect(landingFor({ role: 'admin' })).toBe(native ? '/' : '/dashboard/');
+  expect(landingFor({ role: 'staff', access: 'manager' })).toBe('/');
+  expect(landingFor({ role: 'staff' })).toBe('/');
 });

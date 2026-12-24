@@ -3,9 +3,9 @@ import { accessOf, type User } from './api';
 
 export const DASHBOARD_HOME = '/dashboard/';
 
-// Both sign-in and returning sessions open the attendance app on Android, including for owners.
+// Both sign-in and returning sessions open Home on Android, including for owners.
 export function landingFor(user: Pick<User, 'role' | 'access'>): string {
-  if (Capacitor.isNativePlatform()) return '/attendance/';
+  if (Capacitor.isNativePlatform()) return '/';
   return accessOf(user) === 'admin' ? DASHBOARD_HOME : '/';
 }
 

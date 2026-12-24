@@ -7,7 +7,7 @@ import { perfTier } from '../adaptive/device-profile';
 
 const Player = dynamic(() => import('./AttendanceAnimationPlayer'), { ssr: false });
 
-export type Illustration = 'badge' | 'cake' | 'bloom' | 'sunrise' | 'camera' | 'welcome' | 'clock' | 'calendar' | 'tasks' | 'profile' | 'scissors';
+export type Illustration = `saved-${number}` | 'badge' | 'cake' | 'bloom' | 'sunrise' | 'camera' | 'welcome' | 'clock' | 'calendar' | 'tasks' | 'profile' | 'scissors';
 type Kind = 'approved' | 'loader' | Illustration;
 
 /** Decorative motion is loaded only when visible and allowed by the user's motion preference. */

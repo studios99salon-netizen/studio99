@@ -79,3 +79,28 @@ for(const name of ['welcome','badge','cake','bloom','sunrise','camera','shift-cl
   console.log(name,op,'frames passed');
 }
 surface.dispose();
+
+const portraits = kit.MakeSurface(size,size);
+const badges = new Set();
+for (let variant=0; variant<6; variant++) {
+  const source=readFileSync(new URL('../../public/animations/pip-saved-'+variant+'.json',import.meta.url),'utf8');
+  const clip=kit.MakeAnimation(source);
+  const ctx=portraits.getCanvas();
+  let first;
+  for(let f=0;f<168;f++) {
+    ctx.clear(kit.TRANSPARENT);
+    clip.seekFrame(f);
+    clip.render(ctx,kit.LTRBRect(0,0,size,size));
+    const pixels=Buffer.from(ctx.readPixels(0,0,format));
+    if(!f) first=pixels;
+    if(f===167) assert(first.equals(pixels),'badge seam');
+    for(let i=0;i<size;i++)
+      for(const j of [i,size*i,size*i+size-1,size*(size-1)+i])
+        assert(!pixels[4*j+3],'badge clipped');
+  }
+  badges.add(first.toString('base64'));
+  clip.delete();
+}
+assert.equal(badges.size,6);
+portraits.dispose();
+console.log('Six saved badges passed');
