@@ -1,5 +1,5 @@
 # Builds a signed Android APK and publishes it to R2, so every installed phone offers the update on its next open.
-# Only needed for native changes (icon, launch screen, permissions, plugins); web changes ship with deploy.yml.
+# Packages the full Next export. Run after Android UI, asset or native changes.
 # Run it from the Actions tab (or `gh workflow run release-android.yml -f note="..."`) on the `live` branch.
 # It commits the version bump and app-releases/android.json back to `live`, as release:android does locally.
 name: Release Android
