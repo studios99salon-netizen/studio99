@@ -1720,3 +1720,6 @@ html:has(.workspace-tour[open]) { overflow: hidden; }
   62% { opacity: .55; transform: scale(.86, .74); border-radius: 45% 45% 52% 52%; }
   85%, 100% { opacity: 0; transform: scale(.56); }
 }
+.shift-times { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.shift-times > span { white-space: nowrap; }
+.shift-summary time .muted { margin-inline-start: 4px; font-size: .875rem; }

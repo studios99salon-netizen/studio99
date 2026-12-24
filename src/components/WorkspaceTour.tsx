@@ -10,7 +10,7 @@ const pages = [
     question: 'First shift here?', tip: 'Save your usual hours if asked. Your first face scan also clocks you in.' },
   { art: 'scissors', title: 'End your shift', body: 'Before you leave the salon, tap Clock out. You’ll see your finish time and total hours.',
     question: 'Forgot to clock out?', tip: 'Open History, find the shift and tell your manager the date and the time you left.' },
-  { art: 'calendar', title: 'Check your hours', body: 'Tap History in Attendance and choose a month to see each shift and the hours you worked.',
+  { art: 'calendar', title: 'Check your hours', body: 'Open History in Attendance to check your clock-in, clock-out and hours for the last seven days.',
     question: 'Need leave or a late start?', tip: 'Open Requests, tap New request and choose Leave or Late arrival. Add your dates and reason, then check back for approval.' },
   { art: 'tasks', title: 'Your shift tasks', body: 'Open a task on Home to see the details. Mark it Done when you finish.',
     question: 'Try a sample task', tip: 'Restock clean towels' },

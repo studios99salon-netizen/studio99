@@ -265,3 +265,24 @@ describe('employee overview', () => {
     expect((await call('/api/admin/employees?month=2026-13', {}, admin)).status).toBe(400);
   });
 });
+
+it('limits history and photo lookup to this employee and seven salon dates', async () => {
+  const staff = await login('staff@s.test');
+  const other = await addUser('other@s.test', 'staff');
+  const { addDays } = await import('../worker/calendar');
+  const today = dateInTimezone(new Date(), TZ);
+  const create = (userId: number, date: string) => insertAttendance({ userId, date, checkedInAt: at(date, '09:00') / 1000 });
+  const expired = await create(staffId, addDays(today, -7));
+  const first = await create(staffId, addDays(today, -6));
+  const yesterdayId = await create(staffId, addDays(today, -1));
+  await create(other, today);
+  await create(staffId, addDays(today, 1));
+  const history = await call('/api/attendance/me?userId=' + other, {}, staff);
+  expect(history.headers.get('cache-control')).toContain('no-store');
+  const week = await json<{ today: string; from: string; records: { id: number }[] }>(history);
+  expect(week.today).toBe(today);
+  expect(week.from).toBe(addDays(today, -6));
+  expect(week.records.map(r => r.id)).toEqual([yesterdayId, first]);
+  expect((await call('/api/attendance/photo/' + expired, {}, staff)).status).toBe(404);
+  expect((await call('/api/attendance/me', {})).status).toBe(401);
+});

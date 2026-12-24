@@ -1,3 +1,4 @@
+import { deliverShifts } from './shift-archive';
 // Monitoring and recovery engine: request ids, structured logs (read by Workers Logs), deep health
 // checks and the nightly maintenance job.
 import { createMiddleware } from 'hono/factory';
@@ -68,6 +69,7 @@ async function cleanUp(env: Env) {
  * fails; a failed backup is logged as an error, and a failed cleanup is logged and then thrown.
  */
 export async function runMaintenance(env: Env) {
+  await deliverShifts(env);
   const [cleanup, onboarding] = await Promise.allSettled([cleanUp(env), retryRegistrations(env)]);
   if (onboarding.status === 'rejected') log('error', 'onboarding.retry_failed');
   // After the cleanup, so the copy holds no expired sessions or retry keys.

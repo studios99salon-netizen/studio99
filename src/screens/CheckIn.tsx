@@ -6,7 +6,7 @@ import { ApiError, accessOf, api, photoUrl, type AttendanceRecord } from '../api
 import { bestMatch, MIN_MATCH, MIN_REAL, MIN_LIVE, SCAN_POSES } from '../face-scan';
 import type { DemoProfile } from './Signup';
 import { useSWRConfig } from 'swr';
-import { useTodayAttendance } from '../attendance-data';
+import { HISTORY_KEY, useTodayAttendance, type AttendanceWeek } from '../attendance-data';
 import { useAuth } from '../auth';
 import dynamic from 'next/dynamic';
 import type { GeoFix } from '../components/CameraCapture';
@@ -71,11 +71,10 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
   const today = demo ? { date: previewRecord?.date ?? todayLocal(), record: previewRecord } : preview ? { date: '2026-01-26', record: previewRecord } : liveToday;
   const { mutate: refreshCache } = useSWRConfig();
   const load = () => { void updateToday(); };
-  // Put the server's record straight into the cached month log so it changes with the button, not after a refetch.
-  const syncHistory = (rec: AttendanceRecord) => void refreshCache<{ records: AttendanceRecord[] }>(
-    (key) => key === `/api/attendance/me?month=${rec.date.slice(0, 7)}`,
-    (data) => data && { ...data, records: data.records.some((r) => r.id === rec.id) ? data.records.map((r) => (r.id === rec.id ? rec : r)) : [rec, ...data.records] },
-    { revalidate: false },
+  // Replace the cached punch immediately, then reconcile the salon date after midnight.
+  const syncHistory = (rec: AttendanceRecord) => void refreshCache<AttendanceWeek>(
+    HISTORY_KEY, data => data && { ...data, records: [rec, ...data.records.filter(r => r.id !== rec.id)] },
+    { revalidate: true },
   );
   const [capture, setCapture] = useState<Capture | null>(null);
   const [location, setLocation] = useState<GeoFix | null>(null);
@@ -297,7 +296,7 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
           : <SelfieReceipt path={preview ? undefined : `/api/attendance/photo/${record.id}`} title="Check-in saved" detail={preview ? 'Sample attendance' : `${record.siteName ?? 'Work location'} · ${record.distanceM} m away`} />)}
         {!demo && record?.hasCheckoutPhoto && <SelfieReceipt path={preview ? undefined : `/api/attendance/photo/${record.id}?kind=checkout`} title="Check-out saved" detail={preview ? 'Sample attendance' : formatTime(record.checkedOutAt!, timeZone)} />}
         {record && <div className="attendance-today"><span className="eyebrow">Today</span><TodayTimes record={record} timeZone={timeZone} /></div>}
-        {demo ? <p className="demo-note muted small">Demo only. Face and GPS checks run on this phone without a branch boundary. End demo to erase your scan and times.</p> : <AttendanceLog preview={preview} />}
+        {demo ? <p className="demo-note muted small">Demo only. Face and GPS checks run on this phone without a branch boundary. End demo to erase your scan and times.</p> : <AttendanceLog preview={preview} sample={previewRecord} />}
       </>}
       {capture && <Dialog label={capture.enroll ? 'Face scan' : capture.action === 'out' ? 'Face check to clock out' : 'Face check to clock in'} className="camera-dialog" onClose={cancel} dismissible={!busy}>
         {basic
