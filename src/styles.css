@@ -1677,3 +1677,15 @@ html:has(.workspace-tour[open]) { overflow: hidden; }
   .content .admin-workspace .stats.four { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .content .section-heading > h2 { min-width: 0; }
 }
+
+/* First use of an employee code */
+.employee-login .signup-questions { text-align: center; min-width: 0; }
+.signup-progress { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: .875rem; color: var(--muted); }
+.signup-questions .attendance-animation { width: min(30svh, 70vw, 240px); aspect-ratio: 1; margin: 6px auto 16px; }
+.signup-questions h1 { outline: none; }
+.signup-questions p:empty { display: none; }
+.signup-questions .signup-options { display: grid; gap: 8px; border: 0; padding: 0; min-width: 0; }
+.signup-questions .signup-options label { display: flex; align-items: center; flex-direction: row; gap: 12px; background: var(--pane); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 16px; min-height: 50px; color: var(--text); }
+.signup-questions .signup-options label:has(:checked) { border-color: var(--primary); }
+.signup-questions .signup-options input[type=radio] { appearance: auto; accent-color: var(--primary); width: 20px; height: 20px; min-height: 0; flex: none; }
+:root[data-keyboard] .signup-questions .attendance-animation { display: none; }

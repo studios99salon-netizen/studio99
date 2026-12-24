@@ -23,6 +23,7 @@ import { clientIp, jsonBody, positiveId, sensitiveRateLimit, text } from './prot
 import { shiftDate } from './rules';
 import { getPolicy } from './settings';
 import type { AppEnv } from './types';
+import { deliverRegistration } from './onboarding-record';
 import { usualHours } from './usual-hours';
 
 // Kept low because there are only 90,000 codes: at 100 wrong tries a day, guessing one takes weeks and shows in Activity.
@@ -116,7 +117,8 @@ signup.post('/register', sensitiveRateLimit('login'), async (c) => {
   // No password: an empty hash never matches one. The address only keeps the unique email index satisfied.
   const user = newUser({
     _id: id, email: `code-${id}@no-email.invalid`, role: 'staff', site_id: row.site_id, password_hash: '', salt: '',
-    name, birth_year: new Date().getUTCFullYear() - age, gender, usual_hours: hours,
+    name, created_at: now, birth_year: new Date(now * 1000).getUTCFullYear() - age, gender, usual_hours: hours,
+    onboarding_pending: true,
   });
   const { session, token, tokenHash } = await createSession(c, id);
   await db.batch([
@@ -128,8 +130,10 @@ signup.post('/register', sensitiveRateLimit('login'), async (c) => {
       after: { name, siteId: row.site_id, session: publicId(tokenHash) },
     }),
   ]).catch((err) => { throw err instanceof BatchAborted ? wrongCode() : err; });
+  const registered = { ...user, _id: id, id } as UserDoc;
+  await deliverRegistration(c.env, registered);
   c.header('Cache-Control', 'no-store');
-  return c.json({ token, user: sessionUser({ ...user, _id: id, id } as UserDoc) }, 201);
+  return c.json({ token, user: sessionUser(registered) }, 201);
 });
 
 // ---- The owner's side ----
