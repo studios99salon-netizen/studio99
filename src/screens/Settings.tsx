@@ -183,6 +183,6 @@ export default function Settings({ preview = false }: { preview?: boolean }) {
       {preview ? <Link href="/login" className="danger"><Icon name="logout" size={20} /><span>Go to sign in</span></Link>
         : <button onClick={logout} className="danger"><Icon name="logout" size={20} /><span>Sign out</span></button>}
     </div>
-    <div className="profile-footnote"><span>Studio 99 Attendance</span></div>
+    <div className="profile-footnote"><span>Studio99</span></div>
   </>;
 }
