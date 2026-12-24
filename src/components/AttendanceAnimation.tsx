@@ -61,7 +61,7 @@ export default function AttendanceAnimation({ kind, onReady, onFirstFrame, stati
 
   return <span ref={container} className={`attendance-animation attendance-animation--${kind}`} aria-hidden="true">
     <span className="attendance-animation-fallback" style={{
-      backgroundImage: decorative ? `url(/animations/${fullScreen ? 'tour-' : ''}${kind === 'clock' ? 'shift-clock' : kind}.webp)` : undefined,
+      backgroundImage: decorative ? `url(/animations/${fullScreen || kind === 'clock' ? 'pip-' : ''}${kind === 'clock' ? 'shift-clock' : kind}.${fullScreen || kind === 'clock' ? 'svg' : 'webp'})` : undefined,
       visibility: showPlayer && ready ? 'hidden' : 'visible' }}>
       {decorative ? null : kind === 'approved' ? <Icon name="check" size={20} /> : <span className="attendance-animation-placeholder"><i /><i /><i /></span>}
     </span>
