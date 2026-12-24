@@ -1415,7 +1415,7 @@ a.text-button::after, .section-heading > a::after, a.link-arrow::after { content
   background: transparent;
   box-shadow: none;
 }
-.attendance-animation--clock { width: clamp(136px, 23svh, 200px); aspect-ratio: 1; margin: 0 auto 8px; }
+.attendance-animation--clock, .attendance-animation--welcome { width: clamp(136px, 23svh, 200px); aspect-ratio: 1; margin: 0 auto 8px; }
 
 .clock-date { color: var(--panel-muted); font-size: .9375rem; }
 .clock-now { display: block; margin-top: 6px; font-size: min(3.75rem, 22cqi); line-height: 1.05; font-weight: 350; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }

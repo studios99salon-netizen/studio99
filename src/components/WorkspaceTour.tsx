@@ -6,7 +6,7 @@ import Wordmark from './Wordmark';
 import Icon from './Icon';
 
 const pages = [
-  { art: 'clock', title: 'Start your shift', body: 'At the salon, tap Clock in on Attendance. Follow the camera prompts and check your start time.',
+  { art: 'camera', title: 'Start your shift', body: 'At the salon, tap Clock in on Attendance. Follow the camera prompts and check your start time.',
     question: 'First shift here?', tip: 'Save your usual hours if asked. Your first face scan also clocks you in.' },
   { art: 'scissors', title: 'End your shift', body: 'Before you leave the salon, tap Clock out. You’ll see your finish time and total hours.',
     question: 'Forgot to clock out?', tip: 'Open History, find the shift and tell your manager the date and the time you left.' },
