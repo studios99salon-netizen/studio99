@@ -36,7 +36,9 @@ export default function AttendanceAnimation({ kind, onReady, onFirstFrame, stati
 
   useEffect(() => {
     const node = container.current;
-    if (!node || staticOnly || finished || (decorative && perfTier() === 'lite')) return;
+    // The tour mounts one small canvas at a time, even on lower-end devices.
+    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    if (!node || staticOnly || finished || (decorative && (saveData || (!fullScreen && perfTier() === 'lite')))) return;
     let timer: number | undefined;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let visible = false;
@@ -55,7 +57,7 @@ export default function AttendanceAnimation({ kind, onReady, onFirstFrame, stati
     motion.addEventListener('change', update);
     document.addEventListener('visibilitychange', update);
     return () => { window.clearTimeout(timer); observer?.disconnect(); motion.removeEventListener('change', update); document.removeEventListener('visibilitychange', update); };
-  }, [staticOnly, finished, decorative]);
+  }, [staticOnly, finished, decorative, fullScreen]);
 
   const showPlayer = active && !staticOnly && !finished;
 

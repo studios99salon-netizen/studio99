@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { api, setToken, type User } from '../api';
+import { startEmployeeTour } from '../employee-tour';
 import { useAuth } from '../auth';
 import { AGE_RANGE, GENDERS } from '../employee-details';
 
@@ -29,6 +30,7 @@ export default function Signup({ setup, onBack, onDemo }: { setup?: CodeSetup; o
         method: 'POST', body: JSON.stringify({ ...Object.fromEntries(fields), code: setup?.code, age: Number(fields.get('age')) }),
       });
       setToken(result.token);
+      startEmployeeTour(result.user.id);
       applyUser(result.user);
     } catch (e) {
       setError((e as Error).message);
