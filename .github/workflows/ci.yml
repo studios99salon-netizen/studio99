@@ -54,7 +54,8 @@ jobs:
           done
           docker exec studio99-test mongosh --quiet --eval '
             rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27017"}]})
-            assert.soon(() => db.hello().isWritablePrimary, "no primary", 30000)
+            for (let i=0; i<60 && !db.hello().isWritablePrimary; i++) sleep(500)
+            if (!db.hello().isWritablePrimary) throw new Error("no primary")
           '
       - name: Full test suite
         run: npm test
