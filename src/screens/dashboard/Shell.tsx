@@ -8,7 +8,7 @@ import { accessOf } from '../../api';
 import { useAuth } from '../../auth';
 import Wordmark from '../../components/Wordmark';
 import Onboarding, { useOnboardingGate } from '../../components/Onboarding';
-import { Skeleton } from '../../components/Skeleton';
+import SessionLoading from '../../components/SessionLoading';
 import Tour, { startTour, type TourStep } from '../../components/Tour';
 import { useAdminRequests } from '../../work-data';
 import { Avatar } from './corbel';
@@ -58,22 +58,6 @@ function Canvas({ children }: { children: ReactNode }) {
   return <div data-theme="light" className="cb min-h-[100dvh] w-full min-w-0">{children}</div>;
 }
 
-/** The shell's own outline while the session loads: the header row, a title and the four figure tiles. */
-function ShellSkeleton() {
-  return <div className="mx-auto w-full max-w-[100rem] pl-[var(--page-start)] pr-[var(--page-end)] pt-[calc(16px+var(--safe-top))] lg:pl-[104px] lg:pr-7 lg:pt-[22px]" role="status" aria-label="Loading the dashboard">
-    <div className="grid gap-4" aria-hidden="true">
-      <div className="flex items-center gap-5">
-        <Skeleton className="sk-line" style={{ width: 110, height: 24 }} />
-        <Skeleton className="sk-line max-lg:hidden" style={{ width: 440, height: 40, borderRadius: 999, marginInline: 'auto' }} />
-      </div>
-      <Skeleton className="sk-line" style={{ width: 180, marginTop: 28 }} />
-      <Skeleton className="sk-line" style={{ width: 'min(420px, 80%)', height: 44 }} />
-      <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="sk-line" style={{ height: 132, borderRadius: 12 }} />)}</div>
-    </div>
-    <span className="sr-only">Loading the dashboard…</span>
-  </div>;
-}
-
 /** Only the owner manages the salon here. Branch managers and staff sign in fine but work in the attendance app. */
 function OwnerOnly({ name, manager, onSignOut }: { name: string; manager: boolean; onSignOut: () => void }) {
   return <div className="db-login-screen"><div className="db-staff">
@@ -115,7 +99,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
   }, [onLogin, loading, user]);
 
   if (onLogin) return <Canvas>{children}</Canvas>;
-  if (loading || !user) return <Canvas><ShellSkeleton /></Canvas>;
+  if (loading || !user) return <SessionLoading />;
   if (access !== 'admin') return <Canvas><OwnerOnly name={user.name} manager={access === 'manager'} onSignOut={() => void logout()} /></Canvas>;
   if (UNDER_MAINTENANCE) return <Canvas><Maintenance onSignOut={() => void logout()} /></Canvas>;
   if (onboarding.active) return <Canvas><Onboarding surface="dashboard" onDone={onboarding.done} /></Canvas>;

@@ -4,7 +4,7 @@ import { useEffect, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { accessOf } from '../api';
 import { useAuth } from '../auth';
-import ScreenSkeleton from './ScreenSkeleton';
+import SessionLoading from './SessionLoading';
 import Onboarding, { useOnboardingGate } from './Onboarding';
 
 /** `team`: admins and branch managers. `admin`: admins only. The server enforces the same rules. */
@@ -19,7 +19,7 @@ export default function RequireUser({ admin = false, team = false, children }: {
     if (!user) router.replace('/login/');
     else if (!allowed) router.replace(team || access === 'staff' ? '/' : '/admin/');
   }, [user, loading, allowed, access, team, router]);
-  if (loading || !allowed) return <ScreenSkeleton />;
+  if (loading || !allowed) return <SessionLoading />;
   // Terms, privacy choices and (for the owner) the privacy contact come before anything else.
   if (onboarding.active) return <Onboarding surface="app" onDone={onboarding.done} />;
   return children;

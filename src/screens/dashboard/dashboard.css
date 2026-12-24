@@ -745,11 +745,6 @@ textarea { display: block; min-height: 96px; resize: vertical; line-height: 1.45
 .sk-line { height: 12px; border-radius: 6px; }
 .sk-pill { width: 64px; height: 22px; border-radius: var(--pill); }
 .sk-avatar { width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0; }
-.workspace-skeleton { max-width: 560px; margin-inline: auto; padding: calc(28px + var(--safe-top)) var(--page-end) 28px var(--page-start); display: flex; flex-direction: column; gap: 16px; }
-.skeleton-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.skeleton-today { height: 300px; border-radius: var(--r-lg); }
-.skeleton-strip { height: 96px; margin-top: 24px; }
-.skeleton-list { height: 192px; }
 @keyframes fade { from { opacity: 0; } }
 
 @media (min-width: 1000px) {
