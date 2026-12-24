@@ -1,16 +1,16 @@
 {
-  "version": "1.30",
-  "build": 31,
-  "published": "2026-12-24T05:00:16.167Z",
+  "version": "1.31",
+  "build": 32,
+  "published": "2026-12-24T05:17:11.753Z",
   "notes": [
-    "See your last seven days in Attendance, meet your shift cat and try the new blue navigation."
+    "Studio99 now includes screens and animations on your phone. Back returns one step at a time. Connect to sign in and save attendance."
   ],
   "minBuild": 0,
   "signer": "7c47d69a1ad711322feef797e4b0cbd630946fd8b0c4b60b745b965a26012969",
   "apk": {
-    "file": "studio99-1.30-31.apk",
-    "sha256": "778c0f96ae31b16484baba95131a4b5076b455d46326dab47bf392cfdbd81486",
-    "size": 3347250
+    "file": "studio99-1.31-32.apk",
+    "sha256": "081d67132d0ad557fde0323d2663b1822f3e062b5f94a7cb346fe258a191de18",
+    "size": 23563805
   },
   "releases": [
     {
@@ -140,6 +140,14 @@
       "published": "2026-12-24T05:00:16.167Z",
       "notes": [
         "See your last seven days in Attendance, meet your shift cat and try the new blue navigation."
+      ]
+    },
+    {
+      "version": "1.31",
+      "build": 32,
+      "published": "2026-12-24T05:17:11.753Z",
+      "notes": [
+        "Studio99 now includes screens and animations on your phone. Back returns one step at a time. Connect to sign in and save attendance."
       ]
     }
   ]
