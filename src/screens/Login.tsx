@@ -91,7 +91,9 @@ export default function Login() {
     <div className="db-login-screen">
       <div className="db-login">
         <section className="db-login-brand">
-          <div className="login-signature"><AttendanceAnimation kind="scissors" /><Wordmark /></div>
+          <div className="login-signature"><Wordmark />
+            {!signup && !owner && <AttendanceAnimation kind="clock" />}
+          </div>
           <p className="db-login-lede">Clock in, check your shifts and review your pay.</p>
           <ul className="db-login-points">
             <li>Clock in and out with a quick photo check</li>

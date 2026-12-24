@@ -10,7 +10,7 @@ or any fresh clone can do the work. Shipping goes through GitHub: nothing has to
 | Web, dashboard, API, Worker | Merge a pull request into `live` | `.github/workflows/deploy.yml` builds, deploys and checks `/api/health?deep` |
 | Native Android (icon, permissions, plugins, launch screen) | Actions → **Release Android** → Run workflow on `live` | `.github/workflows/release-android.yml` signs the APK, uploads it to R2 and commits the version bump to `live` |
 | Undo a bad release | Actions → **Roll back** → Run workflow | `.github/workflows/rollback.yml` puts the previous version back; Deploy also does this itself when its health check fails |
-| Every push and pull request | Automatic | `.github/workflows/ci.yml` runs typecheck and build; pull requests into `live` also run the Atlas tests |
+| Every push and pull request | Automatic | `.github/workflows/ci.yml` runs typecheck and build; pull requests into `live` run the full test suite against an isolated MongoDB replica set on the runner |
 
 Phones load the live site, so a web deploy reaches the Android app on its next open. Only native changes need a release.
 
@@ -32,7 +32,7 @@ Set these under Settings → Secrets and variables → Actions:
 | --- | --- | --- |
 | `CLOUDFLARE_API_TOKEN` | deploy, Android release | A Cloudflare API token on the studios99salon account (`6f5e8931…bdfa`). Create it from the **Edit Cloudflare Workers** template and add **Workers R2 Storage: Edit**. |
 | `ANDROID_KEYSTORE_BASE64` | Android release | `android/signing/studio99.keystore`, base64-encoded. Every release must be signed with this key, or installed phones can never update. |
-| `MONGODB_URI_TEST` | CI tests | A `mongodb://` connection string for a database user that can only read and write `studio99_test` and `studio99_dev`. |
+| `MONGODB_URI_TEST` | Manual Atlas workflow only | A `mongodb://` connection string for a database user that can only read and write `studio99_test` and `studio99_dev`. |
 
 From the studio's Mac, after `gh auth login`:
 

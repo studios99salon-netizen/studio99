@@ -602,9 +602,13 @@ describe('fixes', () => {
 });
 
 describe('employee codes', () => {
+  // The edge limiter outlives resetDb. Keep one network per scenario, shared by every call in it.
+  let scenario = 0;
+  let network: string;
+  beforeEach(() => { network = `203.0.113.${++scenario}`; });
   const issue = (token: string, body: object) => call('/api/admin/codes', { method: 'POST', body: JSON.stringify(body) }, token);
-  const enter = (code: string, ip = '203.0.113.9') => call('/api/signup/code', { method: 'POST', headers: { 'CF-Connecting-IP': ip }, body: JSON.stringify({ code }) });
-  const join = (code: string, name = 'Ravi') => call('/api/signup/register', { method: 'POST', headers: { 'CF-Connecting-IP': '203.0.113.9' }, body: JSON.stringify({
+  const enter = (code: string, ip = network) => call('/api/signup/code', { method: 'POST', headers: { 'CF-Connecting-IP': ip }, body: JSON.stringify({ code }) });
+  const join = (code: string, name = 'Ravi') => call('/api/signup/register', { method: 'POST', headers: { 'CF-Connecting-IP': network }, body: JSON.stringify({
     code, name, age: 24, gender: 'male', start: '09:00', end: '18:00', role: 'admin', siteId: 98765, managedSiteIds: [98765],
   }) });
   type Row = { id: number; code: string; person: { name: string } | null; signIns: number; devices: { device: string }[]; attendance: { date: string }[]; lastDevice: string | null };

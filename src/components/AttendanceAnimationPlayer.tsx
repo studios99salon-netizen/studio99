@@ -21,7 +21,7 @@ export default function AttendanceAnimationPlayer({ kind, fullScreen, onReady, o
     }
   }, [onReady, onFirstFrame, onComplete]);
   const src = { approved: 'approved.lottie', loader: 'attendance-loader.lottie', clock: 'shift-clock.json', tasks: 'tasks.json', calendar: 'calendar.json', profile: 'profile.json', scissors: 'scissors.json' }[kind];
-  return <DotLottieReact className="attendance-animation-canvas" src={`/animations/${fullScreen ? 'tour-' : ''}${src}`} autoplay
+  return <DotLottieReact className="attendance-animation-canvas" src={`/animations/${fullScreen || kind === 'clock' ? 'pip-' : ''}${src}`} autoplay
     layout={fullScreen ? { fit: 'contain', align: [0.5, 0] } : undefined}
     loop={kind === 'loader'} dotLottieRefCallback={ref} renderConfig={{ devicePixelRatio: fullScreen ? 1 : 1.5 }} />;
 }
