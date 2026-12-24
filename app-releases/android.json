@@ -1,15 +1,15 @@
 {
-  "version": "1.28",
-  "build": 29,
-  "published": "2026-12-23T16:11:37.855Z",
+  "version": "1.29",
+  "build": 30,
+  "published": "2026-12-24T03:42:16.953Z",
   "notes": [
-    "Clock in and out with a clearer Attendance screen, review your shifts and explore the new employee tour from Profile. Look for the new blue scissors icon."
+    "Meet Pip on Attendance and employee sign-in. Open Profile and tap Take the tour to explore the five new animations."
   ],
   "minBuild": 0,
   "signer": "7c47d69a1ad711322feef797e4b0cbd630946fd8b0c4b60b745b965a26012969",
   "apk": {
-    "file": "studio99-1.28-29.apk",
-    "sha256": "4ded88078e69c305a68325220ea4dd1e638aa810532de17a84ebb810bcfd8bb0",
+    "file": "studio99-1.29-30.apk",
+    "sha256": "c3d7dac45453975087531ce2942fd0ead1915d44f513630c0d588256693762d3",
     "size": 3347250
   },
   "releases": [
@@ -124,6 +124,14 @@
       "published": "2026-12-23T16:11:37.855Z",
       "notes": [
         "Clock in and out with a clearer Attendance screen, review your shifts and explore the new employee tour from Profile. Look for the new blue scissors icon."
+      ]
+    },
+    {
+      "version": "1.29",
+      "build": 30,
+      "published": "2026-12-24T03:42:16.953Z",
+      "notes": [
+        "Meet Pip on Attendance and employee sign-in. Open Profile and tap Take the tour to explore the five new animations."
       ]
     }
   ]
