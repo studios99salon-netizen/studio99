@@ -24,6 +24,9 @@ How a broken release is contained:
   emails about.
 - If a release crashes on start, a small script outside the app (`src/recovery-script.ts`) keeps looking for a newer
   version and loads it, so phones that keep the app open recover on their own once a fix or rollback is live.
+- If the app stays on its grey loading screen, a script file failed to load. Phones cache files under `/_next/static/` for
+  a year, including a "not found" answer received in the middle of a deploy. The same script fetches the file again and
+  reloads. On a phone it can't reach, clear the app's cache (App info → Storage usage → Clear cache, not Clear data).
 - A rollback changes code, not data. For data, see Backups and restore.
 
 Control rests on these accounts. Whoever holds them holds the app, so keep two-step verification and recovery codes on
