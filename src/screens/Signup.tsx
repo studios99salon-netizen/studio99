@@ -12,10 +12,10 @@ export type DemoProfile = { name: string; start: string; end: string };
 export type CodeSetup = { code: string; name: string; branch: string | null };
 
 const questions = [
-  { title: 'What’s your full name?', art: 'profile' },
-  { title: 'How old are you?', art: 'calendar' },
-  { title: 'What’s your gender?', art: 'tasks' },
-  { title: 'When do you usually work?', art: 'clock' },
+  { title: 'What’s your full name?', art: 'badge' },
+  { title: 'How old are you?', art: 'cake' },
+  { title: 'What’s your gender?', art: 'bloom' },
+  { title: 'When do you usually work?', art: 'sunrise' },
 ] as const;
 
 export default function Signup({ setup, onBack, onDemo }: { setup?: CodeSetup; onBack: () => void; onDemo?: (profile: DemoProfile) => void }) {

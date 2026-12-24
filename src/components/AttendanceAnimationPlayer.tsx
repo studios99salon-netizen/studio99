@@ -7,7 +7,7 @@ import { DotLottieReact, setWasmUrl, type DotLottie } from '@lottiefiles/dotlott
 // Keep the runtime local so the web and installed Android app work without a CDN.
 setWasmUrl('/animations/dotlottie-player.wasm');
 
-export default function AttendanceAnimationPlayer({ kind, fullScreen, onReady, onFirstFrame, onComplete }: { fullScreen: boolean; kind: 'approved' | 'loader' | Illustration; onComplete?: () => void; onReady: () => void; onFirstFrame?: () => void }) {
+export default function AttendanceAnimationPlayer({ asset, kind, fullScreen, onReady, onFirstFrame, onComplete }: { asset: string; fullScreen: boolean; kind: 'approved' | 'loader' | Illustration; onComplete?: () => void; onReady: () => void; onFirstFrame?: () => void }) {
   const ref = useCallback((player: DotLottie | null) => {
     if (!player) return;
     player.addEventListener('load', onReady);
@@ -20,8 +20,9 @@ export default function AttendanceAnimationPlayer({ kind, fullScreen, onReady, o
       player.addEventListener('render', firstFrame);
     }
   }, [onReady, onFirstFrame, onComplete]);
-  const src = { approved: 'approved.lottie', loader: 'attendance-loader.lottie', clock: 'shift-clock.json', tasks: 'tasks.json', calendar: 'calendar.json', profile: 'profile.json', scissors: 'scissors.json' }[kind];
-  return <DotLottieReact className="attendance-animation-canvas" src={`/animations/${fullScreen || kind === 'clock' ? 'pip-' : ''}${src}`} autoplay
+  const extension = kind === 'approved' || kind === 'loader' ? 'lottie' : 'json';
+  const file = kind === 'loader' ? 'attendance-loader' : asset;
+  return <DotLottieReact className="attendance-animation-canvas" src={`/animations/${file}.${extension}`} autoplay
     layout={fullScreen ? { fit: 'contain', align: [0.5, 0] } : undefined}
     loop={kind === 'loader'} dotLottieRefCallback={ref} renderConfig={{ devicePixelRatio: fullScreen ? 1 : 1.5 }} />;
 }

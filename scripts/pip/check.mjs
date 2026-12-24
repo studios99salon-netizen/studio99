@@ -33,7 +33,8 @@ function overlap(a,b) {
   for(let i=3;i<a.length;i+=4) if(a[i]>100 && b[i]>100) return true;
   return false;
 }
-for(const name of ['shift-clock','calendar','tasks','scissors','profile']) {
+const poses=new Set();
+for(const name of ['welcome','badge','cake','bloom','sunrise','camera','shift-clock','calendar','tasks','scissors','profile']) {
   const source=readFileSync(new URL('../../public/animations/pip-'+name+'.json',import.meta.url),'utf8');
   const {fr,w,h,ip,op,assets}=JSON.parse(source);
   assert.deepEqual([fr,w,h,ip,op,assets],[60,400,400,0,168,[]]);
@@ -48,6 +49,11 @@ for(const name of ['shift-clock','calendar','tasks','scissors','profile']) {
   const body=isolate(source,['Coat']);
   const feet=isolate(source,['Foot']);
   const still=render(clip,0);
+  const head=isolate(source,['Head']);
+  const portrait=Buffer.from(render(head,0)).toString('base64');
+  assert(!poses.has(portrait),name+' duplicates another character');
+  poses.add(portrait);
+  head.delete();
   const feetAtRest=render(feet,0);
   for(let frame=0;frame<op;frame++){
     const label=name+' frame '+frame;

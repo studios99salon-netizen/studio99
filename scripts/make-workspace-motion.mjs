@@ -1,4 +1,4 @@
-// Generate the compact feature icons and Pip's five transparent scenes.
+// Generate the compact feature icons and the salon crew’s transparent scenes.
 import { writeFile } from 'node:fs/promises';
 import { fixed, tween, group, part, curve, still } from './pip/ink.mjs';
 
@@ -129,7 +129,7 @@ function face(wink) {
   ];
 }
 // The elbow turns at the shoulder. The wrist follows a few frames later.
-function waveArm(){
+function waveArm(coat){
   const palm=group('Palm',[
     dot(0,2,10,8,coral),
     ...[-1,0,1].map(s=>dot(s*5,-5+Math.abs(s)*1.6,3.6,4,coral)),
@@ -138,7 +138,7 @@ function waveArm(){
   const elbow=curve('Elbow',[-33,-14],[
     [-33,-23,-17,-24,-14,-16],[-12,-8,-7,-9,0,-10],
     [13,-11,14,9,1,11],[-19,14,-32,2,-33,-14]
-  ],fur);
+  ],coat);
   return group('Wave',[palm,elbow],-27,43,
     tween([0,0],[14,-13],[32,15],[49,-10],[66,12],[85,-4],[110,0]));
 }
@@ -152,50 +152,169 @@ function grip(name,x,y,side) {
       [-8,8,-10,6,-8,3],[-11,1,-11,-2,-8,-4]],cream)
   ],x,y,side*12,100,fixed([side*100,100]));
 }
-const props = {...illustrations, 'shift-clock': body,
+// The salon crew share joint coordinates, with different faces, costumes and timing.
+const cocoa=['dd9a67','a65937','70342e'];
+const sky=['cff8ff','71c9f6','4893da'];
+const slate=['515474','272741','191931'];
+const lilac=['faf2ff','c2b7ff','9183d9'];
+const grass=['d7fc90','8fd779','36aa86'];
+const peach=['fff8cf','ffd47d','f99856'];
+const cast={
+  welcome: {animal:'Puppy', coat:peach, apron:mint, tilt:12, beat:25},
+  badge: {animal:'Bunny', coat:ivory, apron:rose, tilt:-10, beat:34},
+  cake: {animal:'Bear', coat:cocoa, apron:sky, tilt:7, beat:51},
+  bloom: {animal:'Koala', coat:lilac, apron:plum, tilt:-12, beat:41},
+  sunrise: {animal:'Chick', coat:gold, apron:mint, tilt:9, beat:28},
+  camera: {animal:'Panda', coat:ivory, apron:blue, tilt:-6, beat:39},
+  scissors: {animal:'Lion', coat:peach, apron:plum, tilt:11, beat:42},
+  calendar: {animal:'Mouse', coat:sky, apron:rose, tilt:8, beat:55},
+  tasks: {animal:'Frog', coat:grass, apron:gold, tilt:-9, beat:31},
+  profile: {animal:'Otter', coat:cocoa, apron:mint, tilt:5, beat:46},
+  'shift-clock': {animal:'Pip', coat:fur, apron:blue, tilt:-9, beat:42},
+};
+
+function portrait(name){
+  if(name==='shift-clock') return face(false);
+  const {coat,beat}=cast[name];
+  const round=(x,y,r,p)=>dot(x,y,r,r,p);
+  const ears=(x,y,d,outer,inner)=>sides.map(s=>group('Round ear',[
+    round(0,0,d*.62,inner),round(0,0,d,outer)
+  ],s*x,y,tween([0,0],[beat,0],[beat+9,s*12],[beat+23,0])));
+  const eyes=sides.map(s=>eye(s,name==='scissors'||name==='welcome'));
+  const blush=sides.map(s=>dot(s*34,14,13,7,coral));
+  const grin=line([-8,14],[[-4,21,5,21,8,14]],'502538',2);
+  const muzzle=[part('Nose',0,9,13,9,dark,0,5),grin,dot(0,14,39,25,cream)];
+  const base=dot(0,0,108,82,coat);
+  const tip=(s,x,y)=>group('Flop',[
+    dot(0,0,12,33,coral),dot(0,-2,23,48,coat)
+  ],s*x,y,tween([0,s*14],[beat-8,s*16],[beat+3,s*33],[beat+16,s*9],[beat+32,s*14]));
+  switch(name){
+    case 'welcome': return [
+      ...eyes,...blush,part('Nose',0,9,13,9,dark,0,5),grin,dot(0,19,10,10,rose),dot(0,14,39,25,cream),
+      dot(-22,0,36,44,cocoa,18),base,
+      ...sides.map(s=>group('Floppy ear',[dot(0,18,33,61,cocoa)],
+        42*s,-28,tween([0,-s*18],[beat,-s*42],[beat+15,-s*7],[beat+38,-s*18])))];
+    case 'badge': return [
+      ...eyes,...blush,dot(0,10,9,6,rose),grin,
+      part('Teeth',0,20,9,9,ivory,0,2),dot(0,0,98,81,['fff9fc','f9d9ed','d598ce']),...sides.map(s=>tip(s,22,-42))];
+    case 'cake': return [
+      ...eyes,...blush,...muzzle,base,...ears(38,-27,35,coat,peach)];
+    case 'bloom': return [
+      flower,...eyes,part('Nose',0,8,17,24,slate,0,9),...blush,base,
+      ...ears(48,-15,48,coat,ivory)];
+    case 'sunrise': return [
+      ...eyes,...blush,dot(0,12,23,11,stripe),dot(0,9,26,10,peach),
+      dot(0,0,105,89,coat),tip(1,5,-32),dot(-7,-40,12,22,coat,-34)];
+    case 'camera': return [
+      ...eyes,...blush,...muzzle,...sides.map(s=>dot(s*22,3,16,20,ivory)),...sides.map(s=>dot(s*23,4,27,34,slate,s*32)),
+      base,...ears(38,-28,35,slate,slate)];
+    case 'scissors': return [
+      ...eyes,...blush,...muzzle,dot(0,0,95,78,coat),...ears(34,-29,25,coat,coral),
+      group('Mane',Array.from({length:12},(_,i)=>group('Curl',[
+        round(0,-40,38,stripe)
+      ],0,0,30*i)),0,0,tween([0,0],[35,-9],[70,5],[110,0]))];
+    case 'calendar': return [
+      ...eyes,...blush,dot(0,10,12,9,rose),grin,
+      ...sides.map(s=>line([30*s,17],[[38*s,16,44*s,16,56*s,20]],'326d9c',1.4)),
+      dot(0,1,97,78,coat),...ears(43,-30,46,coat,coral)];
+    case 'tasks': return [
+      ...sides.map(s=>group('Raised eye',[eye(s,false),round(s*22,4,39,ivory),round(s*22,4,49,coat)],s*6,-24)),
+      ...blush,line([-23,7],[[-15,21,16,21,23,7]],'19544b',2.3),dot(0,21,78,33,cream),
+      dot(0,4,115,69,coat)];
+    case 'profile': return [
+      ...eyes,...blush,...muzzle,
+      ...sides.map(s=>dot(s*16,8,45,48,peach)),base,...ears(47,-13,23,coat,peach)];
+  }
+}
+
+const extras={
+  welcome:[
+    part('Keyhole',0,7,7,12,ink,0,4),dot(0,1,10,10,ink),
+    part('Lock',0,6,46,34,gold,0,10),
+    group('Shackle',[line([-13,0],[[-13,-27,13,-27,13,0]],'5566c9',7)],[[0,0,-8],[25,0,-7],[43,0,-15],[85,0,-15],[105,0,-8]],0,tween([0,0],[40,0],[60,22],[84,22],[105,0]))],
+  badge:[
+    dot(-12,-1,10,10,plum),part('Portrait',-12,9,18,8,plum,0,4),
+    ...[0,8].map((y,i)=>part('Name',11,y,18-5*i,4,blue,0,2)),
+    part('Clip',0,-18,15,9,gold,0,4),part('Card',0,0,57,37,ivory,0,6),part('Edge',0,1,61,41,blue,0,7)],
+  cake:[
+    ...[-17,0,17].map(x=>dot(x,-8,10,10,rose)),
+    part('Icing',0,-4,55,10,cream,0,5),part('Filling',0,9,53,6,rose,0,3),
+    part('Cake',0,7,53,30,peach,0,6),part('Plate',0,22,64,5,sky,0,3),
+    group('Flame',[dot(0,-6,7,12,gold)],0,-23,tween([0,6],[31,-18],[53,24],[72,-9],[90,6])),
+    part('Candle',0,-17,6,15,mint,0,2)],
+  bloom:[
+    dot(0,0,22,22,gold),
+    group('Petals',Array.from({length:8},(_,j)=>group('Petal',[dot(0,-17,19,29,rose)],0,0,45*j)),
+      0,0,tween([0,0],[22,-7],[93,47],[130,45],[165,0]))],
+  sunrise:[
+    part('Horizon',0,12,60,16,sky,0,8),
+    dot(-15,7,21,15,ivory),dot(-6,5,17,19,ivory),
+    group('Dawn',[dot(0,0,34,34,gold),...Array.from({length:10},(_,j)=>group('Ray',[
+      part('Light',0,-21,4,9,gold,0,2)],0,0,36*j))],
+      [[0,0,0],[18,0,2],[65,0,-8],[124,0,0]],0,tween([0,0],[90,28],[155,0]))],
+  camera:[
+    group('Flash',[dot(18,-11,8,6,cream)],0,0,0,100,pop(42)),
+    dot(-3,0,11,11,blue),dot(-6,-4,4,4,ivory),dot(-3,0,23,23,slate),dot(-3,0,29,29,sky),
+    part('Camera',0,0,59,40,plum,0,8),part('Shutter',-16,-21,11,6,gold,0,3),part('Viewfinder',0,-21,17,9,slate,0,3)]
+};
+
+const props = {...extras, ...illustrations, 'shift-clock': body,
   profile:[part('Clasp',20,2,20,14,gold,0,7),dot(17,2,5,5,ink),
     part('Wallet',0,7,56,34,plum,0,7),part('Cash',-3,-9,43,23,mint,-10,4),
     part('Coin',4,-20,24,24,gold,0,12),part('Fold',0,0,56,40,ink,0,7)]};
-function pip(name) {
+// Each action moves the entire held object, including both wrists.
+function present(name,beat) {
+  switch(name) {
+    case 'camera': return [[0,0,44],[18,0,48],[39,0,27],[54,0,29],[88,0,29],[122,0,44]];
+    case 'bloom': return [[0,0,43],[18,0,46],[45,-7,32],[82,7,34],[123,-3,40],[148,0,43]];
+    case 'sunrise': return [[0,0,46],[18,0,49],[66,0,31],[89,0,34],[146,0,46]];
+    case 'cake': return [[0,0,47],[25,-3,41],[52,4,38],[83,3,42],[125,0,47]];
+    case 'tasks': return [[0,-4,43],[14,-6,47],[38,5,33],[66,4,38],[102,-2,36],[137,-4,43]];
+    default: return [[0,0,46],[14,-1,49],[beat,3,35],[beat+23,2,40],[beat+52,4,37],[146,0,46]];
+  }
+}
+
+function character(name) {
   const wave=name==='scissors';
   const greeting=wave || name==='shift-clock';
-  const pose={'shift-clock':-9, scissors:11, tasks:-6, calendar:7, profile:5}[name];
-  const propScale= name==='profile'?100:42;
+  const {coat,apron,tilt:pose,beat}=cast[name];
+  const propScale= name==='profile'||name in extras?100:42;
   const tail=group('Tail',[
     line([42,-24],[[43,-26,43,-29,43,-31]],'ffedcf',15),
     line([32,-16],[[36,-15,40,-12,44,-12]],'dc6927',3),
     line([0,0],[[29,9,43,-6,43,-31]],'ed8838',15),
   ],24,62,tween([0,0],[37,-10],[71,6],[102,-8],[143,0]));
-  const head=group('Head',face(wave),[[0,0,-13],[12,0,-9],[31,2,-17],[56,2,-14],[87,-1,-16],[116,0,-12],[143,0,-13]],0,
-    tween([0,-4],[15,-2],[42,pose],[65,pose*.7],[97,-5],[143,-4]));
+  const head=group('Head',portrait(name),[[0,0,-13],[12,0,-9],[beat,2,-17],[beat+20,2,-14],[beat+47,-1,-16],[121,0,-12],[151,0,-13]],0,
+    tween([0,-4],[15,-2],[beat,pose],[beat+23,pose*.7],[110,-5],[143,-4]));
   const right=wave ? -7 : greeting ? 21 : 25;
   const wrist=wave ? 16 : 9;
   const sleeve=group('Right arm',[
-    curve('Bent arm',[-21,-8],[[-9,-12,7,-14,10,-4],[16,15,-5,17,-22,10],[-30,7,-30,-6,-21,-8]],fur)
+    curve('Bent arm',[-21,-8],[[-9,-12,7,-14,10,-4],[16,15,-5,17,-22,10],[-30,7,-30,-6,-21,-8]],coat)
   ],right,wrist,0,100,fixed([-62,100]));
   const accessory=group('Show and tell',[
     ...greeting ? [] : [grip('Hold',-25,9,-1)],
     grip('Grip',right,wrist,1),
     group(name,props[name],0,0,wave?42:-7,100,scale(propScale)),
     sleeve,
-    ...greeting ? [] : [part('Left arm',-30,9,26,23,fur,-15)],
+    ...greeting ? [] : [part('Left arm',-30,9,26,23,coat,-15)],
   ],greeting ? [[0,8,44],[18,7,47],[42,12,33],[64,11,38],[92,12,35],[122,8,44],[143,8,44]].map(([t,x,y])=>[t,wave?x+20:x,y])
-    : [[0,0,46],[14,-1,49],[40,3,35],[63,2,40],[92,4,37],[137,0,46]],0,
-    tween([0,0],[40,12],[61,-6],[79,5],[104,0]));
+    : present(name,beat),0,
+    ['camera','cake','sunrise'].includes(name) ? 7 :
+      tween([0,0],[beat,12],[beat+21,-6],[beat+39,5],[beat+64,0]));
   return [
-    ...greeting ? [waveArm()] : [], accessory,head,
+    ...greeting ? [waveArm(coat)] : [], accessory,head,
     group('Torso',[
-    part('Apron pocket',0,52,27,16,['477afe','2442b8'],0,6),
+    part('Apron pocket',0,52,27,16,apron.slice(-2),0,6),
     ...sides.map(s=>dot(s*19,37,5,5,gold)),
-    part('Apron',0,44,58,48,blue,0,15),part('Coat',0,41,74,61,fur),
+    part('Apron',0,44,58,48,apron,0,15),part('Coat',0,41,74,61,coat),
     ],0,0,0,100,tween([0,100,100],[13,103,96],[32,98,103],[53,101,99],[73,100,100])),
 
     ...sides.map(s=>part('Foot',s*20,68,30,18,cream)),
-    tail,
+    ...name==='shift-clock' ? [tail] : [],
   ];
 }
 for(const name of Object.keys(props)) {
-  const actor=group('Pip',pip(name),110,105,0,100,scale(108));
+  const actor=group(cast[name].animal,character(name),110,105,0,100,scale(['badge','scissors','calendar','sunrise'].includes(name)?104:108));
   const floor=group('Shadow',[1,2,3,4,5].map(i=>part('Soft edge',0,0,70+i*12,5+i*2,ink,0,0,4)),110,185);
   const glints=[[28,68],[189,42],[185,97]].map(([x,y],i)=>group('Glint',[
     part('Ray',0,0,3,15,gold,0,2),part('Ray',0,0,14,3,gold,0,2)
