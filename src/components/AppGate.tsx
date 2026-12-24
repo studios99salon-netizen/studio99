@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSelectedLayoutSegment } from 'next/navigatio
 import { api, APP_STATUS_EVENT, type AppStatus } from '../api';
 import { useAuth } from '../auth';
 import Wordmark from './Wordmark';
+import { androidBack } from '../back';
 import AppUpdate from './AppUpdate';
 import Icon from './Icon';
 
@@ -81,6 +82,11 @@ function Gate({ children }: { children: ReactNode }) {
   const { status, check } = useAppStatus();
   const router = useRouter();
   const pathname = usePathname().replace(/\/$/, '');
+  useEffect(() => {
+    const back = (event: Event) => androidBack(event, router);
+    window.addEventListener('studio99:back', back);
+    return () => window.removeEventListener('studio99:back', back);
+  }, [router]);
   const [adminSignIn, setAdminSignIn] = useState(false);
   const closed = status && status.mode !== 'open';
   const owner = user?.role === 'admin';

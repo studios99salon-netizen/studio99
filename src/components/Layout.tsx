@@ -41,6 +41,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const routeIndex = tabs.findIndex((tab) => isActive(tab.path, activePath));
   // The pill moves on the press, not when the next route finishes loading; the route then confirms it.
   const [pressed, setPressed] = useState<{ index: number; from: string } | null>(null);
+  useLayoutEffect(() => { setPressed(null); }, [pathname]);
   const activeIndex = pressed && pressed.from === pathname ? pressed.index : routeIndex;
   // A dot on Home tells people a message is waiting, whichever screen they are on.
   const unread = useInbox(!prefix).data?.unread ?? 0;

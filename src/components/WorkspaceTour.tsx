@@ -48,7 +48,7 @@ export default function WorkspaceTour({ onClose }: { onClose: () => void }) {
     onClose();
   }
   return <dialog className="workspace-tour" ref={dialog} aria-labelledby="guide-heading"
-    onCancel={event => { event.preventDefault(); finish(); }}
+    onCancel={event => { event.preventDefault(); if (index) go(index - 1); else finish(); }}
     onKeyDown={event => {
       if (event.key === 'ArrowLeft') go(index - 1);
       if (event.key === 'ArrowRight') go(index + 1);
