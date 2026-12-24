@@ -84,7 +84,7 @@ export default function Login() {
     if (allowed === null) return <Onboarding surface="app" demoUser={{ id: 0, role: 'staff', name: profile.name, email: '' }} onDone={setAllowed} onExit={endDemo} />;
     if (!allowed) return <main className="content"><div className="card dialog-form">
       <h2>Face check is off</h2><p>Allow both face check and location to try clocking in.</p>
-      <button className="btn primary" onClick={() => setAllowed(null)}>Review choices</button>
+      <button data-android-back className="btn primary" onClick={() => setAllowed(null)}>Review choices</button>
       <button className="text-button" onClick={endDemo}>End demo</button>
     </div></main>;
     return <main className="content demo-content"><DemoAttendance demo={{ ...profile, endDemo }} /></main>;
@@ -120,7 +120,7 @@ export default function Login() {
               {error && <p className="error" role="alert">{error}</p>}
               <button className="btn primary big" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
             </form>
-            <button className="text-button" type="button" disabled={busy} onClick={() => { setPassword(''); setError(null); setOwner(false); }}>Sign in with an employee code</button>
+            <button data-android-back className="text-button" type="button" disabled={busy} onClick={() => { setPassword(''); setError(null); setOwner(false); }}>Sign in with an employee code</button>
           </section>
           : <section className="db-login-form employee-code" key="code">
             <FlashText as="h1" text="Employee sign in" delay={0.15} />

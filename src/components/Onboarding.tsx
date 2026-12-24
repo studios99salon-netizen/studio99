@@ -150,7 +150,7 @@ export default function Onboarding({ surface, onDone, demoUser, onExit }: {
     <main className="onboard" key={step}>
       {demoUser && <div className="onboard-demo">
         <div className="section-heading"><span className="eyebrow">Employee demo</span>
-          <button type="button" className="text-button" disabled={!!busy} onClick={onExit}>End demo</button>
+          <button data-android-back type="button" className="text-button" disabled={!!busy} onClick={() => index ? setIndex(index - 1) : onExit?.()}>{index ? 'Back' : 'End demo'}</button>
         </div>
         <p className="muted small">Real camera and GPS. Demo data stays on this phone until you end the demo.</p>
       </div>}

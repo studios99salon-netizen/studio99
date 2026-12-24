@@ -61,7 +61,7 @@ export default function Signup({ setup, onBack, onDemo }: { setup?: CodeSetup; o
 
   return <section className="db-login-form signup-questions">
     <div className="signup-progress">
-      <button type="button" className="text-button" disabled={busy} onClick={() => {
+      <button data-android-back type="button" className="text-button" disabled={busy} onClick={() => {
         setError('');
         if (step) setStep(step - 1); else onBack();
       }}><Icon name="arrow" size={16} />Back</button>
