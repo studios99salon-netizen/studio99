@@ -1,6 +1,7 @@
 // Monitoring and recovery engine: request ids, structured logs (read by Workers Logs), deep health
 // checks and the nightly maintenance job.
 import { createMiddleware } from 'hono/factory';
+import { retryRegistrations } from './onboarding-record';
 import { nightlyBackup } from './backup';
 import { database } from './db';
 import { getPolicy } from './settings';
@@ -67,7 +68,8 @@ async function cleanUp(env: Env) {
  * fails; a failed backup is logged as an error, and a failed cleanup is logged and then thrown.
  */
 export async function runMaintenance(env: Env) {
-  const [cleanup] = await Promise.allSettled([cleanUp(env)]);
+  const [cleanup, onboarding] = await Promise.allSettled([cleanUp(env), retryRegistrations(env)]);
+  if (onboarding.status === 'rejected') log('error', 'onboarding.retry_failed');
   // After the cleanup, so the copy holds no expired sessions or retry keys.
   const [backup] = await Promise.allSettled([nightlyBackup(env)]);
   if (backup.status === 'rejected') log('error', 'maintenance.backup_failed', { message: String(backup.reason).slice(0, 300) });

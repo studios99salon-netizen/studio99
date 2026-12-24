@@ -31,7 +31,7 @@ export default function RequireUser({ admin = false, team = false, children }: {
 function EmployeeWelcome({ id, children }: { id: number; children: ReactNode }) {
   const [show, setShow] = useState(() => needsEmployeeTour(id));
   if (show) return <WorkspaceTour onClose={() => {
-    finishEmployeeTour(id);
+    finishEmployeeTour();
     setShow(false);
   }} />;
   return children;

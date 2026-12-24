@@ -32,6 +32,7 @@
     "@capacitor/core": "^8.6.0",
     "@lottiefiles/dotlottie-react": "^0.21.1",
     "@mediapipe/tasks-vision": "^1.2.2",
+    "@neondatabase/serverless": "1.2.2",
     "@vladmandic/human": "^3.3.6",
     "hono": "^4.13.16",
     "lucide-react": "^1.87.0",
