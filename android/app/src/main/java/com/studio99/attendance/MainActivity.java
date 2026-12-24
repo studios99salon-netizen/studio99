@@ -5,7 +5,7 @@ import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 
-/** Every page comes from the live site (server.url in capacitor.config.json). The APK holds only the "No connection" page. */
+/** Screens and assets ship in the APK. API requests use the same HTTPS origin as before. */
 public class MainActivity extends BridgeActivity {
     private boolean handlingBack;
 
@@ -14,6 +14,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AttendanceExport.class);
         registerPlugin(AppUpdater.class);
         super.onCreate(savedInstanceState);
+        if (bridge == null) return;
+        bridge.setWebViewClient(new StudioClient(bridge));
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
                 if (handlingBack) return;
