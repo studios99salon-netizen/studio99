@@ -3,7 +3,7 @@ import type { MetadataRoute } from 'next';
 export const dynamic = 'force-static';
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Studio99 Attendance', short_name: 'Attendance',
+    name: 'Studio99', short_name: 'Studio99',
     description: 'Check in with a selfie to be marked present.',
     start_url: '/', display: 'standalone', orientation: 'portrait',
     background_color: '#f4f3ef', theme_color: '#f4f3ef',

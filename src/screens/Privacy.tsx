@@ -108,7 +108,7 @@ export default function Privacy({ preview = false, hideHeader = false }: { previ
   const docs: LegalDoc[] = ['privacy', 'terms', 'policies', ...(access !== 'staff' ? ['team' as const] : [])];
   return <>
     {!hideHeader && <PageHeader title="Privacy" backHref={preview ? '/preview/settings' : '/settings'} />}
-    <p className="page-intro">What Studio99 Attendance keeps about you, why, and what you can do about it. Handled under the Digital Personal Data Protection Act, 2023.</p>
+    <p className="page-intro">What Studio99 keeps about you, why, and what you can do about it. Handled under the Digital Personal Data Protection Act, 2023.</p>
     {notice && <p className="notice" role="status">{notice}</p>}
     {error && <p className="error" role="alert">{error}</p>}
 

@@ -7,9 +7,9 @@ import { themeScript } from '../theme-script';
 const recovery = process.env.NODE_ENV === 'production' ? recoveryScript(CURRENT_BUILD) : '';
 
 export const metadata: Metadata = {
-  title: 'Studio99 Attendance',
+  title: 'Studio99',
   description: 'Your day at Studio99. Clock in with a selfie at your workplace.',
-  appleWebApp: { capable: true, statusBarStyle: 'default', title: 'Attendance' },
+  appleWebApp: { capable: true, statusBarStyle: 'default', title: 'Studio99' },
   icons: { icon: [{ url: '/favicon.ico', sizes: '48x48' }, { url: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }], apple: '/apple-touch-icon-180x180.png' },
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#f4f3ef', colorScheme: 'light' };

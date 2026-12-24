@@ -159,7 +159,7 @@ export default function Onboarding({ surface, onDone, demoUser, onExit }: {
       {step === 'terms' && <>
         <FlashText as="h1" text="Terms and policies" />
         <div className="onboard-body">
-          <p>Studio99 Attendance records your working time{contact?.studio ? ` at ${contact.studio}` : ''}. Your data is handled under India’s Digital Personal Data Protection Act, 2023.</p>
+          <p>Studio99 records your working time{contact?.studio ? ` at ${contact.studio}` : ''}. Your data is handled under India’s Digital Personal Data Protection Act, 2023.</p>
           <p>By tapping <b>I agree</b>, you confirm you are 18 or older and agree to the <DocLink doc="terms" open={setDoc} />, <DocLink doc="privacy" open={setDoc} /> and <DocLink doc="policies" open={setDoc} />{team && <>, and, because you can see other people’s records, the <DocLink doc="team" open={setDoc} /></>}.</p>
           <p>The <DocLink doc="privacy" open={setDoc} /> explains what the studio keeps about you, such as clock-in times, selfies and location, why, who can see it, and how to see, correct or delete it.</p>
         </div>

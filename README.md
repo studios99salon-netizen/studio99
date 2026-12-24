@@ -1,4 +1,4 @@
-# Studio99 Attendance
+# Studio99
 
 Next.js App Router, React, Tailwind CSS, and Motion (Framer Motion), with the reference mobile UI. Turbopack runs development and production builds. Tailwind uses its standalone CLI, including a watcher during development. Next prerenders individual routes into `out/`; the existing Cloudflare Worker serves those pages alongside the authenticated Hono API. This uses build-time rendering rather than a per-request Next.js server, so the same frontend can also ship inside the Android app.
 
@@ -151,7 +151,7 @@ Studio99 has **one address, `dashboard.salon99.studio`, and one sign-in page, `/
 
 | Who | Where they sign in | Where they land |
 | --- | --- | --- |
-| Owner, in the Android app | Studio99 Attendance | Attendance opens directly, with team tools in Profile. |
+| Owner, in the Android app | Studio99 | Attendance opens directly, with team tools in Profile. |
 | Owner, in a browser | `dashboard.salon99.studio` | The dashboard (`/dashboard/`). Opening the home page takes them there too. |
 | Staff, in a browser or the Android app | `dashboard.salon99.studio` or the app | The staff app: clock in and out, hours, tasks, requests |
 | Branch managers, in a browser or the Android app | `dashboard.salon99.studio` or the app | The staff app, where they clock in, with its management screens (requests, tasks, messages, branches) |

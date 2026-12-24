@@ -50,7 +50,7 @@ export function legalText(doc: LegalDoc, ctx: LegalContext): LegalText {
   switch (doc) {
     case 'privacy': return {
       title: LEGAL_TITLES.privacy,
-      intro: `${studio} decides how your personal data in Studio99 Attendance is used. Under the Digital Personal Data Protection Act, 2023, that makes the studio the Data Fiduciary and you the Data Principal. This notice says what is kept, why, and what you can do about it.`,
+      intro: `${studio} decides how your personal data in Studio99 is used. Under the Digital Personal Data Protection Act, 2023, that makes the studio the Data Fiduciary and you the Data Principal. This notice says what is kept, why, and what you can do about it.`,
       sections: [
         { heading: 'What is kept, and why', body: [
           'Your account: name, email, phone if you add one, date of birth if an admin adds it, branch and role. To run your employment and sign you in.',
@@ -91,7 +91,7 @@ export function legalText(doc: LegalDoc, ctx: LegalContext): LegalText {
     };
     case 'terms': return {
       title: LEGAL_TITLES.terms,
-      intro: `These terms are for everyone who uses Studio99 Attendance at ${studio}. They sit alongside your appointment letter or employment contract and do not replace it. Where they differ, your contract and Indian labour law come first.`,
+      intro: `These terms are for everyone who uses Studio99 at ${studio}. They sit alongside your appointment letter or employment contract and do not replace it. Where they differ, your contract and Indian labour law come first.`,
       sections: [
         { heading: 'Your account', body: [
           'Your account is yours alone. Keep your code or password to yourself and sign out of phones that are not yours.',
