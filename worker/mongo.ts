@@ -96,7 +96,7 @@ const INDEXES: Record<string, IndexSpec[]> = {
 };
 
 const COLLECTIONS = [
-  'counters', 'users', 'sessions', 'login_failures', 'sites', 'settings', 'attendance', 'requests', 'tasks',
+  'shift_delivery', 'counters', 'users', 'sessions', 'login_failures', 'sites', 'settings', 'attendance', 'requests', 'tasks',
   'attendance_faces', 'attendance_liveness', 'audit_log', 'idempotency_keys', 'employee_invites', 'employee_codes', 'employee_pay',
   'employee_goals', 'change_log', 'freezes', 'messages', 'invoices', 'services', 'customers',
 ] as const;

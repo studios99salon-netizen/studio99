@@ -1,3 +1,5 @@
+import { addDays } from './calendar';
+import { scheduleShift, enqueueShift, shiftEvent } from './shift-archive';
 import { usualHours as parseHours } from './usual-hours';
 import { Hono, type Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
@@ -166,18 +168,24 @@ attendance.get('/today', async (c) => {
 attendance.get('/me', async (c) => {
   const user = c.get('user');
   const policy = await getPolicy(c.env);
-  const month = c.req.query('month') ?? dateInTimezone(new Date(), policy.timezone).slice(0, 7);
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new HTTPException(400, { message: 'month must be YYYY-MM' });
+  const today = dateInTimezone(new Date(), policy.timezone);
+  const from = addDays(today, -6);
+  // Old app versions can still request a month, but cannot widen the window.
+  const month = c.req.query('month');
+  if (month && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new HTTPException(400, { message: 'month must be YYYY-MM' });
+  c.header('Cache-Control', 'private, no-store');
   const db = database(c.env);
   const results = await withSiteNames(db, await db.attendance.find(
-    { user_id: user.id, date: { $gte: `${month}-01`, $lte: `${month}-31` } }, { sort: { date: -1 } },
+    { user_id: user.id, date: { $gte: from, $lte: today } }, { sort: { date: -1 } },
   ));
   const now = Math.floor(Date.now() / 1000);
-  return c.json({ month, timezone: policy.timezone, records: results.map((r) => presentRecord(r, policy, now)) });
+  return c.json({ today, from, month, timezone: policy.timezone, records: results.filter(r => !month || r.date.startsWith(month)).map((r) => presentRecord(r, policy, now)) });
 });
 
 attendance.get('/photo/:id', async (c) => {
-  const row = await database(c.env).attendance.findOne({ _id: idParam(c.req.param('id')), user_id: c.get('user').id });
+  const id = idParam(c.req.param('id'));
+  const today = dateInTimezone(new Date(), (await getPolicy(c.env)).timezone);
+  const row = await database(c.env).attendance.findOne({ _id: id, user_id: c.get('user').id, date: { $gte: addDays(today,-6), $lte: today } });
   return attendancePhoto(c, row);
 });
 
@@ -316,10 +324,13 @@ attendance.post('/check-in', requireConsent('face', 'location'), sensitiveRateLi
     };
     const { id: _, ...fields } = doc;
     const insertedId = await db.nextId('attendance');
+    const event = shiftEvent('in', user.id, { ...doc, id: insertedId });
     await db.batch([
       db.attendance.insertOne({ _id: insertedId, ...fields }),
+      enqueueShift(db, event),
       audit(db, user, { action: 'attendance.in', entity: 'attendance', entityId: insertedId, summary: `${user.name} clocked in at ${site.name} (${date})` }),
     ]);
+    scheduleShift(c, event);
     return c.json({ record: presentRecord({ ...doc, id: insertedId as number, site_name: site.name }, policy, now) }, 201);
   } catch (err) {
     await c.env.PHOTOS.delete(key);
@@ -351,6 +362,7 @@ attendance.post('/check-out', requireConsent('face', 'location'), sensitiveRateL
   await verifyCapture(c, upload, 'out', row.id);
   const key = `selfies/${row.date}/${user.id}-out-${crypto.randomUUID()}.jpg`;
   await c.env.PHOTOS.put(key, bytes, { httpMetadata: { contentType: 'image/jpeg' } });
+  const event = shiftEvent('out', user.id, { ...row, checked_out_at: Math.max(row.checked_in_at, now) });
   let out: AttendanceRow | null;
   try {
     [out] = await db.batch([
@@ -358,6 +370,7 @@ attendance.post('/check-out', requireConsent('face', 'location'), sensitiveRateL
         { _id: row.id, checked_in_at: row.checked_in_at, checked_out_at: null },
         { $set: { checked_out_at: Math.max(row.checked_in_at, now), checkout_photo_key: key } },
       ).require(),
+      enqueueShift(db, event),
       audit(db, user, { action: 'attendance.out', entity: 'attendance', entityId: row.id, summary: `${user.name} clocked out (${row.date})` }),
     ]).catch((err) => {
       if (err instanceof BatchAborted) return [null] as const;
@@ -368,6 +381,7 @@ attendance.post('/check-out', requireConsent('face', 'location'), sensitiveRateL
     await c.env.PHOTOS.delete(key);
     throw err;
   }
+  scheduleShift(c, event);
   if (row.checkout_photo_key) c.executionCtx.waitUntil(c.env.PHOTOS.delete(row.checkout_photo_key).catch(() => {}));
   return c.json({ record: presentRecord({ ...out, site_name: row.site_name }, policy, now) });
 });

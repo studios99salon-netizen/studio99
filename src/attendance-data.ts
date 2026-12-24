@@ -11,6 +11,10 @@ export interface TodayAttendance { usualHours?: { start: string; end: string } |
 export function useTodayAttendance(enabled = true) {
   return useSWR<TodayAttendance, Error>(enabled ? '/api/attendance/today' : null);
 }
-export function useAttendanceHistory(month: string, enabled = true) {
-  return useSWR<{ records: AttendanceRecord[]; timezone?: string }, Error>(enabled ? `/api/attendance/me?month=${month}` : null, { keepPreviousData: false });
+export const HISTORY_KEY = '/api/attendance/me';
+export type AttendanceWeek = { today: string; from: string; records: AttendanceRecord[]; timezone: string };
+export function useAttendanceHistory(enabled = true) {
+  return useSWR<AttendanceWeek, Error>(enabled ? HISTORY_KEY : null, {
+    keepPreviousData: false, refreshInterval: 300_000, revalidateOnFocus: true,
+  });
 }
