@@ -18,8 +18,6 @@ const pages = [
     question: 'Something looks off?', tip: 'Check your shifts in Attendance history and share any missing dates or hours with your manager.' },
 ] as const;
 
-export const tourKey = 'studio99.tour.app.v1';
-
 export default function WorkspaceTour({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -47,7 +45,6 @@ export default function WorkspaceTour({ onClose }: { onClose: () => void }) {
     setIndex(next);
   }
   function finish() {
-    try { localStorage.setItem(tourKey, 'done'); } catch { /* Storage is optional. */ }
     onClose();
   }
   return <dialog className="workspace-tour" ref={dialog} aria-labelledby="guide-heading"

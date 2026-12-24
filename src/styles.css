@@ -1475,7 +1475,7 @@ html:has(.workspace-tour[open]) { overflow: hidden; }
 .guide-art { position: relative; width: min(100vw, 42dvh, 420px); aspect-ratio: 1; flex: none; align-self: center; }
 .guide-art .attendance-animation { margin: 0; width: 100%; height: 100%; }
 .guide-replay { position: absolute; inset: 0; width: 100%; border: 0; background: transparent; }
-:root[data-perf=lite] .guide-replay { display:none; }
+:root[data-save-data] .guide-replay { display:none; }
 @media (prefers-reduced-motion: reduce) { .guide-replay { display:none; } }
 .guide-pages { display: flex; justify-content: center; margin: 0 0 10px; }
 .guide-pages button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: transparent; }

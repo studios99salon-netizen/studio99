@@ -16,7 +16,7 @@ export type PerfTier = 'lite' | 'full';
  * `deviceMemory` down to a power of two, so 2 means "under 4 GB". `hardwareConcurrency` of 4 or fewer cores is
  * the budget-phone class; Safari reports neither, and iPhones are treated as full.
  */
-export const perfScript = `try{var n=navigator,c=n.connection,m=n.deviceMemory,h=n.hardwareConcurrency;d.setAttribute("data-perf",(c&&c.saveData)||(m&&m<=2)||(h&&h<=4)?"lite":"full")}catch(e){}`;
+export const perfScript = `try{var n=navigator,c=n.connection,m=n.deviceMemory,h=n.hardwareConcurrency;if(c&&c.saveData)d.setAttribute("data-save-data","");d.setAttribute("data-perf",(c&&c.saveData)||(m&&m<=2)||(h&&h<=4)?"lite":"full")}catch(e){}`;
 
 /** The tier the head script chose; `full` before it has run (server rendering). */
 export function perfTier(): PerfTier {

@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic';
 import Signup, { type CodeSetup, type DemoProfile } from './Signup';
 import Onboarding from '../components/Onboarding';
 import { ApiError, api, setToken, type User } from '../api';
+import { startEmployeeTour } from '../employee-tour';
 import { useAuth } from '../auth';
 import { CODE_LENGTH } from '../employee-codes';
 import AttendanceAnimation from '../components/AttendanceAnimation';
@@ -75,6 +76,7 @@ export default function Login() {
     });
     if ('setup' in r) return setSignup({ code, name: r.name, branch: r.branch });
     setToken(r.token);
+    startEmployeeTour(r.user.id);
     applyUser(r.user);
   }, () => {});
 

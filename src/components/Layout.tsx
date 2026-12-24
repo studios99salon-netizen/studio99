@@ -12,7 +12,7 @@ import InstallHint from './InstallHint';
 import Icon from './Icon';
 import WorkspaceIcon, { type WorkspaceName } from './WorkspaceIcon';
 import PullToRefresh from './PullToRefresh';
-import WorkspaceTour, { tourKey } from './WorkspaceTour';
+import WorkspaceTour from './WorkspaceTour';
 
 const tabs: { path: string; label: string; icon: WorkspaceName }[] = [
   { path: '', label: 'Home', icon: 'home' },
@@ -53,8 +53,6 @@ export default function Layout({ children }: { children: ReactNode }) {
     if (replay) {
       window.history.replaceState(null, '', prefix ? window.location.pathname : '/?home');
       setTour(true);
-    } else if (!prefix) {
-      try { setTour(localStorage.getItem(tourKey) !== 'done'); } catch { /* Replay is still available. */ }
     }
   }, [activePath, prefix]);
 

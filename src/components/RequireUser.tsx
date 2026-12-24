@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { accessOf } from '../api';
 import { useAuth } from '../auth';
+import { finishEmployeeTour, needsEmployeeTour } from '../employee-tour';
+import WorkspaceTour from './WorkspaceTour';
 import SessionLoading from './SessionLoading';
 import Onboarding, { useOnboardingGate } from './Onboarding';
 
@@ -20,7 +22,17 @@ export default function RequireUser({ admin = false, team = false, children }: {
     else if (!allowed) router.replace(team || access === 'staff' ? '/' : '/admin/');
   }, [user, loading, allowed, access, team, router]);
   if (loading || !allowed) return <SessionLoading />;
-  // Terms, privacy choices and (for the owner) the privacy contact come before anything else.
-  if (onboarding.active) return <Onboarding surface="app" onDone={onboarding.done} />;
+  // No workspace data, permission requests or attendance camera behind the tour.
+  const workspace = onboarding.active ? <Onboarding surface="app" onDone={onboarding.done} /> : children;
+  if (admin || team || access === 'admin') return workspace;
+  return <EmployeeWelcome key={user.id} id={user.id}>{workspace}</EmployeeWelcome>;
+}
+
+function EmployeeWelcome({ id, children }: { id: number; children: ReactNode }) {
+  const [show, setShow] = useState(() => needsEmployeeTour(id));
+  if (show) return <WorkspaceTour onClose={() => {
+    finishEmployeeTour(id);
+    setShow(false);
+  }} />;
   return children;
 }
