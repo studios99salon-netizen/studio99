@@ -26,8 +26,6 @@ interface Props {
   /** Latest fix for the attendance punch, including the initial face scan. */
   location: GeoFix | null;
   busy: boolean;
-  saved: boolean;
-  onLoaderReady: () => void;
   onCapture: (result: FaceCaptureResult) => void;
   onCancel: () => void;
 }
@@ -83,7 +81,7 @@ type Phase = { kind: 'loading' } | { kind: 'ready' } | { kind: 'running'; step: 
 
 const debugOn = () => { try { return !!localStorage.getItem('studio99.faceDebug'); } catch { return false; } };
 
-export default function LiveFaceCapture({ purpose, location, busy, saved, onLoaderReady, onCapture, onCancel }: Props) {
+export default function LiveFaceCapture({ purpose, location, busy, onCapture, onCancel }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const meterRef = useRef<HTMLSpanElement>(null);
   const tracker = useRef<FaceLandmarker | null>(null);
@@ -356,7 +354,7 @@ export default function LiveFaceCapture({ purpose, location, busy, saved, onLoad
   const running = phase.kind === 'running' || phase.kind === 'checking';
   const current = phase.kind === 'running' ? steps[phase.step] : null;
   const title = enroll ? 'Face scan' : purpose === 'out' ? 'Clock out' : 'Clock in';
-  const instruction = busy ? (saved ? 'Attendance saved' : 'Saving attendance…')
+  const instruction = busy ? 'Saving attendance…'
     : phase.kind === 'loading' ? 'Starting the camera…'
     : phase.kind === 'checking' ? 'Checking your face…'
     : current ? (enroll ? INSTRUCTIONS[current] : 'Hold still…')
@@ -373,7 +371,7 @@ export default function LiveFaceCapture({ purpose, location, busy, saved, onLoad
       <div className={`camera-frame ${faceOk || running ? 'good' : ''}`}>
         <video ref={videoRef} playsInline muted autoPlay />
         {!busy && <div className="face-guide" aria-hidden />}
-        {busy && <div className="camera-saving" aria-hidden="true"><AttendanceAnimation kind="loader" onReady={onLoaderReady} /></div>}
+        {busy && <div className="camera-saving" aria-hidden="true"><AttendanceAnimation kind="loader" /></div>}
       </div>
       <div className="camera-bottom">
         <p className="camera-instruction" aria-live="polite">{instruction}</p>

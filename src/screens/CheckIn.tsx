@@ -22,6 +22,7 @@ import WorkspaceIcon from '../components/WorkspaceIcon';
 import AttendanceLog from '../components/AttendanceLog';
 import DayStatusTags from '../components/DayStatusTags';
 import Dialog from '../components/Dialog';
+import ShiftBadge from '../components/ShiftBadge';
 import AttendanceAnimation from '../components/AttendanceAnimation';
 
 const openingCamera = () => <div className="camera" role="status"><div className="preview-camera"><p>Opening your camera…</p></div></div>;
@@ -46,7 +47,7 @@ function SelfieReceipt({ path, title, detail }: { path?: string; title: string; 
   }, [path]);
   return <div className="checkin-receipt" role="status">
     {photo && <img src={photo} alt="Your attendance selfie" width={40} height={44} decoding="async" onError={() => setPhoto(null)} />}
-    <div><strong>{title}</strong><span>{detail}</span></div><AttendanceAnimation kind="approved" />
+    <div><strong>{title}</strong><span>{detail}</span></div><Icon name="check" size={18} />
   </div>;
 }
 
@@ -81,10 +82,14 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
   const latestLocation = useRef<GeoFix | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [receipt, setReceipt] = useState<{ id: number; action: 'in' | 'out'; photo: Blob } | null>(null);
+  useEffect(() => {
+    if (!receipt) return;
+    const timer = window.setTimeout(() => setReceipt(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [receipt]);
   const watchId = useRef<number | null>(null);
   const submitting = useRef(false);
-  const loaderReady = useRef<(() => void) | null>(null);
   const capturing = useRef(false);
 
   const stopWatching = () => {
@@ -182,21 +187,8 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
     if (!capture || !capturing.current || !location || submitting.current) return;
     submitting.current = true;
     setBusy(true);
-    setSaved(false);
     let enrolled = false;
-    // Count from playback readiness so a cold player load does not consume the display time.
-    let fallbackTimer = 0;
-    const readyAt = new Promise<number>((resolve) => {
-      loaderReady.current = () => resolve(Date.now());
-      fallbackTimer = window.setTimeout(() => resolve(Date.now()), 3000);
-    });
-    const showSaved = async () => {
-      setSaved(true);
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      const startedAt = await readyAt;
-      const remaining = 900 - (Date.now() - startedAt);
-      if (remaining > 0) await new Promise<void>((resolve) => window.setTimeout(resolve, remaining));
-    };
+    const showSaved = (id: number) => setReceipt({ id, action: capture.action, photo: blob });
     stopWatching();
     try {
       // A demo has no session. Keep only its reference vectors and times until the screen closes.
@@ -211,7 +203,7 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
           if (!(bestMatch(live.embeddings[0], demoFace.current) >= MIN_MATCH)) throw new Error('This face does not match your first scan. Please try again.');
           setPreviewRecord({ ...capture.record, checkedOutAt: at, workMinutes: Math.max(0, Math.round((at - capture.record.checkedInAt) / 60000)) });
         }
-        setSaved(true);
+        showSaved(-1);
         return;
       }
       if (preview) {
@@ -221,7 +213,7 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
           const at = Date.parse('2026-01-26T18:10:00+05:30');
           setPreviewRecord({ ...capture.record, checkedOutAt: at, workMinutes: Math.round((at - capture.record.checkedInAt) / 60000), hasCheckoutPhoto: true });
         }
-        await showSaved();
+        showSaved(-4);
         return;
       }
       if (capture.enroll && live) {
@@ -248,14 +240,12 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
       const { record } = await api<{ record: AttendanceRecord }>(`/api/attendance/check-${capture.action}`, { method: 'POST', body: form });
       await updateToday((previous) => ({ ...previous, date: previous?.date ?? record.date, record }), { revalidate: false });
       syncHistory(record);
-      await showSaved();
+      showSaved(record.id);
     } catch (e) {
       const err = e as ApiError;
       if (!demo && (err.status === 409 || err.status === 0)) load();
       setError(enrolled ? 'Face saved. ' + err.message : err.message);
     } finally {
-      window.clearTimeout(fallbackTimer);
-      loaderReady.current = null;
       finishCapture();
       setBusy(false);
       submitting.current = false;
@@ -278,7 +268,10 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
       {demo && <p className="demo-identity"><span>{demo.name}</span><span>{demo.start}–{demo.end}</span></p>}
       {setup ? schedule : <>
       <section className="clock-panel" data-state={today ? (finished ? 'done' : record ? 'in' : optedOut ? 'off' : 'out') : undefined} aria-busy={!today && !loadError}>
-        <AttendanceAnimation kind="clock" />
+        {record && !record.manual
+          ? <ShiftBadge key={record.id + (finished ? '-out' : '-in')} id={record.id} finished={finished}
+              sample={!!demo || preview} photo={receipt?.id === record.id && receipt.action === (finished ? 'out' : 'in') ? receipt.photo : undefined} />
+          : <AttendanceAnimation kind="clock" />}
         <p className="clock-date">{dateLabel}</p>
         <LiveClock timeZone={timeZone} className="clock-now" />
         <p className="clock-caption">
@@ -308,8 +301,8 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
       </>}
       {capture && <Dialog label={capture.enroll ? 'Face scan' : capture.action === 'out' ? 'Face check to clock out' : 'Face check to clock in'} className="camera-dialog" onClose={cancel} dismissible={!busy}>
         {basic
-          ? <LiveFaceCapture purpose={capture.enroll ? 'enroll' : capture.action} location={location} busy={busy} saved={saved} onLoaderReady={() => loaderReady.current?.()} onCapture={(result) => void submit(result.photo, result.faceScore, undefined, result)} onCancel={cancel} />
-          : <CameraCapture action={capture.action} shiftId={capture.action === 'out' ? capture.record.id : undefined} preview={preview} location={location} busy={busy} saved={saved} onLoaderReady={() => loaderReady.current?.()} onCapture={submit} onCancel={cancel} />}
+          ? <LiveFaceCapture purpose={capture.enroll ? 'enroll' : capture.action} location={location} busy={busy} onCapture={(result) => void submit(result.photo, result.faceScore, undefined, result)} onCancel={cancel} />
+          : <CameraCapture action={capture.action} shiftId={capture.action === 'out' ? capture.record.id : undefined} preview={preview} location={location} busy={busy} onCapture={submit} onCancel={cancel} />}
       </Dialog>}
     </div>
   );

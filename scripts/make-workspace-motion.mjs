@@ -1,6 +1,6 @@
 // Generate the compact feature icons and the salon crew’s transparent scenes.
 import { writeFile } from 'node:fs/promises';
-import { fixed, tween, group, part, curve, still } from './pip/ink.mjs';
+import { fixed, tween, group, part, curve, gradient, still } from './pip/ink.mjs';
 
 const blue = ['a4c9ff', '5179ff', '2849de', '202e9d'];
 const gold = ['fff1a8', 'ffbd52', 'ee8135'];
@@ -322,6 +322,42 @@ for(const name of Object.keys(props)) {
   const scene=group('Studio 99',[...glints,actor,floor],-20,-10,0,100,scale(200));
   const layer={...animation.layers[0],nm:name,op:168,shapes:[scene]};
   const file='public/animations/pip-'+name;
+  await writeFile(file+'.json',JSON.stringify({...animation,v:'5.12.2',w:400,h:400,op:168,layers:[layer]}));
+  await writeFile(file+'.svg',still(scene));
+}
+
+// A portrait framed like a medal. The selfie stays in the app, never in this file.
+// Each design has its own ear accents, coat and badge. Frame zero doubles as the still.
+for (const [index,coat] of [fur,lilac,sky,peach,ivory,grass].entries()) {
+  const accent=[blue,plum,mint,rose,cocoa,ink][index];
+  const pin=group('Pin',[
+    dot(0,0,7,7,gold),
+    ...Array.from({length:4+index%3},(_,i)=>group('Petal',[
+      dot(0,-7,9,13,accent)
+    ],0,0,i*360/(4+index%3)))
+  ],index%2 ? -36 : 36,-28,tween([0,0],[35,0],[54,28],[75,-7],[105,0]));
+  const features=face(index%2===1).slice(1);
+  function dye(node){
+    if(node.nm==='Cheeks'||node.nm==='Outer') node.it[1]=gradient(coat,90,88);
+    node.it?.forEach(dye);
+  }
+  features.forEach(dye);
+  const head=group('Cat',[pin,...features],200,199,
+    tween([0,0],[22,0],[39,-8],[59,6],[85,-2],[120,0]),100,
+    tween([0,244,244],[16,244,244],[27,238,225],[43,257,260],[61,240,238],[84,244,244]));
+  const medal=group('Saved',[
+    line([-18,0],[[-15,3,-9,9,-5,13],[1,7,11,-6,20,-15]],'ffffff',9),
+    dot(0,0,76,76,mint),dot(0,0,88,88,cream)
+  ],200,321,0,100,tween([0,100,100],[24,100,100],[36,69,69],[56,115,115],[72,96,96],[93,100,100]));
+  const sparks=sides.flatMap(side=>[0,1].map(j=>group('Spark',[
+    part('Ray',0,0,8,37,gold,0,4),part('Ray',0,0,31,8,gold,0,4)
+  ],200+side*(154-j*19),101+j*191,tween([0,0],[83,92]),100,
+  tween([0,0,0],[22+j*13,0,0],[48+j*13,108,108],[82+j*13,0,0]))));
+  const scene=group('Attendance badge',[medal,...sparks,head,
+    dot(200,200,316,316,ivory),dot(200,200,338,338,accent)
+  ],0,0);
+  const layer={...animation.layers[0],nm:'Saved',op:168,shapes:[scene]};
+  const file='public/animations/pip-saved-'+index;
   await writeFile(file+'.json',JSON.stringify({...animation,v:'5.12.2',w:400,h:400,op:168,layers:[layer]}));
   await writeFile(file+'.svg',still(scene));
 }

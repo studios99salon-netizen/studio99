@@ -33,7 +33,7 @@ function curve(name, start, segments, colors, width=0) {
   return group(name,[{ty:'sh',ks:fixed({v,i,o,c:!width})},paint],0,0);
 }
 
-export { fixed, tween, group, part, curve };
+export { fixed, tween, group, part, curve, gradient };
 
 // Translate the same shape tree at frame zero. Paint order in SVG is reversed.
 export function still(scene) {
