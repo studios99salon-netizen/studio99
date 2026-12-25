@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 
 export interface PillOption<T extends string> { value: T; label: ReactNode; count?: number }
 
-/** Equal slots in a grey pill with one white capsule that slides to the chosen slot. */
+/** Equal slots in a grey pill with one blue capsule that slides to the chosen slot. */
 export default function PillSwitch<T extends string>({ label, options, value, onChange, small = false }: {
   label: string;
   options: PillOption<T>[];

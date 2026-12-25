@@ -82,8 +82,9 @@ export default function SlideToConfirm({ label, icon, engaged, onConfirm }: {
   };
 
   return <div ref={track} className="slide" data-holding={holding || undefined} data-confirmed={confirmed || undefined}>
-    <m.span className="slide-wash" aria-hidden="true" style={{ clipPath: wash }} />
     <m.span className="slide-label" aria-hidden="true" style={{ opacity: labelOpacity }}><span>{label}</span></m.span>
+    {/* The same words in white, cut to the blue, so each letter changes colour as the blue reaches it. */}
+    <m.span className="slide-wash" aria-hidden="true" style={{ clipPath: wash }}><m.span className="slide-label" style={{ opacity: labelOpacity }}><span>{label}</span></m.span></m.span>
     {!reduceMotion && <span className="slide-goo" aria-hidden="true" style={{ filter: holding || confirmed ? `url(#${goo})` : undefined }}>
       <m.i style={{ x: far, width: 32, height: 32, top: PAD + 11, left: PAD + 11 }} />
       <m.i style={{ x: near, width: 42, height: 42, top: PAD + 6, left: PAD + 6 }} />

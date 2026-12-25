@@ -2,5 +2,7 @@
 <resources>
     <color name="systemBarTop">#ebebeb</color>
     <color name="systemBarBottom">#ebebeb</color>
+    <!-- The opening sheet: the same blue as the app stylesheet, src/styles.css. -->
+    <color name="opening">#234fec</color>
     <bool name="lightSystemBars">true</bool>
 </resources>

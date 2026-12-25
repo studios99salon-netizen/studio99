@@ -21,7 +21,7 @@ export default function SmoothHeight({ children, className }: { children: ReactN
       running?.cancel();
       running = null;
       box.style.overflow = '';
-      if (turned || document.documentElement.dataset.perf === 'lite' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (turned || document.documentElement.dataset.perf === 'lite' || 'opening' in document.documentElement.dataset || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       box.style.overflow = 'clip';
       const glide = box.animate([{ height: `${from}px` }, { height: `${next}px` }], { duration: 420, easing: 'cubic-bezier(.22, 1, .36, 1)' });
       running = glide;

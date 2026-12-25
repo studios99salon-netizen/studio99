@@ -16,6 +16,7 @@ import Codes from './Codes';
 import EmployeeCompensation from './EmployeeCompensation';
 import { DetailsDialog } from './EmployeeDetailsDialog';
 import EmployeeFace from './EmployeeFace';
+import ShiftHistory from './ShiftHistory';
 import EmployeeGoals from './EmployeeGoals';
 
 const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
@@ -83,6 +84,7 @@ function People({ onAddEmployee }: { onAddEmployee: () => void }) {
   const [action, setAction] = useState<UserAction | null>(null);
   const [payFor, setPayFor] = useState<Person | null>(null);
   const [detailsFor, setDetailsFor] = useState<EmployeeOverview | null>(null);
+  const [timesFor, setTimesFor] = useState<AdminUser | null>(null);
   const [goalsFor, setGoalsFor] = useState<AdminUser | null>(null);
   const [faceFor, setFaceFor] = useState<AdminUser | null>(null);
   const [password, setPassword] = useState('');
@@ -151,6 +153,7 @@ function People({ onAddEmployee }: { onAddEmployee: () => void }) {
     {notice && <p className="notice" role="status">{notice}</p>}
     {error && !action && !addingAdmin && <p className="error" role="alert">{error}</p>}
     {[users, pay].map((source, i) => source.error && <div className="error" role="alert" key={i}>{source.error.message}<button className="link" onClick={() => void source.mutate()}>Try again</button></div>)}
+    {!totals && !pay.error && <div className="stats" aria-hidden="true">{['Payroll, with bonus', 'Targets'].map((label) => <div className="stat" key={label}><b><span className="ghost">₹0,00,000</span></b><span>{label}</span></div>)}</div>}
     {totals && <div className="stats">
       <div className="stat"><b>{rupees(totals.payrollPaise)}</b><span>Payroll, with bonus</span></div>
       <div className="stat"><b>{percent(totals.completedQuantity, totals.targetQuantity)}%</b><span>{quantity.format(totals.completedQuantity)} of {quantity.format(totals.targetQuantity)} targets</span></div>
@@ -184,6 +187,7 @@ function People({ onAddEmployee }: { onAddEmployee: () => void }) {
             <button className="btn primary" onClick={() => { setNotice(null); setPayFor({ user, pay: p }); }} aria-label={`Pay and targets for ${user.name}`}>Pay and targets</button>
           </div>
           <div className="person-actions">
+            {p && <button disabled={busy} onClick={() => { setNotice(null); setTimesFor(user); }} aria-label={`Check-in and check-out times for ${user.name}`}>Check-in and check-out times</button>}
             <button disabled={busy} onClick={() => { setNotice(null); setGoalsFor(user); }} aria-label={`Goals for ${user.name}`}>Goals</button>
             <button disabled={busy} onClick={() => openAction({ kind: 'branch', user })}>Branch and manager access</button>
             {user.active && faceCheck === 'verified' && <button disabled={busy} onClick={() => { setNotice(null); setFaceFor(user); }}>{user.faceEnrolled ? 'Face reference' : 'Set up face'}</button>}
@@ -219,6 +223,7 @@ function People({ onAddEmployee }: { onAddEmployee: () => void }) {
       setDetailsFor(null);
       void refresh();
     }} />}
+    {timesFor && <ShiftHistory person={timesFor} onClose={() => setTimesFor(null)} />}
     {goalsFor && <EmployeeGoals person={goalsFor} onClose={() => setGoalsFor(null)} />}
     {addingAdmin && <Dialog label="Add an administrator" onClose={close} dismissible={!busy}><form className="dialog-form" onSubmit={create}>
       <div className="section-heading"><h2>Add an administrator</h2><button type="button" className="icon-button" disabled={busy} onClick={close} aria-label="Close"><Icon name="close" /></button></div>

@@ -12,8 +12,10 @@ import { Skeleton } from '../../components/Skeleton';
 import AvatarStack, { initialsOf } from '../../components/ui/AvatarStack';
 import Figure from '../../components/ui/Figure';
 import PillSwitch from '../../components/ui/PillSwitch';
+import SmoothHeight from '../../components/ui/SmoothHeight';
 import Tile, { TileIcon, TileRow } from '../../components/ui/Tile';
 import type { DayData } from './Dashboard';
+import ShiftHistory from './ShiftHistory';
 import { DetailsDialog } from './EmployeeDetailsDialog';
 import EmployeeCompensation from './EmployeeCompensation';
 import type { RequestList } from '../../work-data';
@@ -51,7 +53,7 @@ export default function OwnerOverview() {
   const [branch, setBranch] = useState('');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<typeof filters[number]>('All');
-  const [editing, setEditing] = useState<{ person: EmployeeOverview; mode: 'details' | 'pay' } | null>(null);
+  const [editing, setEditing] = useState<{ person: EmployeeOverview; mode: 'details' | 'pay' | 'times' } | null>(null);
   const results = useArrival(JSON.stringify([branch, filter]));
   const day = attendance.data;
   const employees = directory.data?.employees.filter(person => person.active && person.role !== 'admin') ?? [];
@@ -78,19 +80,24 @@ export default function OwnerOverview() {
   const sources = { attendance, requests, employees: directory };
   const pending = requests.data?.counts.pending;
   const known = !!directory.data && !!day;
-  return <div className="owner-overview">
+  const waiting = Object.values(sources).some((source) => !source.data && !source.error);
+  return <div className="owner-overview" data-loading={waiting || undefined}>
     <div className="top-row owner-top">
       <AvatarStack people={team.map((person) => ({ id: person.id, name: person.name, on: !!statuses.get(person.id)?.working }))} label={`${counts.In} of ${counts.All} at work`} />
       <Link href="/admin/messages" className="icon-button" aria-label="Message the team"><Icon name="message" size={24} /></Link>
     </div>
-    <div className="owner-title"><h1>{known ? <>{counts.In} of {counts.All}<br />at work</> : 'Team today'}</h1>{day && <time dateTime={day.date}>{formatDay(day.date).split(', ').map((part, i) => <span key={part}>{i > 0 && <br />}{part}{i === 0 && ','}</span>)}</time>}</div>
+    <div className="owner-title"><h1>{known ? <>{counts.In} of {counts.All}<br />at work</> : <><span className="sr-only">Team today</span><span aria-hidden="true"><span className="ghost">0 of 00</span><br /><span className="ghost">at work</span></span></>}</h1>{day && <time dateTime={day.date}>{formatDay(day.date).split(', ').map((part, i) => <span key={part}>{i > 0 && <br />}{part}{i === 0 && ','}</span>)}</time>}</div>
     {day?.closed && <p className="page-intro">{day.closed}</p>}
     {Object.entries(sources).map(([label, source]) => source.error && <p className="error" key={label} role="alert">
       Couldn’t refresh {label}. <button className="link" onClick={() => void source.mutate()}>Try again</button>
     </p>)}
-    {!!pending && <Tile href="/admin/requests" lead={<TileIcon><Icon name="calendar" size={20} /></TileIcon>} eyebrow="Requests" title={pending === 1 ? 'Waiting for your answer' : 'Waiting for your answers'} figure={pending} />}
     <Tile size="main" href="/admin/employees" lead={<TileIcon><Icon name="user" size={20} /></TileIcon>} eyebrow="Pay this month"
-      title={totals ? <>{totals.paid} of {totals.withPay} paid{totals.withoutPay > 0 && <><br /><span className="muted small">{totals.withoutPay} without a salary</span></>}</> : 'Loading…'} figure={totals ? money.format(totals.netPaise / 100) : '–'} />
+      title={totals ? <>{totals.paid} of {totals.withPay} paid<br /><span className="muted small">{totals.withoutPay > 0 ? `${totals.withoutPay} without a salary` : totals.paid < totals.withPay ? `${totals.withPay - totals.paid} left to pay` : 'All done'}</span></>
+        : <><span className="sr-only">Loading…</span><span aria-hidden="true"><span className="ghost">0 of 0 paid</span><br /><span className="ghost small">0 left to pay</span></span></>}
+      figure={totals ? money.format(totals.netPaise / 100) : <span className="ghost" aria-hidden="true">₹0,00,000</span>} />
+    {/* Everything below waits for its data, so nothing already on screen is pushed down. */}
+    {waiting ? <div className="stack owner-loading" role="status" aria-label="Loading the team">{[0, 1, 2].map((i) => <Skeleton key={i} className="sk-tile" />)}</div> : <>
+    <SmoothHeight className={pending ? 'home-tiles' : undefined}>{!!pending && <Tile href="/admin/requests" lead={<TileIcon><Icon name="calendar" size={20} /></TileIcon>} eyebrow="Requests" title={pending === 1 ? 'Waiting for your answer' : 'Waiting for your answers'} figure={pending} />}</SmoothHeight>
 
     <h2 className="group-label">Team</h2>
     <div className="owner-filters">
@@ -103,7 +110,6 @@ export default function OwnerOverview() {
       <input type="search" aria-label="Search employees" placeholder="Search name, phone or branch" value={query} onChange={e => setQuery(e.target.value)} />
     </div>
     <section ref={results} className="owner-list" aria-label="Employees">
-      {!directory.data && !directory.error && <div className="stack" role="status" aria-label="Loading employees">{[0, 1, 2].map((i) => <Skeleton key={i} className="sk-tile" />)}</div>}
       {rows.map(person => {
         const status = statuses.get(person.id);
         return <details className="tile person-tile" name="owner-person" key={person.id}>
@@ -120,6 +126,7 @@ export default function OwnerOverview() {
               <div><dt>Salary</dt><dd>{person.compensation ? money.format(person.compensation.salaryPaise / 100) : 'Not set'}</dd></div>
               {!!person.targetQuantity && <div><dt>Targets</dt><dd>{person.completedQuantity} of {person.targetQuantity}</dd></div>}
             </dl>
+            <button className="btn block times-button" onClick={() => setEditing({ person, mode: 'times' })}><Icon name="clock" size={18} />Check-in and check-out times</button>
             <div className="item-actions">
               <button className="btn" onClick={() => setEditing({ person, mode: 'details' })}>Details</button>
               <button className="btn primary" onClick={() => setEditing({ person, mode: 'pay' })}>Pay and targets</button>
@@ -128,8 +135,9 @@ export default function OwnerOverview() {
         </details>;
       })}
       {directory.data && !rows.length && (day || filter === 'All') && <div className="empty-card"><p>{employees.length ? 'No matching employees.' : 'No active employees.'}</p></div>}
-    </section>
+    </section></>}
     {editing?.mode === 'details' && directory.data && <DetailsDialog person={editing.person} today={directory.data.today} onClose={close} onSaved={saved} />}
+    {editing?.mode === 'times' && <ShiftHistory person={editing.person} onClose={close} />}
     {editing?.mode === 'pay' && <EmployeeCompensation person={editing.person} onClose={close} onSaved={saved} />}
   </div>;
 }

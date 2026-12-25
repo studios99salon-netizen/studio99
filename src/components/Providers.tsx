@@ -9,6 +9,7 @@ import { AuthProvider, useAuth } from '../auth';
 import { reportDevice } from '../device';
 import AppGate from './AppGate';
 import AppShellOnly from './AppShellOnly';
+import Opening from './Opening';
 import ServiceWorker from './ServiceWorker';
 import VersionCheck from './VersionCheck';
 
@@ -51,6 +52,7 @@ export default function Providers({ children }: { children: ReactNode }) {
     <LazyMotion features={loadMotionFeatures} strict>
       <AuthProvider><AppGate><AccountCache>{children}</AccountCache></AppGate></AuthProvider>
       <AppShellOnly />
+      <Opening />
       <ServiceWorker />
       <VersionCheck />
     </LazyMotion>

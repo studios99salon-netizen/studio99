@@ -35,16 +35,16 @@ function SystemCard() {
   const { data, error, mutate, isValidating } = useSWR<System, Error>('/api/admin/system', { refreshInterval: 60_000 });
   return <section className="card system-card" aria-label="System status">
     <div className="section-heading"><h2>System status</h2><button className="link" disabled={isValidating} onClick={() => void mutate()}>{isValidating ? 'Checking…' : 'Check now'}</button></div>
-    {error ? <p className="error" role="alert">{error.message}</p> : !data ? <p className="muted" role="status">Checking…</p> : <>
-      <p className={`pill ${data.health.ok ? 'green' : 'red'}`}>{data.health.ok ? 'All systems working' : 'Something needs attention'}</p>
-      <dl className="system-grid">
-        <div><dt>Database</dt><dd>{data.health.database.ok ? `OK · ${data.health.database.ms} ms` : 'Down'}</dd></div>
-        <div><dt>Photo storage</dt><dd>{data.health.storage.ok ? `OK · ${data.health.storage.ms} ms` : 'Down'}</dd></div>
-        <div><dt>Missed check-outs</dt><dd>{data.counts.missedCheckouts}</dd></div>
-        <div><dt>Failed sign-ins (24 h)</dt><dd>{data.counts.failedLogins24h}</dd></div>
-        <div><dt>Changes (24 h)</dt><dd>{data.counts.changes24h}</dd></div>
-        <div><dt>Active people</dt><dd>{data.counts.activeUsers}</dd></div>
-      </dl>
+    {error ? <p className="error" role="alert">{error.message}</p> : <>
+      <p className={`pill ${!data ? 'neutral' : data.health.ok ? 'green' : 'red'}`}>{!data ? <span role="status">Checking…</span> : data.health.ok ? 'All systems working' : 'Something needs attention'}</p>
+      <dl className="system-grid">{([
+        ['Database', data && (data.health.database.ok ? `OK · ${data.health.database.ms} ms` : 'Down')],
+        ['Photo storage', data && (data.health.storage.ok ? `OK · ${data.health.storage.ms} ms` : 'Down')],
+        ['Missed check-outs', data?.counts.missedCheckouts],
+        ['Failed sign-ins (24 h)', data?.counts.failedLogins24h],
+        ['Changes (24 h)', data?.counts.changes24h],
+        ['Active people', data?.counts.activeUsers],
+      ] as const).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value ?? <span className="ghost" aria-hidden="true">00</span>}</dd></div>)}</dl>
     </>}
   </section>;
 }
