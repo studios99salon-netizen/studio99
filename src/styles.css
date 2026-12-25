@@ -405,6 +405,14 @@ details[open] > summary [data-icon=chevronDown] { transform: rotate(180deg); }
 .clock-seconds > span { display: block; animation: tick 320ms var(--spring); }
 .clock-seconds i { display: block; height: 1.5em; font-style: normal; color: var(--faint); }
 .clock-seconds i:nth-child(2) { color: var(--ink); }
+/* iPhone: SF Pro's figures are narrower than Bricolage's, so the clock can fill the width, with larger seconds and date. */
+@media (orientation: portrait) {
+  /* Full width from about 790 points of height; a shorter iPhone gives it up quickly, so the slider stays clear of the dock. */
+  :root[data-ios] .clock-face { --digit: clamp(8rem, 63svh - 260px, min(57vw, 19rem)); }
+  :root[data-ios] .clock-digits { font-weight: 600; }
+  :root[data-ios] .clock-side { font-size: 1.25rem; white-space: nowrap; }
+  :root[data-ios] .clock-seconds { font-size: calc(var(--digit) * .155 / var(--text-zoom)); font-weight: 500; }
+}
 @keyframes tick { from { transform: translateY(1.5em); } }
 .clock-line { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin: 14px 0 var(--gap-head); }
 .clock-line h2 { flex: 1; min-width: 0; font-size: clamp(1.625rem, 7.8vw, 2rem); line-height: 1.12; letter-spacing: -.018em; text-wrap: balance; }
@@ -848,11 +856,10 @@ html:has(.workspace-tour[open]) { overflow: hidden; }
 .install-device { margin-top: 12px; color: var(--muted); font-size: .9375rem; }
 .install-guide ol { display: grid; gap: 8px; margin: auto 0 0; padding: 24px 0 0; list-style: none; }
 .install-guide li { display: flex; gap: 14px; padding: 14px 18px; border-radius: var(--r); background: var(--fill); }
-.install-icon { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: var(--step, var(--blue)); color: #fff; }
+.install-icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--step, var(--blue)); color: #fff; }
 .install-guide li:nth-child(2) { --step: #1c8a4b; }
 .install-guide li:nth-child(3) { --step: #d9540b; }
 .install-guide li:nth-child(4) { --step: #7a3fe0; }
-.install-guide li:nth-child(5) { --step: #d02f6b; }
 .install-guide h2 { font-size: 1.1875rem; line-height: 1.25; letter-spacing: -.02em; }
 .install-guide li p { margin-top: 3px; color: var(--muted); font-size: .9375rem; line-height: 1.35; }
 /* One step of first use. It fills what its header and buttons leave, so it slides in and out as one piece. */
