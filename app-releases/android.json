@@ -1,16 +1,16 @@
 {
-  "version": "1.33",
-  "build": 34,
-  "published": "2026-12-25T02:55:08.668Z",
+  "version": "1.34",
+  "build": 35,
+  "published": "2026-12-25T03:07:37.563Z",
   "notes": [
-    "Owners can filter staff by branch and attendance, review requests, and manage employee records from Team today. The app now uses a white background with light blue controls."
+    "Team today opens with live staffing, requests and employee controls. Smoother navigation, light blue controls and better spacing for camera cutouts, compact phones and larger text."
   ],
   "minBuild": 0,
   "signer": "7c47d69a1ad711322feef797e4b0cbd630946fd8b0c4b60b745b965a26012969",
   "apk": {
-    "file": "studio99-1.33-34.apk",
-    "sha256": "1f78a53c9ee6bb8e43412ea39987d88eb348a6937a987874e473dc747a9f0bf7",
-    "size": 23583594
+    "file": "studio99-1.34-35.apk",
+    "sha256": "7a7118f66d129d8efe4915608e1d0ff2b413e705cb33d3dd264fcf2e1e669f28",
+    "size": 23584118
   },
   "releases": [
     {
@@ -164,6 +164,14 @@
       "published": "2026-12-25T02:55:08.668Z",
       "notes": [
         "Owners can filter staff by branch and attendance, review requests, and manage employee records from Team today. The app now uses a white background with light blue controls."
+      ]
+    },
+    {
+      "version": "1.34",
+      "build": 35,
+      "published": "2026-12-25T03:07:37.563Z",
+      "notes": [
+        "Team today opens with live staffing, requests and employee controls. Smoother navigation, light blue controls and better spacing for camera cutouts, compact phones and larger text."
       ]
     }
   ]
