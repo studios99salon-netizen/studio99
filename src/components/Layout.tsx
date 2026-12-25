@@ -13,6 +13,7 @@ import Icon, { type IconName } from './Icon';
 import InstallHint from './InstallHint';
 import PullToRefresh from './PullToRefresh';
 import WorkspaceTour from './WorkspaceTour';
+import { move } from '../move';
 
 /** The disc moves on the press, not when the next screen finishes loading; the route then confirms it. */
 function usePressed(pathname: string, routeIndex: number) {
@@ -54,7 +55,7 @@ export default function Layout({ children }: { children: ReactNode }) {
     if (activePath !== '/' && activePath !== '/attendance') return;
     if (!new URLSearchParams(window.location.search).has('tour')) return;
     window.history.replaceState(null, '', prefix ? window.location.pathname : '/?home');
-    setTour(true);
+    move('rise', () => setTour(true));
   }, [activePath, prefix]);
 
   return <div className="app"><div className="app-surface">
@@ -62,7 +63,7 @@ export default function Layout({ children }: { children: ReactNode }) {
     <PullToRefresh />
     <main ref={content} className="content" id="main-content">{children}</main>
     <Dock items={items} active={active} current={current} onPick={press} />
-    {tour && <WorkspaceTour onClose={() => setTour(false)} />}
+    {tour && <WorkspaceTour onClose={() => move('lift', () => setTour(false))} />}
   </div></div>;
 }
 

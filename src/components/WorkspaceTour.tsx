@@ -1,31 +1,32 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import AttendanceAnimation from './AttendanceAnimation';
+import { useBlueScreen } from '../blue-screen';
+import { move } from '../move';
 import Wordmark from './Wordmark';
 import Icon from './Icon';
 
 const pages = [
-  { art: 'camera', title: 'Start your shift', body: 'At the salon, tap Clock in on Attendance. Follow the camera prompts and check your start time.',
+  { title: 'Start your shift', body: 'At the salon, tap Clock in on Attendance. Follow the camera prompts and check your start time.',
     question: 'First shift here?', tip: 'Save your usual hours if asked. Your first face scan also clocks you in.' },
-  { art: 'scissors', title: 'End your shift', body: 'Before you leave the salon, tap Clock out. You’ll see your finish time and total hours.',
+  { title: 'End your shift', body: 'Before you leave the salon, tap Clock out. You’ll see your finish time and total hours.',
     question: 'Forgot to clock out?', tip: 'Open History, find the shift and tell your manager the date and the time you left.' },
-  { art: 'calendar', title: 'Check your hours', body: 'Open History in Attendance to check your clock-in, clock-out and hours for the last seven days.',
+  { title: 'Check your hours', body: 'Open History in Attendance to check your clock‑in, clock‑out and hours for the last seven days.',
     question: 'Need leave or a late start?', tip: 'Open Requests, tap New request and choose Leave or Late arrival. Add your dates and reason, then check back for approval.' },
-  { art: 'tasks', title: 'Your shift tasks', body: 'Open a task on Home to see the details. Mark it Done when you finish.',
-    question: 'Try a sample task', tip: 'Restock clean towels' },
-  { art: 'profile', title: 'Check your pay', body: 'In Profile, choose a month under Pay and targets to review your take-home pay and deductions.',
+  { title: 'Your shift tasks', body: 'Open a task on Home to see the details. Mark it Done when you finish.',
+    task: true, question: 'Try a sample task', tip: 'Restock clean towels' },
+  { title: 'Check your pay', body: 'In Profile, choose a month under Pay and targets to review your take-home pay and deductions.',
     question: 'Something looks off?', tip: 'Check your shifts in Attendance history and share any missing dates or hours with your manager.' },
-] as const;
+] satisfies { title: string; body: string; question: string; tip: string; task?: boolean }[];
 
 export default function WorkspaceTour({ onClose }: { onClose: () => void }) {
+  useBlueScreen();
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const touch = useRef<[number, number] | null>(null);
   const [index, setIndex] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const [done, setDone] = useState(false);
-  const [replay, setReplay] = useState(0);
   const page = pages[index];
   const last = index === pages.length - 1;
 
@@ -41,13 +42,15 @@ export default function WorkspaceTour({ onClose }: { onClose: () => void }) {
 
   function go(next: number) {
     if (next === index || next < 0 || next >= pages.length) return;
-    setExpanded(false);
-    setIndex(next);
+    move(next > index ? 'forward' : 'back', () => {
+      setExpanded(false);
+      setIndex(next);
+    });
   }
   function finish() {
     onClose();
   }
-  return <dialog className="workspace-tour" ref={dialog} aria-labelledby="guide-heading"
+  return <dialog className="workspace-tour blue-page" ref={dialog} aria-labelledby="guide-heading"
     onCancel={event => { event.preventDefault(); if (index) go(index - 1); else finish(); }}
     onKeyDown={event => {
       if (event.key === 'ArrowLeft') go(index - 1);
@@ -66,19 +69,19 @@ export default function WorkspaceTour({ onClose }: { onClose: () => void }) {
     }}>
     <div className="guide-body">
       <header><Wordmark /><button className="text-button" onClick={finish}>Skip</button></header>
-      <div className="guide-art"><AttendanceAnimation fullScreen key={page.art + replay} kind={page.art} />
-      <button className="guide-replay" aria-label="Replay mascot animation" onClick={() => setReplay(n => n + 1)} /></div>
       <div className="guide-pages" aria-label="Tour pages" role="group">{pages.map((item,i) =>
-        <button key={item.art} aria-current={i === index ? 'step' : undefined} aria-label={`Step ${i+1} of ${pages.length}, ${item.title}`} onClick={() => go(i)} />)}</div>
-      <h1 id="guide-heading" tabIndex={-1} ref={heading}>{page.title}</h1>
+        <button key={item.title} aria-current={i === index ? 'step' : undefined} aria-label={`Step ${i+1} of ${pages.length}, ${item.title}`} onClick={() => go(i)} />)}</div>
+      <div className="step-body">
+      <h1 id="guide-heading" key={index} tabIndex={-1} ref={heading}>{page.title}</h1>
       <p className="muted">{page.body}</p>
-      {page.art === 'tasks'
+      {'task' in page
         ? <div className="guide-tip"><p className="small muted">{page.question}</p>
             <label><input type="checkbox" checked={done} onChange={event => setDone(event.target.checked)} />
               {done ? <s>{page.tip}</s> : page.tip}</label></div>
         : <div className="guide-tip"><button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
             {page.question}<Icon name="chevronDown" size={18} /></button>
-          {expanded && <p className="muted small">{page.tip}</p>}</div>}
+          {expanded && <p className="muted">{page.tip}</p>}</div>}
+      </div>
       <footer>
         {index > 0 && <button className="guide-back" aria-label="Previous step" onClick={() => go(index - 1)}><Icon name="arrow" size={20} /></button>}
         <button className="btn primary" onClick={() => last ? finish() : go(index+1)}>{last ? 'Get started' : 'Next'}<Icon name={last ? 'check' : 'chevron'} size={18} /></button>

@@ -1,11 +1,9 @@
 'use client';
 
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
 import { useEffect } from 'react';
 import { OPENED_KEY } from '../launch';
-
-interface OpeningPlugin { finish(card: { x?: number; y?: number; width?: number; height?: number; radius?: number }): Promise<void> }
-const native = registerPlugin<OpeningPlugin>('Opening');
+import { opening as native } from '../opening';
 
 /** Long enough for a normal connection to answer, short enough that a bad one still opens. Counted from page load. */
 const LONGEST_MS = 2800;

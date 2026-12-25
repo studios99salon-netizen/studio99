@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { accessOf } from '../api';
 import { useAuth } from '../auth';
+import { move } from '../move';
 import { finishEmployeeTour, needsEmployeeTour } from '../employee-tour';
 import WorkspaceTour from './WorkspaceTour';
 import SessionLoading from './SessionLoading';
@@ -25,14 +26,15 @@ export default function RequireUser({ admin = false, team = false, children }: {
   // No workspace data, permission requests or attendance camera behind the tour.
   const workspace = onboarding.active ? <Onboarding surface="app" onDone={onboarding.done} /> : children;
   if (admin || team || access === 'admin') return workspace;
-  return <EmployeeWelcome key={user.id} id={user.id}>{workspace}</EmployeeWelcome>;
+  return <EmployeeWelcome key={user.id} id={user.id} more={onboarding.active}>{workspace}</EmployeeWelcome>;
 }
 
-function EmployeeWelcome({ id, children }: { id: number; children: ReactNode }) {
+/** `more`: the terms and choices come after the tour, so it turns the page instead of opening the app. */
+function EmployeeWelcome({ id, more, children }: { id: number; more: boolean; children: ReactNode }) {
   const [show, setShow] = useState(() => needsEmployeeTour(id));
-  if (show) return <WorkspaceTour onClose={() => {
+  if (show) return <WorkspaceTour onClose={() => move(more ? 'forward' : 'lift', () => {
     finishEmployeeTour();
     setShow(false);
-  }} />;
+  })} />;
   return children;
 }

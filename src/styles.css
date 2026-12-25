@@ -64,6 +64,8 @@
   --r-sm: 18px;
   --pill: 999px;
   --ease: cubic-bezier(.16, 1, .3, 1);
+  /* A whole screen moving: quick off the mark, long soft stop. */
+  --glide: cubic-bezier(.32, .72, 0, 1);
   /* A little past the mark, then back. */
   --spring: cubic-bezier(.3, 1.35, .45, 1);
   --shadow-float: 0 14px 40px rgb(0 0 0 / .16);
@@ -711,18 +713,17 @@ button.goal-check:active { transform: scale(.84); }
 .db-password input { padding-right: 76px; }
 .db-password .link { position: absolute; top: 50%; right: 18px; transform: translateY(-50%); }
 .signup-questions { display: flex; flex-direction: column; gap: 14px; flex: 1; min-width: 0; }
-.signup-questions h1 { outline: none; font-size: clamp(1.875rem, 9vw, 2.25rem); text-wrap: balance; }
-.signup-questions form { display: flex; flex-direction: column; gap: 14px; }
+.signup-questions h1 { margin-top: 10px; outline: none; }
+.signup-questions form { display: flex; flex-direction: column; gap: 14px; margin-top: auto; padding-top: 24px; }
+.signup-questions form > input { min-height: 76px; padding-inline: 22px; border-radius: var(--r); font-size: clamp(1.25rem, 7vw, 1.625rem); font-weight: 500; letter-spacing: -.02em; }
 .signup-questions p:empty { display: none; }
-.signup-questions .attendance-animation { width: min(28svh, 60vw, 220px); aspect-ratio: 1; margin: auto; }
 .signup-progress { display: flex; margin-top: 14px; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font-size: .875rem; }
 .signup-options { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
-.signup-options label { flex-direction: row; align-items: center; gap: 12px; min-height: 58px; padding: 12px 18px; border: 1.5px solid transparent; background: var(--paper);  border-radius: var(--r-sm); color: var(--ink); font-size: 1.0625rem; transition: background-color 260ms var(--ease), color 260ms var(--ease); }
-:root[data-keyboard] .signup-questions .attendance-animation { display: none; }
+.signup-options label { flex-direction: row; align-items: center; gap: 14px; min-height: 64px; padding: 12px 20px; border: 1.5px solid transparent; background: var(--fill); border-radius: var(--r); color: var(--ink); font-size: 1.25rem; font-weight: 500; transition: background-color 260ms var(--ease), color 260ms var(--ease); }
 
 .onboard-screen { min-height: 100dvh; }
 .onboard { display: flex; flex-direction: column; width: 100%; max-width: 520px; min-height: 100dvh; margin-inline: auto; padding: calc(20px + var(--safe-top)) var(--page-end) calc(22px + var(--safe-bottom)) var(--page-start); overflow-wrap: anywhere; }
-.onboard h1 { margin-top: 26px; font-size: clamp(2rem, 9.8vw, 2.5rem); text-wrap: balance; }
+.onboard h1 { margin-top: 26px; }
 .onboard-progress { display: flex; gap: 5px; }
 .onboard-progress span { flex: 1; height: 6px; border-radius: 99px; background: var(--paper); transition: background-color 360ms var(--ease); }
 .onboard-progress span[data-on] { background: var(--blue); }
@@ -741,28 +742,25 @@ button.goal-check:active { transform: scale(.84); }
 .onboard-later { align-self: center; }
 .onboard-demo { margin-bottom: 16px; }
 
-/* Employee tour: one page at a time, the picture above the words. */
+/* Employee tour: one page at a time, the words fill it. */
 html:has(.workspace-tour[open]) { overflow: hidden; }
 .workspace-tour { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--ink); overflow-y: auto; overscroll-behavior: contain; }
 .guide-body { display: flex; flex-direction: column; max-width: 480px; min-height: 100%; margin: auto; padding: calc(16px + var(--safe-top)) var(--page-end) calc(22px + var(--safe-bottom)) var(--page-start); overflow-wrap: anywhere; }
 .guide-body :is(header,footer) { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.guide-art { position: relative; align-self: center; flex: none; width: min(88vw, 38dvh, 380px); aspect-ratio: 1; }
-.guide-art .attendance-animation { width: 100%; height: 100%; }
-.guide-replay { position: absolute; inset: 0; width: 100%; border: 0; background: transparent; }
-:root[data-save-data] .guide-replay { display: none; }
-.guide-pages { display: flex; margin: 0 0 6px -3px; }
+.guide-pages { display: flex; margin: 10px 0 6px; }
 .guide-pages button { display: grid; justify-content: start; align-items: center; min-width: 32px; height: 44px; padding: 0; border: 0; background: transparent; }
 .guide-pages button::before { content: ''; width: 8px; height: 8px; border-radius: 99px; background: var(--paper); transition: width 420ms var(--spring), background-color 260ms var(--ease); }
+.guide-pages button[aria-current] { min-width: 54px; }
 .guide-pages button[aria-current]::before { width: 30px; background: var(--blue); }
-.guide-body h1 { margin-bottom: 12px; outline: none; }
-.guide-body > p { max-width: 36ch; font-size: 1.0625rem; line-height: 1.45; text-wrap: pretty; }
+.guide-body h1 { margin-bottom: 20px; outline: none; }
+.guide-body .step-body > p { max-width: 30ch; font-size: 1.3125rem; line-height: 1.4; text-wrap: pretty; }
 .guide-tip { margin-top: 14px; }
 .guide-tip :is(button,label) { display: flex; flex-direction: row; align-items: center; gap: 8px; width: 100%; min-height: var(--hit); padding: 0; border: 0; background: transparent; color: var(--ink); font-size: 1rem; text-align: left; }
 .guide-tip button svg { transition: transform 360ms var(--spring); }
 .guide-tip button[aria-expanded=true] svg { transform: rotate(180deg); }
 .guide-body footer { margin-top: auto; padding-top: 26px; }
 .guide-body footer .btn { flex: 1; min-height: 60px; }
-.guide-back { display: grid; place-items: center; width: 60px; height: 60px; border: 0; border-radius: 50%; background: var(--paper); }
+.guide-back { display: grid; place-items: center; width: 60px; height: 60px; border: 0; border-radius: 50%; background: var(--fill); }
 
 /* Illustrations keep their space while the player loads. */
 .attendance-animation { position: relative; display: block; flex: none; overflow: hidden; }
@@ -805,7 +803,7 @@ html:has(.workspace-tour[open]) { overflow: hidden; }
 /* ── On blue: everything inside turns white by its tokens, so a new part needs no rule of its own ── */
 .avatar-stack .avatar.is-on, .pill-switch button[aria-pressed=true], .segmented button:is(.selected,[aria-checked=true]),
 .chip:is(.selected,[aria-pressed=true],[aria-current=page]), .db-filters button.active, .tile.is-main, .pay-card, .role-list [role=option].active,
-.more-grid :is(a[aria-current=page],a:active), .code-stat[aria-pressed=true], .code-boxes > span[data-filled], .signup-options label:has(:checked), .slide-wash {
+.more-grid :is(a[aria-current=page],a:active), .code-stat[aria-pressed=true], .code-boxes > span[data-filled], .blue-page, .slide-wash {
   --ink: #fff; --text: #fff; --bad: #fff; --muted: rgb(255 255 255 / .86); --faint: rgb(255 255 255 / .86);
   --line: rgb(255 255 255 / .24); --fill: rgb(255 255 255 / .18); --press: rgb(255 255 255 / .14);
   --chevron-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
@@ -814,6 +812,33 @@ html:has(.workspace-tour[open]) { overflow: hidden; }
 .pill-switch button[aria-pressed=true] { background: transparent; }
 :is(.tile.is-main,.pay-card) :is(input,select) { color-scheme: dark; }
 :is(.tile.is-main,.chip,.segmented button,.pill-switch button,.code-stat,.more-grid a):focus-visible { outline-color: #0a0a0a; }
+
+/* A whole screen of blue: first use, the tour and the choices after it. No pictures; the question fills the page in white
+   type. Fields and cards stay white with dark words, and the picked answer turns white. useBlueScreen() colours the rest. */
+:root[data-blue], :root[data-blue] body { background: var(--blue); }
+.blue-page { --fill: rgb(255 255 255 / .14); }
+.blue-page :is(input:not([type=checkbox],[type=radio]),.onboard-row,.onboard-note,.error) {
+  --ink: #0a0a0a; --text: #0a0a0a; --bad: #b3261e; --muted: #4d4d4d; --faint: #666666;
+  --line: rgb(0 0 0 / .1); --line-strong: rgb(0 0 0 / .22); --press: rgb(0 0 0 / .06); --fill: #f0f0f0;
+  --chevron-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-color: var(--paper); color: var(--ink);
+}
+.blue-page p.error[role] { color: var(--bad); }
+.blue-page h1 { font-size: clamp(2.75rem, 16.5vw, 4.75rem); line-height: .98; letter-spacing: -.045em; text-wrap: balance; }
+.blue-page .btn.primary { background: var(--paper); color: var(--blue); }
+.blue-page :is(.text-link,.link) { text-decoration-color: rgb(255 255 255 / .6); }
+.blue-page .onboard-row .text-link { text-decoration-color: var(--line-strong); }
+.blue-page .signup-options label:has(:checked) { --ink: var(--blue); background: var(--paper); }
+.blue-page .onboard-progress span { background: rgb(255 255 255 / .3); }
+.blue-page .onboard-progress span[data-on] { background: #fff; }
+.blue-page .guide-pages button::before { background: rgb(255 255 255 / .45); }
+.blue-page .guide-pages button[aria-current]::before { background: #fff; }
+/* As big as the width and height left by the answer allow, so the words take the room a picture would. */
+.blue-page :is(.signup-questions,.guide-body) h1 { font-size: clamp(2.75rem, min(24.5vw, 21svh - 73px), 7.5rem); line-height: .94; letter-spacing: -.05em; }
+/* One step of first use. It fills what its header and buttons leave, so it slides in and out as one piece. */
+.step-body { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+/* The keyboard takes half the phone: the question gives way so the answer and Next stay in view. */
+:root[data-keyboard] .blue-page.blue-page h1 { font-size: 2.25rem; line-height: 1.05; }
 
 /* ── Loading ── */
 /* Words not loaded yet, drawn as a soft bar of the same size so nothing moves when they arrive. */
@@ -840,6 +865,8 @@ html:has(.workspace-tour[open]) { overflow: hidden; }
   .content :is(.tile,.stat,li,tr):nth-child(n+6) { animation-delay: 220ms; }
   .clock-line { animation: title-in 620ms 160ms var(--ease) backwards; }
   .attendance-page > .slide { animation: rise 620ms 220ms var(--ease) backwards; }
+  .workspace-tour .guide-body { animation: title-in 560ms var(--ease) backwards; }
+  .guide-tip button + p { animation: title-in 360ms var(--ease) backwards; }
   .sign-in-form { animation: title-in 560ms 120ms var(--ease) backwards; }
   .avatar-stack .avatar { animation: pop 460ms var(--spring) backwards; }
   .avatar-stack .avatar:nth-child(2) { animation-delay: 50ms; }
@@ -849,6 +876,30 @@ html:has(.workspace-tour[open]) { overflow: hidden; }
 }
 /* The native opening sheet still covers the page (components/Opening.tsx): hold every entrance until it lifts. */
 :root[data-opening] :is(.app,.login-screen,.sign-in) * { animation-play-state: paused !important; }
+/* First use, moved by the browser as two still pictures (move.ts). A step turns like a page under a still header; the
+   blue rises over the sign-in, and lifts off the app at the end. */
+:root[data-move=forward] .step-body, :root[data-move=back] .step-body { view-transition-name: step; }
+:root[data-move]::view-transition { pointer-events: none; }
+:root[data-move]::view-transition-group(step), :root[data-move]::view-transition-image-pair(step) { animation: none; }
+:root[data-move]::view-transition-old(root), :root[data-move]::view-transition-new(root) { animation-duration: 240ms; }
+:root[data-move]::view-transition-old(step), :root[data-move]::view-transition-new(step) { animation: 460ms var(--glide) both; mix-blend-mode: normal; }
+:root[data-move=forward]::view-transition-old(step) { animation-name: step-out-left; }
+:root[data-move=forward]::view-transition-new(step) { animation-name: step-in-right; }
+:root[data-move=back]::view-transition-old(step) { animation-name: step-out-right; }
+:root[data-move=back]::view-transition-new(step) { animation-name: step-in-left; }
+:root:is([data-move=rise],[data-move=lower],[data-move=lift])::view-transition-old(root),
+:root:is([data-move=rise],[data-move=lower],[data-move=lift])::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+:root[data-move=rise]::view-transition-new(root) { animation: sheet-up 560ms var(--glide) both; }
+:root:is([data-move=lower],[data-move=lift])::view-transition-old(root) { z-index: 1; }
+:root[data-move=lower]::view-transition-old(root) { animation: sheet-down 480ms var(--glide) both; }
+:root[data-move=lift]::view-transition-old(root) { animation: sheet-off 620ms var(--glide) both; }
+@keyframes step-out-left { to { transform: translate3d(-100vw, 0, 0); } }
+@keyframes step-out-right { to { transform: translate3d(100vw, 0, 0); } }
+@keyframes step-in-right { from { transform: translate3d(100vw, 0, 0); } }
+@keyframes step-in-left { from { transform: translate3d(-100vw, 0, 0); } }
+@keyframes sheet-up { from { transform: translate3d(0, 100%, 0); } }
+@keyframes sheet-down { to { transform: translate3d(0, 100%, 0); } }
+@keyframes sheet-off { to { transform: translate3d(0, -100%, 0); } }
 @keyframes pop { from { opacity: 0; transform: scale(.6); } }
 @media (prefers-reduced-motion: reduce) {
   *,*::before,*::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

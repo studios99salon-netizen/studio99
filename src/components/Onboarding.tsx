@@ -1,8 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { accessOf, api, shownEmail, signInName, type User } from '../api';
 import { useAuth } from '../auth';
+import { useBlueScreen } from '../blue-screen';
+import { move } from '../move';
 import { NO_CONSENT, TEAM_VERSION, TERMS_VERSION, needsOnboarding, type PrivacyContact } from '../consent';
 import type { LegalDoc } from '../legal';
 import { LEGAL_TITLES } from '../legal';
@@ -95,7 +97,14 @@ export default function Onboarding({ surface, onDone, demoUser, onExit }: {
     || (step === 'choices' && consent.face !== null && consent.location !== null)
     || (step === 'contact' && !!info?.contact));
   useEffect(() => { if (settled) setIndex((i) => i + 1); }, [settled, index]);
-  useEffect(() => { window.scrollTo({ top: 0 }); }, [index]);
+  useLayoutEffect(() => { window.scrollTo({ top: 0 }); }, [index]);
+
+  /** To step `next`: a turn of the page in the app, and past the last one the blue lifts off it. */
+  const go = (next: number) => {
+    const change = () => { setIndex(next); setBusy(null); };
+    if (surface === 'app') move(next < index ? 'back' : steps[next] ? 'forward' : 'lift', change);
+    else change();
+  };
 
   const run = async (label: string, work: () => Promise<void>) => {
     if (pending.current) return;
@@ -104,12 +113,12 @@ export default function Onboarding({ surface, onDone, demoUser, onExit }: {
     setError('');
     try {
       await work();
-      setIndex((i) => i + 1);
+      go(index + 1);
     } catch (err) {
       setError((err as Error).message.replace(/ \(ref [^)]+\)$/, ''));
+      setBusy(null);
     } finally {
       pending.current = false;
-      setBusy(null);
     }
   };
 
@@ -142,19 +151,22 @@ export default function Onboarding({ surface, onDone, demoUser, onExit }: {
     });
   };
 
+  const visible = !!user && !!step && !settled;
+  useBlueScreen(surface === 'app' && visible);
   if (!user || !step || settled) return null;
   const contact = info?.contact ?? null;
   const footer = demoUser ? null : <p className="onboard-signout small muted">Signed in as {signInName(user) || user.name}. <button type="button" className="text-link" onClick={() => void logout()}>Not you? Sign out</button></p>;
 
   return <div className="onboard-screen" data-surface={surface}>
-    <main className="onboard" key={step}>
+    <main className={surface === 'app' ? 'onboard blue-page' : 'onboard'} key={step}>
       {demoUser && <div className="onboard-demo">
         <div className="section-heading"><span className="eyebrow">Employee demo</span>
-          <button data-android-back type="button" className="text-button" disabled={!!busy} onClick={() => index ? setIndex(index - 1) : onExit?.()}>{index ? 'Back' : 'End demo'}</button>
+          <button data-android-back type="button" className="text-button" disabled={!!busy} onClick={() => index ? go(index - 1) : onExit?.()}>{index ? 'Back' : 'End demo'}</button>
         </div>
         <p className="muted small">Real camera and GPS. Demo data stays on this phone until you end the demo.</p>
       </div>}
       <Progress index={index} total={steps.length} />
+      <div className="step-body">
 
       {step === 'terms' && <>
         <FlashText as="h1" text="Terms and policies" />
@@ -209,10 +221,11 @@ export default function Onboarding({ surface, onDone, demoUser, onExit }: {
           <label>Phone (optional)<input name="phone" type="tel" maxLength={32} autoComplete="tel" defaultValue={contact?.phone ?? ''} disabled={!!busy} /></label>
           {error && <p className="error" role="alert">{error}</p>}
           <button className="btn primary big" disabled={!!busy}>{busy ?? 'Save and continue'}</button>
-          <button type="button" className="link onboard-later" disabled={!!busy} onClick={() => setIndex((i) => i + 1)}>Add later in Profile → Privacy</button>
+          <button type="button" className="link onboard-later" disabled={!!busy} onClick={() => go(index + 1)}>Add later in Profile → Privacy</button>
         </form> : <p className="muted" role="status">Loading…</p>}
         <div className="onboard-actions">{footer}</div>
       </>}
+      </div>
     </main>
     {doc && <LegalSheet preview={!!demoUser} doc={doc} contact={contact} onClose={() => setDoc(null)} />}
   </div>;

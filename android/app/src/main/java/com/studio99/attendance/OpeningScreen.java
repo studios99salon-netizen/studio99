@@ -40,6 +40,8 @@ final class OpeningScreen extends Drawable {
     private float shrink;
     private float fade;
     private boolean finishing;
+    /** The page under the sheet is blue too, so the bars keep their white icons once it lifts. */
+    private boolean blueBelow;
 
     OpeningScreen(Activity activity) {
         window = activity.getWindow().getDecorView();
@@ -62,6 +64,11 @@ final class OpeningScreen extends Drawable {
         bars.setAppearanceLightNavigationBars(!onBlue);
     }
 
+    void setBlueBelow(boolean blue) {
+        blueBelow = blue;
+        if (finishing) lightBars(blue);
+    }
+
     boolean covering() { return !finishing; }
 
     /** @param card where the main card sits in the window, or null to lift the sheet off the top. */
@@ -81,7 +88,7 @@ final class OpeningScreen extends Drawable {
             // The sheet lands at 85%; the rest lets the card's own words show through.
             shrink = ease.getInterpolation(Math.min(1, t / .85f));
             fade = card == null ? 0 : Math.max(0, (t - .72f) / .28f);
-            if (shrink > .25f) lightBars(false);
+            if (shrink > .25f) lightBars(blueBelow);
             invalidateSelf();
         });
         animator.addListener(new AnimatorListenerAdapter() {
@@ -91,7 +98,7 @@ final class OpeningScreen extends Drawable {
     }
 
     private void done() {
-        lightBars(false);
+        lightBars(blueBelow);
         window.removeOnLayoutChangeListener(resize);
         window.getOverlay().remove(this);
     }
