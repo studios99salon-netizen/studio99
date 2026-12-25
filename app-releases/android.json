@@ -1,16 +1,16 @@
 {
-  "version": "1.38",
-  "build": 39,
-  "published": "2026-12-25T05:20:10.068Z",
+  "version": "1.39",
+  "build": 40,
+  "published": "2026-12-25T05:28:26.729Z",
   "notes": [
-    "New sign-up: big, clear questions on blue, with smooth steps. The drawings are gone."
+    "The big clock is no longer cut off at the bottom on phones with larger text."
   ],
   "minBuild": 37,
   "signer": "7c47d69a1ad711322feef797e4b0cbd630946fd8b0c4b60b745b965a26012969",
   "apk": {
-    "file": "studio99-1.38-39.apk",
-    "sha256": "8d91ddb625a5000f64ac65ecf7972f779fdfa942b47be76e51825c93935c461e",
-    "size": 23595954
+    "file": "studio99-1.39-40.apk",
+    "sha256": "cea21773f375f11ab494739fd782aef9358a7ba54527979bff5abd1ff7298a6b",
+    "size": 23629138
   },
   "releases": [
     {
@@ -204,6 +204,14 @@
       "published": "2026-12-25T05:20:10.068Z",
       "notes": [
         "New sign-up: big, clear questions on blue, with smooth steps. The drawings are gone."
+      ]
+    },
+    {
+      "version": "1.39",
+      "build": 40,
+      "published": "2026-12-25T05:28:26.729Z",
+      "notes": [
+        "The big clock is no longer cut off at the bottom on phones with larger text."
       ]
     }
   ]
