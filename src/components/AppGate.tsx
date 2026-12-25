@@ -6,8 +6,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSelectedLayoutSegment } from 'next/navigation';
 import { api, APP_STATUS_EVENT, type AppStatus } from '../api';
 import { useAuth } from '../auth';
-import { useBlueScreen } from '../blue-screen';
-import { iosMode, isIphoneSite, isPhoneApp, isSandboxSite } from '../phone-app';
+import { iosMode, isIphoneSite, isPhoneApp, isSandboxSite, isWrongDevice } from '../phone-app';
 import Wordmark from './Wordmark';
 import { androidBack } from '../back';
 import AppUpdate from './AppUpdate';
@@ -100,8 +99,8 @@ export default function AppGate({ children }: { children: ReactNode }) {
   // code in Safari would find the app signed out and the code spent, so they install first. On the main address, someone
   // still signed in to the website in this browser goes on to their own page.
   const sandbox = useSyncExternalStore(noChanges, isSandboxSite, () => false) && segment === 'preview';
-  const install = !native && !sandbox && (iphoneSite || (iosBrowser && signInPage && !ownerSignIn && (UNDER_MAINTENANCE || !user)));
-  useBlueScreen(install);
+  const wrongDevice = useSyncExternalStore(noChanges, isWrongDevice, () => false);
+  const install = wrongDevice || !native && !sandbox && (iphoneSite || (iosBrowser && signInPage && !ownerSignIn && (UNDER_MAINTENANCE || !user)));
   if (landing) return children;
   if (install) return <InstallGuide onOwner={iphoneSite || UNDER_MAINTENANCE ? undefined : () => setOwnerSignIn(true)} />;
   if (sandbox) return <Gate>

@@ -193,6 +193,9 @@ On iPhone, open `https://iphone.salon99.studio` in Safari and follow the steps o
 - **Install before signing in.** iOS keeps the Home Screen app's storage apart from Safari's, and a code works once. An iPhone's browser therefore shows the install guide ([InstallGuide.tsx](src/screens/InstallGuide.tsx)) instead of the code box. Removing the icon signs the person out, and they need a new code.
 - **It counts as the app.** `iosMode()` in [phone-app.ts](src/phone-app.ts) tells the Home Screen app from a browser. The app passes the “in progress” curtain.
 - **For employees and branch managers.** It has no **Owner sign in**: the owner uses the Android app or the dashboard.
+- **iPhones only.** On any other device `iphone.salon99.studio` shows only that an iPhone is needed ([theme-script.ts](src/theme-script.ts)), and the API refuses devices that are not Apple's at that address ([iphone-only.ts](worker/iphone-only.ts)). For testing, `iphone.localhost` opens anywhere.
+- **Install steps follow the iOS version** ([install-steps.ts](src/install-steps.ts)): Safari 27 starts from three lines, 26 from three dots, older ones from Share.
+- **SF Pro.** The iPhone version uses Apple's system font instead of Bricolage Grotesque.
 - **Temporary sandbox.** `https://iphone.salon99.studio/preview/`, or **Open the sandbox** on the app's sign-in screen, shows the employee screens with sample data and no code. Attendance there uses the real camera and location, checked on the phone; nothing is saved. Set `SANDBOX_OPEN` to `false` in [phone-app.ts](src/phone-app.ts) to close it.
 - **iOS decides when to ask for the camera.** It may ask again each time the app is reopened; a web app cannot change that.
 

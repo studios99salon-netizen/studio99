@@ -11,7 +11,7 @@
  *  1. Light grey canvas, solid white cards, near-black text. Reading comes first: no text sits on black.
  *  2. Black is small and means "act here" or "you are here": the main button, the slide knob, the dock's disc. Red marks
  *     what is new, late or wrong.
- *  3. One typeface, Bricolage Grotesque. Hierarchy comes from very large figures against small grey labels.
+ *  3. One typeface, Bricolage Grotesque (on iPhone Apple's own, SF Pro). Hierarchy comes from very large figures against small grey labels.
  *  4. Controls are circles and pills. Lists are stacks of white cards; settings are one card with hairlines.
  *  5. Motion follows the hand: springs for what you drag, a short rise for what arrives, rolling digits for what counts.
  *
@@ -89,6 +89,9 @@
   background: var(--bg);
   color: var(--text);
 }
+
+/* iPhone: SF Pro, which only Apple's devices carry. The system name picks its Text and Display cuts by size. */
+:root[data-ios] { font-family: -apple-system, system-ui, "Helvetica Neue", sans-serif; }
 
 /* ── Base ── */
 * { box-sizing: border-box; }
@@ -837,7 +840,11 @@ html:has(.workspace-tour[open]) { overflow: hidden; }
 /* As big as the width and height left by the answer allow, so the words take the room a picture would. */
 .blue-page :is(.signup-questions,.guide-body) h1 { font-size: clamp(2.5rem, min(24.5vw, 21svh - 73px * var(--text-zoom)) / var(--text-zoom), 7.5rem); line-height: .94; letter-spacing: -.05em; }
 /* How to install on an iPhone: the heading is smaller, so every step shows above Safari's bars. */
-.install-guide h1 { margin-top: 18px; font-size: clamp(2.25rem, 12vw / var(--text-zoom), 3.5rem); }
+/* The install page is a website, not the app: white, with the app's blue for its text. */
+:root[data-install], :root[data-install] body { background: #fff; }
+.install-guide { --ink: var(--blue); --muted: var(--blue); --fill: #eef2ff; color: var(--ink); }
+.install-guide h1 { margin-top: 18px; line-height: .98; letter-spacing: -.045em; text-wrap: balance; font-size: clamp(2.25rem, 12vw / var(--text-zoom), 3.5rem); }
+.install-device { margin-top: 12px; color: var(--muted); font-size: .9375rem; }
 .install-guide ol { display: grid; gap: 8px; margin: auto 0 0; padding: 24px 0 0; list-style: none; }
 .install-guide li { display: flex; gap: 14px; padding: 14px 18px; border-radius: var(--r); background: var(--fill); }
 .install-guide li svg { flex: none; margin-top: 1px; }
