@@ -1,6 +1,7 @@
-// Employee sign-in codes. The owner gives each employee a five-digit code. Its first use creates their profile, and
-// after that the same code signs them back in, so staff never need a username or password. Admins keep a password: a
-// code never opens an admin account.
+// Employee sign-in codes. The owner gives each employee a five-digit code, so staff never need a username or password.
+// A code works once, for one person on one phone: its first use signs them in (and creates their profile if they are
+// new), and after that it is refused for everyone. They stay signed in while they keep using the app (auth.ts); a new
+// phone or a sign-out needs a new code from the owner. Admins keep a password: a code never opens an admin account.
 //
 // The owner's list (GET /api/admin/codes) shows who used each code, on which device and today's attendance.
 //
@@ -34,6 +35,8 @@ const MAX_PER_NETWORK_DAY = 20;
 const MAX_ACROSS_SALON_DAY = 100;
 const SALON_KEY = 'code:all';
 
+const USED = 'This code has already been used. Each code works once, so ask the owner for a new one.';
+const usedCode = () => new HTTPException(409, { message: USED });
 const wrongCode = () => new HTTPException(401, { message: 'That code doesn’t work. Check it, or ask the owner for a new one.' });
 
 /** Groups wrong tries by network without keeping the address. An IPv6 network is its first 64 bits. */
@@ -86,16 +89,21 @@ signup.post('/code', sensitiveRateLimit('login'), async (c) => {
   }
   const user = await db.users.findOne({ _id: row.user_id });
   if (!user?.active || user.role === 'admin') throw wrongCode();
+  if (row.sign_ins > 0) {
+    await audit(db, null, { action: 'code.reused', entity: 'user', entityId: user.id, actorName: 'Unknown', summary: `${user.name}’s used code was typed again and refused${whereFrom(c)}` });
+    throw usedCode();
+  }
   const now = nowSeconds();
   const { session, token, tokenHash } = await createSession(c, user.id);
   await db.batch([
-    // Still the same code: one replaced a moment ago must not sign anyone in.
-    db.employee_codes.updateOne({ _id: row._id, code: row.code }, { $set: { last_used_at: now }, $inc: { sign_ins: 1 } }).require(),
+    // Still the same code and still unused: of two phones typing it at once, only one gets in.
+    db.employee_codes.updateOne({ _id: row._id, code: row.code, sign_ins: 0 }, { $set: { first_used_at: now, last_used_at: now, sign_ins: 1 } }).require(),
+    db.sessions.deleteMany({ user_id: user.id }),
     session,
     audit(db, sessionUser(user), {
       action: 'auth.login', entity: 'auth', entityId: user.id, summary: `${user.name} signed in with their code${whereFrom(c)}`, after: { session: publicId(tokenHash) },
     }),
-  ]).catch((err) => { throw err instanceof BatchAborted ? wrongCode() : err; });
+  ]).catch((err) => { throw err instanceof BatchAborted ? usedCode() : err; });
   return c.json({ token, user: sessionUser(user) });
 });
 
@@ -103,7 +111,7 @@ signup.post('/code', sensitiveRateLimit('login'), async (c) => {
 signup.post('/register', sensitiveRateLimit('login'), async (c) => {
   const body = await jsonBody(c);
   const row = await checkCode(c, body.code);
-  if (row.user_id !== null) throw new HTTPException(409, { message: 'This code already has a profile. Go back and sign in with it.' });
+  if (row.user_id !== null) throw usedCode();
   const name = text(body.name, 'Name', { max: 100 });
   const { age } = body;
   const gender = GENDERS.find((g) => g.value === body.gender)?.value;
@@ -129,12 +137,40 @@ signup.post('/register', sensitiveRateLimit('login'), async (c) => {
       actorName: name, action: 'user.create', entity: 'user', entityId: id, summary: `${name} set up their profile with an employee code${whereFrom(c)}`,
       after: { name, siteId: row.site_id, session: publicId(tokenHash) },
     }),
-  ]).catch((err) => { throw err instanceof BatchAborted ? wrongCode() : err; });
+  ]).catch((err) => { throw err instanceof BatchAborted ? usedCode() : err; });
   const registered = { ...user, _id: id, id } as UserDoc;
   await deliverRegistration(c.env, registered);
   c.header('Cache-Control', 'no-store');
   return c.json({ token, user: sessionUser(registered) }, 201);
 });
+
+/**
+ * Until 25 December 2026 a code signed in everyone who typed it. Signs out all but the first phone on each used code.
+ * Runs when the Worker starts (index.ts) and every night (observe.ts); once nobody shares a code it finds nothing.
+ */
+export async function signOutSharers(env: Env): Promise<number> {
+  const db = database(env);
+  const used = (await db.employee_codes.find({ sign_ins: { $gt: 0 } })).map((x) => x.user_id).filter((x): x is number => x !== null);
+  if (!used.length) return 0;
+  const sessions = await db.sessions.find({ user_id: { $in: used }, expires_at: { $gt: nowSeconds() } });
+  const extra = new Map<number, string[]>();
+  const kept = new Set<number>();
+  for (const s of sessions.sort((a, b) => (a.created_at ?? 0) - (b.created_at ?? 0))) {
+    if (kept.has(s.user_id)) extra.set(s.user_id, [...extra.get(s.user_id) ?? [], s._id]);
+    else kept.add(s.user_id);
+  }
+  if (!extra.size) return 0;
+  const people = await byId(db.users, [...extra.keys()]);
+  const ids = [...extra.values()].flat();
+  await db.batch([
+    db.sessions.deleteMany({ _id: { $in: ids } }),
+    ...[...extra].map(([id, list]) => audit(db, null, {
+      action: 'code.shared', entity: 'user', entityId: id,
+      summary: `Signed out ${list.length} other ${list.length === 1 ? 'device' : 'devices'} sharing ${people.get(id)?.name ?? 'an employee'}’s code`,
+    })),
+  ]);
+  return ids.length;
+}
 
 // ---- The owner's side ----
 export const codesAdmin = new Hono<AppEnv>();
@@ -174,7 +210,7 @@ codesAdmin.get('/codes', requireCap('users.manage'), async (c) => {
     db.audit_log.find({ $or: [
       { action: { $in: ['auth.login', 'auth.logout'] }, actor_id: { $in: ids } },
       { action: 'user.create', entity_id: { $in: ids } },
-      { action: { $in: ['code.create', 'code.replace', 'code.delete', 'code.resume'] } },
+      { action: { $in: ['code.create', 'code.replace', 'code.delete', 'code.resume', 'code.reused', 'code.shared'] } },
       { action: 'auth.failed', actor_name: 'Unknown' },
     ] }, { sort: { at: -1, _id: -1 }, limit: 40 }),
     db.login_failures.count({ email: SALON_KEY, at: { $gt: now - DAY_S } }),
@@ -189,7 +225,7 @@ codesAdmin.get('/codes', requireCap('users.manage'), async (c) => {
     today, timezone: policy.timezone, latest,
     wrongCodes: { today: wrongToday, limit: MAX_ACROSS_SALON_DAY },
     activity: events.map((e) => ({
-      id: e.id, at: e.at * 1000, kind: e.action === 'auth.failed' ? 'wrong' : e.action === 'user.create' ? 'joined' : e.action.startsWith('code.') ? 'code' : 'sign-in',
+      id: e.id, at: e.at * 1000, kind: e.action === 'auth.failed' || e.action === 'code.reused' ? 'wrong' : e.action === 'user.create' ? 'joined' : e.action.startsWith('code.') ? 'code' : 'sign-in',
       summary: e.summary, device: deviceOf.get(sessionOf(e.after_json)) ?? null,
     })),
     codes: codes.map((x) => {
@@ -266,7 +302,7 @@ codesAdmin.post('/codes/:id/replace', requireCap('users.manage'), async (c) => {
   const person = row.user_id === null ? null : (await byId(db.users, [row.user_id])).get(row.user_id);
   const code = await withFreeCode(async (fresh) => {
     await db.batch([
-      db.employee_codes.updateOne({ _id: id }, { $set: { code: fresh } }).require(),
+      db.employee_codes.updateOne({ _id: id }, { $set: { code: fresh, first_used_at: null, last_used_at: null, sign_ins: 0 } }).require(),
       ...(row.user_id === null ? [] : [db.sessions.deleteMany({ user_id: row.user_id })]),
       audit(db, c.get('user'), {
         action: 'code.replace', entity: 'user', entityId: row.user_id,
