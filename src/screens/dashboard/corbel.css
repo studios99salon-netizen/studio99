@@ -681,7 +681,3 @@
 /* Names and bill numbers that open a record read as links, as in Dingg. */
 .cb :is(.db-table, .dg-facts) a.link { color: #1b6fae; }
 .cb :is(.db-table, .dg-facts) a.link:hover { text-decoration: underline; }
-
-/* The notice shown in place of the whole dashboard while it is under maintenance. */
-.dg-maintenance { display: grid; align-content: center; justify-items: center; gap: 48px; min-height: 100dvh; padding: 24px; text-align: center; }
-.dg-maintenance h1 { max-width: 12ch; margin: 0; font-size: clamp(44px, 11vw, 168px); font-weight: 700; line-height: 1.05; letter-spacing: -.02em; text-wrap: balance; }
