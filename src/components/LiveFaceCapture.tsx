@@ -7,6 +7,7 @@ import { distrustGpu, landmarkerInfo, loadFaceLandmarker } from '../face';
 import { analyzeFace, loadFaceEngine, readFace, type FaceReading } from '../face-engine';
 import { faceSimilarity, MIN_LIVE, MIN_POSE_MATCH, MIN_REAL } from '../face-scan';
 import type { GeoFix } from './CameraCapture';
+import { iosMode, isSandboxSite } from '../phone-app';
 import AttendanceAnimation from './AttendanceAnimation';
 import Icon from './Icon';
 
@@ -76,10 +77,30 @@ const LOST_MS = 1000;
 const STEP_TIMEOUT_MS = 15_000;
 const GPU_SILENT_MS = 2500;
 const MAX_ACCURACY_M = 100;
+/** An iPhone with Precise Location off reports a circle of several kilometres and never gets better. */
+const ROUGH_LOCATION_M = 1000;
+/** A longer pause between two frames means the phone was busy, so it does not count as time the person took. */
+const FROZEN_MS = 400;
+/** Eyes tilted further than this mean the picture itself lies on its side (some iPhones do this in Home Screen apps). */
+const SIDEWAYS_DEG = 45;
+const SIDEWAYS_LOOKS = 4;
 const PHOTO_MAX_SIDE = 720;
 const EMBEDDING_DECIMALS = 1e5;
 
 type Phase = { kind: 'loading' } | { kind: 'ready' } | { kind: 'running'; step: number } | { kind: 'checking' };
+
+/** Draws the frame upright, `turn` degrees clockwise from how the camera delivered it. */
+const drawUpright = (canvas: HTMLCanvasElement, video: HTMLVideoElement, turn: number) => {
+  const context = canvas.getContext('2d')!;
+  const onSide = turn % 180 !== 0;
+  const [width, height] = onSide ? [canvas.height, canvas.width] : [canvas.width, canvas.height];
+  context.setTransform(1, 0, 0, 1, canvas.width / 2, canvas.height / 2);
+  context.rotate((turn * Math.PI) / 180);
+  context.drawImage(video, -width / 2, -height / 2, width, height);
+  context.setTransform(1, 0, 0, 1, 0, 0);
+};
+const uprightSize = (video: HTMLVideoElement, turn: number) =>
+  (turn % 180 ? [video.videoHeight, video.videoWidth] : [video.videoWidth, video.videoHeight]);
 
 const debugOn = () => { try { return !!localStorage.getItem('studio99.faceDebug'); } catch { return false; } };
 
@@ -96,13 +117,21 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
   const run = useRef<{ cancel: boolean } | null>(null);
   const trackCanvas = useRef<HTMLCanvasElement | null>(null);
   const enroll = purpose === 'enroll';
+  /** Clockwise degrees that bring the camera picture upright. Zero except on iPhones that deliver it sideways. */
+  const turn = useRef(0);
+  const [preview, setPreview] = useState<React.CSSProperties>();
+  // Temporary, sandbox only: what the phone sees, so a screenshot explains a failed scan. Nothing is sent.
+  const [sandbox] = useState(isSandboxSite);
+  const [details, setDetails] = useState('');
+  const problem = useRef('');
 
   /** Runs the tracker on a downscaled copy of the current frame. */
   const track = (detector: FaceLandmarker, video: HTMLVideoElement, t: number) => {
     const canvas = (trackCanvas.current ??= document.createElement('canvas'));
-    const height = Math.round((video.videoHeight / video.videoWidth) * TRACK_WIDTH);
+    const [fullWidth, fullHeight] = uprightSize(video, turn.current);
+    const height = Math.round((fullHeight / fullWidth) * TRACK_WIDTH);
     if (canvas.width !== TRACK_WIDTH || canvas.height !== height) { canvas.width = TRACK_WIDTH; canvas.height = height; }
-    canvas.getContext('2d', { willReadFrequently: false })!.drawImage(video, 0, 0, TRACK_WIDTH, height);
+    drawUpright(canvas, video, turn.current);
     return detector.detectForVideo(canvas, t);
   };
   const located = !!location && location.accuracy <= MAX_ACCURACY_M;
@@ -136,6 +165,7 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
       let firstRun = 0;
       let lastFrame = -1;
       let lastLook = 0;
+      let sideways = 0;
       const idle = (t: number) => {
         raf = requestAnimationFrame(idle);
         if (run.current || !tracker.current || video.readyState < 2 || !video.videoWidth) return;
@@ -165,7 +195,27 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
           loadFaceLandmarker(true).then((cpu) => { if (!cancelled) tracker.current = cpu; }).catch(() => setError('Could not load the face check. Check your connection and try again.'));
           return;
         }
-        const face = count === 1 ? readFace(result) : null;
+        const canvas = trackCanvas.current!;
+        const face = count === 1 ? readFace(result, 0, canvas.height / canvas.width) : null;
+        if (sandbox) {
+          setDetails([landmarkerInfo.delegate, `${video.videoWidth}×${video.videoHeight}`, `faces ${count}`,
+            face && `size ${face.size.toFixed(2)} tilt ${Math.round(face.tilt)}°`, turn.current && `turned ${turn.current}°`, problem.current].filter(Boolean).join(' · '));
+        }
+        sideways = iosMode() && face && Math.abs(face.tilt) > SIDEWAYS_DEG ? sideways + 1 : 0;
+        // No prompt can succeed on a sideways picture, so the scan waits until it is upright.
+        if (sideways && sideways < SIDEWAYS_LOOKS) return setFaceOk(false);
+        if (sideways) {
+          sideways = 0;
+          turn.current = (((turn.current - Math.round(face!.tilt / 90) * 90) % 360) + 360) % 360;
+          const frame = video.parentElement!;
+          const onSide = turn.current % 180 !== 0;
+          setPreview(turn.current ? {
+            position: 'absolute', left: '50%', top: '50%', maxWidth: 'none',
+            width: onSide ? frame.clientHeight : frame.clientWidth, height: onSide ? frame.clientWidth : frame.clientHeight,
+            transform: `translate(-50%, -50%) scaleX(-1) rotate(${turn.current}deg)`,
+          } : undefined);
+          return;
+        }
         setFaceOk(!!face && face.size >= MIN_FACE_SIZE);
         setHint(count > 1 ? 'Only you in view, please' : !face ? 'Fit your face in the oval' : face.size < MIN_FACE_SIZE ? 'Move a little closer' : '');
       };
@@ -185,10 +235,11 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
   /** Copies the current video frame so the photo and its analysis come from the same pixels. */
   const grab = (video: HTMLVideoElement) => {
     const canvas = document.createElement('canvas');
-    const scale = Math.min(1, PHOTO_MAX_SIDE / Math.max(video.videoWidth, video.videoHeight));
-    canvas.width = Math.round(video.videoWidth * scale);
-    canvas.height = Math.round(video.videoHeight * scale);
-    canvas.getContext('2d')!.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const [width, height] = uprightSize(video, turn.current);
+    const scale = Math.min(1, PHOTO_MAX_SIDE / Math.max(width, height));
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    drawUpright(canvas, video, turn.current);
     return canvas;
   };
 
@@ -207,7 +258,11 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
     const keep = KEEP[enroll ? 'enroll' : 'clock'];
     /** The front-facing frame that becomes the photo and carries the anti-spoofing and liveness scores. */
     const photoStep: Step = enroll ? 'final' : 'center';
-    const results: Partial<Record<Step, ReturnType<typeof analyzeFace>>> = {};
+    // The first face match on an iPhone stops the page for seconds while Safari prepares the models. In the middle of the
+    // prompts that looks stuck and can lose the face, so there it runs after the last prompt.
+    const matchAtEnd = !!iosMode();
+    let engineError = '';
+    const results: Partial<Record<Step, () => ReturnType<typeof analyzeFace>>> = {};
     let photoReady: Promise<Blob | null> | undefined;
     let baseYaw = 0;
     let baseBlink = 0.15; // the person's own open-eye blink score, measured while they look straight
@@ -222,8 +277,9 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
         setPhase({ kind: 'running', step: index });
         setHint('');
         meter(0);
-        const started = performance.now();
+        let started = performance.now();
         let lastSeen = started;
+        let lastTick = started;
         let lastTime = -1;
         let held = 0;
         let frames = 0;
@@ -236,6 +292,9 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
           if (document.hidden) fail('The camera was interrupted. Keep the app open and try again.');
           if (performance.now() - started > STEP_TIMEOUT_MS) fail(TIMEOUT_MESSAGES[step]);
           const t = await nextFrame();
+          const pause = performance.now() - lastTick;
+          if (pause > FROZEN_MS) { started += pause; lastSeen += pause; }
+          lastTick = performance.now();
           const detector = tracker.current;
           if (!detector || video.readyState < 2 || video.currentTime === lastTime) continue;
           lastTime = video.currentTime;
@@ -297,7 +356,9 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
             const frame = grab(video);
             const front = step === photoStep;
             if (front) photoReady = new Promise((resolve) => frame.toBlob(resolve, 'image/jpeg', 0.85));
-            results[step] = analyzeFace(frame, front, token).catch(() => []);
+            const match = () => analyzeFace(frame, front, token).catch((err) => { engineError = String(err).slice(0, 120); return []; });
+            const early = matchAtEnd ? null : match();
+            results[step] = early ? () => early : match;
           }
           meter(1);
           break;
@@ -306,12 +367,14 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
 
       // Compare in reference order even though the side poses started first.
       setPhase({ kind: 'checking' });
+      if (matchAtEnd) { await nextFrame(); await nextFrame(); } // show “Checking your face…” before the page is busy
       const embeddings: number[][] = [];
       let finalFace: { real: number; live: number; score: number } | null = null;
       for (const step of keep) {
         if (token.cancel) return;
-        const faces = await results[step]!;
+        const faces = await results[step]!();
         if (token.cancel) return;
+        if (engineError) { problem.current = engineError; fail(faceCheckFailedMessage()); }
         if (faces.length !== 1 || faces[0].embedding?.length !== 1024) fail('Hold still for a moment at each prompt. Please start again.');
         const embedding = faces[0].embedding!;
         // Every kept frame must be the same person, so nobody can swap in a photo partway through.
@@ -322,6 +385,7 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
         if (step === photoStep) finalFace = { real: faces[0].real ?? 0, live: faces[0].live ?? 0, score: faces[0].boxScore ?? faces[0].score };
       }
       if (debug) console.debug('[face]', JSON.stringify({ final: finalFace }));
+      problem.current = `real ${finalFace!.real.toFixed(2)} live ${finalFace!.live.toFixed(2)}`;
       const { real, live, score } = finalFace!;
       if (real < MIN_REAL || live < MIN_LIVE) {
         fail('The camera could not confirm a live face. Hold the phone yourself in good light, with nothing covering your face, and try again.');
@@ -364,6 +428,7 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
     : current ? (enroll ? INSTRUCTIONS[current] : 'Hold still…')
     : enroll ? 'Look at the camera to begin.'
     : 'Look at the camera to begin.';
+  const roughLocation = !!iosMode() && !!location && location.accuracy > ROUGH_LOCATION_M;
   const ready = phase.kind === 'ready' && faceOk && located && !busy;
   return (
     <div className="camera live-camera" aria-busy={busy}>
@@ -373,7 +438,7 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
         <span className="round-button-spacer" aria-hidden />
       </div>
       <div className={`camera-frame ${faceOk || running ? 'good' : ''}`}>
-        <video ref={videoRef} playsInline muted autoPlay />
+        <video ref={videoRef} playsInline muted autoPlay style={preview} />
         {!busy && <div className="face-guide" aria-hidden />}
         {busy && <div className="camera-saving" aria-hidden="true"><AttendanceAnimation kind="loader" /></div>}
       </div>
@@ -389,7 +454,9 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
           {!busy && phase.kind !== 'checking' && <span className={`chip ${faceOk || running ? 'ok' : ''}`}>{hint || (phase.kind === 'loading' ? 'Loading face check…' : faceOk || running ? 'Face found' : 'Fit your face in the oval')}</span>}
           <span className={`chip ${located ? 'ok' : ''}`}><Icon name="pin" size={13} />{!location ? 'Locating…' : located ? `±${Math.round(location.accuracy)} m` : `±${Math.round(location.accuracy)} m · move near a window`}</span>
         </div>
+        {roughLocation && <p className="error" role="alert">Your iPhone is sharing only a rough location. In Settings → Privacy &amp; Security → Location Services → Safari Websites, turn on Precise Location.</p>}
         {retry && <p className="error" role="alert">{retry}</p>}
+        {sandbox && details && <p className="muted small">{details}</p>}
         {retry && !running && !busy && <button className="btn primary" disabled={!ready} onClick={() => void begin()}>Try again</button>}
       </div>
     </div>
