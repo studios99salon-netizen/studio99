@@ -7,6 +7,7 @@ import { useAuth } from '../../auth';
 import Icon, { type IconName } from '../../components/Icon';
 import Link from 'next/link';
 import { OWNER_APP_HOME } from '../../landing';
+import WorkspaceIcon from '../../components/WorkspaceIcon';
 import Wordmark from '../../components/Wordmark';
 import NavLink from '../../components/NavLink';
 import PageHeader from '../../components/PageHeader';
@@ -29,10 +30,17 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const isAdmin = accessOf(useAuth().user) === 'admin';
   const visible = sections.filter((section) => !section.adminOnly || isAdmin);
   const title = visible.find((section) => section.path === pathname)?.title ?? 'Team management';
+  const artwork: Record<string, string> = {
+    '/admin/employees': 'profile',
+    '/admin/tasks': 'tasks',
+    '/admin/requests': 'calendar',
+    '/admin/codes': 'badge',
+  };
+  const illustration = artwork[pathname];
   if (isAdmin) return <div className="admin-workspace owner">
     <header className="owner-bar">
       <Link href={OWNER_APP_HOME} aria-label="Studio99 control panel"><Wordmark /></Link>
-      <Link href="/settings"><Icon name="user" size={18} />Account</Link>
+      <Link href="/settings"><WorkspaceIcon name="user" size={20} />Account</Link>
     </header>
     <nav className="owner-nav" aria-label="Owner navigation">
       <NavLink href={OWNER_APP_HOME} end>Overview</NavLink>
@@ -45,7 +53,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         </nav>
       </details>
     </nav>
-    {pathname !== OWNER_APP_HOME && <PageHeader title={title} backHref={OWNER_APP_HOME} />}
+    {pathname !== OWNER_APP_HOME && <PageHeader title={title} backHref={OWNER_APP_HOME}
+      action={illustration && <img src={`/animations/pip-${illustration}.svg`} width={56} height={56} alt="" />} />}
     {children}
   </div>;
   return <div className="admin-workspace">

@@ -5,11 +5,13 @@ import { useState } from 'react';
 import useSWR from 'swr';
 import type { EmployeeOverview, EmployeesResponse } from '../../compensation';
 import { formatDay, formatTime } from '../../format';
+import WorkspaceIcon from '../../components/WorkspaceIcon';
 import Icon from '../../components/Icon';
 import { ListSkeleton } from '../../components/Skeleton';
 import type { DayData } from './Dashboard';
 import { DetailsDialog } from './EmployeeDetailsDialog';
 import EmployeeCompensation from './EmployeeCompensation';
+import AdminRequests from './Requests';
 import type { RequestList } from '../../work-data';
 
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
@@ -35,6 +37,8 @@ export default function OwnerOverview() {
   const attendance = useSWR<DayData, Error>('/api/admin/attendance', { refreshInterval: 30_000 });
   const directory = useSWR<EmployeesResponse, Error>('/api/admin/employees', { refreshInterval: 120_000 });
   const requests = useSWR<RequestList, Error>('/api/admin/requests?status=pending', { refreshInterval: 60_000 });
+  const [branch, setBranch] = useState('');
+  const [reviewing, setReviewing] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<typeof filters[number]>('All');
   const [editing, setEditing] = useState<{ person: EmployeeOverview; mode: 'details' | 'pay' } | null>(null);
@@ -42,7 +46,15 @@ export default function OwnerOverview() {
   const employees = directory.data?.employees.filter(person => person.active && person.role !== 'admin') ?? [];
   const statuses = staffStatus(day);
   const search = query.trim().toLowerCase();
-  const rows = employees.filter(person => {
+  const branches = [...new Set(employees.map(person => person.branch).filter((name): name is string => !!name))].sort();
+  const team = employees.filter(person => !branch || person.branch === branch);
+  const counts = {
+    All: team.length,
+    'At work': team.filter(person => statuses.get(person.id)?.working).length,
+    Absent: team.filter(person => statuses.get(person.id)?.absent).length,
+    Late: team.filter(person => statuses.get(person.id)?.late).length,
+  };
+  const rows = team.filter(person => {
     const status = statuses.get(person.id);
     if (filter === 'At work' && !status?.working) return false;
     if (filter === 'Absent' && !status?.absent) return false;
@@ -54,22 +66,35 @@ export default function OwnerOverview() {
   const totals = directory.data?.totals;
   const sources = { attendance, requests, employees: directory };
   return <div className="owner-overview">
-    <div className="owner-heading"><h1>Control panel</h1>{day && <time dateTime={day.date}>{formatDay(day.date)}</time>}</div>
-    <div className="owner-counts">
-      <Link href="/admin"><strong>{day?.present.filter(item => !item.record.checkedOutAt).length ?? '—'}</strong>At work</Link>
-      <Link href="/admin"><strong>{day?.absent.length ?? '—'}</strong>Absent</Link>
-      <Link href="/admin"><strong>{day?.summary?.late ?? '—'}</strong>Late</Link>
-      <Link href="/admin/requests"><strong>{requests.data?.counts.pending ?? '—'}</strong>Pending requests</Link>
+    <nav className="owner-actions" aria-label="Manage team">
+      <Link href="/admin/codes"><Icon name="badge" />Codes</Link>
+      <Link href="/admin/tasks"><WorkspaceIcon name="clipboard" size={20} />Tasks</Link>
+      <Link href="/admin/messages"><Icon name="message" />Messages</Link>
+      <Link href="/admin/activity"><Icon name="history" />Activity</Link>
+    </nav>
+    <button className="owner-review" aria-expanded={reviewing} onClick={() => setReviewing(!reviewing)}>
+      <WorkspaceIcon name="history" size={20} />Pending requests <strong>{requests.data?.counts.pending ?? '—'}</strong>
+      <Icon name="chevronDown" size={16} />
+    </button>
+    {reviewing && <AdminRequests />}
+    <div className="owner-heading"><h1>Team today</h1>{day && <time dateTime={day.date}>{formatDay(day.date)}</time>}</div>
+    {branches.length > 1 && <select aria-label="Filter by branch" value={branch} onChange={e => setBranch(e.target.value)}>
+      <option value="">All branches</option>
+      {branches.map(name => <option key={name}>{name}</option>)}
+    </select>}
+    <div className="owner-counts" role="group" aria-label="Filter employees by attendance">
+      {filters.map(item => <button key={item} aria-pressed={filter === item} onClick={() => { setFilter(item); setQuery(''); }}>
+        <strong>{directory.data && (day || item === 'All') ? counts[item] : '—'}</strong>{item}
+      </button>)}
     </div>
     {day?.closed && <p>{day.closed}</p>}
     {Object.entries(sources).map(([label, source]) => source.error && <p className="error" key={label} role="alert">
       Couldn’t refresh {label}. <button className="link" onClick={() => void source.mutate()}>Try again</button>
     </p>)}
-    <div className="owner-columns">
+    <div className="owner-sections">
       <section>
-        <div className="owner-heading"><h2>Team today</h2><Link href="/admin">Attendance →</Link></div>
+        <div className="owner-heading"><h2>{filter === 'All' ? 'Employees' : filter}</h2><Link href="/admin">Attendance →</Link></div>
         <input type="search" aria-label="Search employees" placeholder="Search name, phone or branch" value={query} onChange={e => setQuery(e.target.value)} />
-        <div className="owner-filters">{filters.map(item => <button key={item} aria-pressed={filter === item} onClick={() => setFilter(item)}>{item}</button>)}</div>
         {!directory.data && !directory.error && <ListSkeleton label="Loading employees" />}
         {rows.map(person => {
           const status = statuses.get(person.id);
@@ -94,12 +119,6 @@ export default function OwnerOverview() {
           <p>{totals ? totals.paid + ' of ' + totals.withPay + ' paid' : 'Net pay'}</p>
           {totals && totals.withoutPay > 0 && <p>{totals.withoutPay} without salary details</p>}
         </div>
-        <nav aria-label="Management shortcuts">
-          <Link href="/admin/requests">Review requests →</Link>
-          <Link href="/admin/tasks">Team tasks →</Link>
-          <Link href="/admin/activity">Activity log →</Link>
-          <Link href="/admin/codes">Employee codes →</Link>
-        </nav>
       </section>
     </div>
     {editing?.mode === 'details' && directory.data && <DetailsDialog person={editing.person} today={directory.data.today} onClose={close} onSaved={saved} />}
