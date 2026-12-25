@@ -3,7 +3,7 @@ import { accessOf, type User } from './api';
 
 export const DASHBOARD_HOME = '/dashboard/';
 
-export const OWNER_APP_HOME = '/admin/employees';
+export const OWNER_APP_HOME = '/admin/overview';
 export function landingFor(user: Pick<User, 'role' | 'access'>): string {
   if (accessOf(user) !== 'admin') return '/';
   return Capacitor.isNativePlatform() ? OWNER_APP_HOME : DASHBOARD_HOME;

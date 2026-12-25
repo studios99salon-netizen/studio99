@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="systemBarTop">#F4F3EF</color>
-    <color name="systemBarBottom">#F4F3EF</color>
+    <color name="systemBarTop">#ffffff</color>
+    <color name="systemBarBottom">#ffffff</color>
     <bool name="lightSystemBars">true</bool>
 </resources>
