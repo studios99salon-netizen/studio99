@@ -1,5 +1,6 @@
 import type { MailboxState } from './company-email';
 import type { Consent } from './consent';
+import { takeEarly } from './launch';
 
 // API base: same origin on the web; the Android build points at the deployed Worker.
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE?.replace(/\/$/, '') ?? '';
@@ -45,9 +46,10 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
   const write = method !== 'GET' && method !== 'HEAD';
   if (write && token && !headers.has('Idempotency-Key')) headers.set('Idempotency-Key', newKey());
   let res: Response | undefined;
+  const early = write ? undefined : takeEarly(path, token);
   for (let attempt = 0; ; attempt++) {
     try {
-      res = await fetch(`${API_BASE}${path}`, { ...init, headers });
+      res = (attempt === 0 && await early) || await fetch(`${API_BASE}${path}`, { ...init, headers });
     } catch (error) {
       if (init.signal?.aborted) throw error;
       // Only retry writes that are protected by a key; reads are retried by the data cache.

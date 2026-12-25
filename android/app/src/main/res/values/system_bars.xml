@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="systemBarTop">#ffffff</color>
-    <color name="systemBarBottom">#ffffff</color>
+    <color name="systemBarTop">#ebebeb</color>
+    <color name="systemBarBottom">#ebebeb</color>
+    <!-- The opening sheet: the same blue as the app stylesheet, src/styles.css. -->
+    <color name="opening">#234fec</color>
     <bool name="lightSystemBars">true</bool>
 </resources>

@@ -9,11 +9,13 @@ import { ApiError, api, setToken, type User } from '../api';
 import { finishEmployeeTour } from '../employee-tour';
 import { useAuth } from '../auth';
 import { CODE_LENGTH } from '../employee-codes';
-import AttendanceAnimation from '../components/AttendanceAnimation';
+import ClockFace from '../components/ClockFace';
+import Icon from '../components/Icon';
+import CodeInput from '../components/ui/CodeInput';
+import { useClockFormat } from '../clock-format';
 import SessionLoading from '../components/SessionLoading';
 import Wordmark from '../components/Wordmark';
 import { goTo, landingFor } from '../landing';
-import FlashText from '../motion/FlashText';
 
 const DemoAttendance = dynamic(() => import('./CheckIn'), { ssr: false });
 
@@ -25,6 +27,7 @@ const DemoAttendance = dynamic(() => import('./CheckIn'), { ssr: false });
 export default function Login() {
   const { user, loading, login, applyUser } = useAuth();
   const router = useRouter();
+  const { hour12 } = useClockFormat();
   const [signup, setSignup] = useState<CodeSetup | 'demo' | null>(null);
   const [owner, setOwner] = useState(false);
   const [code, setCode] = useState('');
@@ -92,56 +95,43 @@ export default function Login() {
     </div></main>;
     return <main className="content demo-content"><DemoAttendance demo={{ ...profile, endDemo }} /></main>;
   }
-  return <div data-theme="light" className="employee-login">
-    <div className="db-login-screen">
-      <div className="db-login">
-        <section className="db-login-brand">
-          <div className="login-signature"><Wordmark />
-            {!signup && !owner && <AttendanceAnimation kind="welcome" />}
-          </div>
-          <p className="db-login-lede">Clock in, check your shifts and review your pay.</p>
-          <ul className="db-login-points">
-            <li>Clock in and out with a quick photo check</li>
-            <li>Hours, pay and targets, month by month</li>
-            <li>Your own code, no password to remember</li>
-          </ul>
-        </section>
-        {signup ? <Signup setup={signup === 'demo' ? undefined : signup} onBack={endDemo} onDemo={signup === 'demo' ? setProfile : undefined} />
-          : owner ? <section className="db-login-form" key="owner">
-            <FlashText as="h1" text="Owner sign in" delay={0.15} />
-            <p className="muted">Use your username or work email.</p>
-            <form onSubmit={submit}>
-              <label>Username
-                <input type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required maxLength={254} value={name} onChange={(e) => setName(e.target.value)} />
-              </label>
-              <label>Password
-                <span className="db-password">
-                  <input type={showPassword ? 'text' : 'password'} autoComplete="current-password" required maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} />
-                  <button type="button" className="link" onClick={() => setShowPassword((v) => !v)} aria-pressed={showPassword}>{showPassword ? 'Hide' : 'Show'}</button>
-                </span>
-              </label>
-              {error && <p className="error" role="alert">{error}</p>}
-              <button className="btn primary big" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-            </form>
-            <button data-android-back className="text-button" type="button" disabled={busy} onClick={() => { setPassword(''); setError(null); setOwner(false); }}>Sign in with an employee code</button>
-          </section>
-          : <section className="db-login-form employee-code" key="code">
-            <FlashText as="h1" text="Employee sign in" delay={0.15} />
-
-            <form onSubmit={submitCode}>
-              <label>{CODE_LENGTH}-digit employee code
-                <input className="code-input" type="text" inputMode="numeric" autoComplete="off" pattern={`[0-9]{${CODE_LENGTH}}`} title={`${CODE_LENGTH} digits`} required maxLength={CODE_LENGTH} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
-              </label>
-              {error && <p className="error" role="alert">{error}</p>}
-              <button className="btn primary big" disabled={busy || code.length !== CODE_LENGTH}>{busy ? 'Checking…' : 'Continue'}</button>
-            </form>
-            <p className="small muted">Ask the salon owner for your code.</p>
-            <div className="login-options">
-              <button className="text-button" type="button" disabled={busy} onClick={() => { setError(null); setOwner(true); }}>Owner sign in</button>
-              <button className="text-button" type="button" disabled={busy} onClick={() => { setError(null); setSignup('demo'); }}>Try employee demo</button>
-            </div>
-          </section>}
-      </div>
+  return <main className="sign-in">
+    <div className="sign-in-top"><Wordmark />
+      {!signup && (owner
+        ? <button data-android-back className="icon-button" type="button" disabled={busy} onClick={() => { setPassword(''); setError(null); setOwner(false); }} aria-label="Back to employee sign in"><Icon name="arrow" size={22} /></button>
+        : <button className="text-button" type="button" disabled={busy} onClick={() => { setError(null); setOwner(true); }}>Owner sign in</button>)}
     </div>
-  </div>;
+    {signup ? <Signup setup={signup === 'demo' ? undefined : signup} onBack={endDemo} onDemo={signup === 'demo' ? setProfile : undefined} />
+      : <>
+        <div className="sign-in-clock"><ClockFace hour12={hour12} /></div>
+        {owner ? <section className="sign-in-form" key="owner">
+          <h1>Owner sign in</h1>
+          <form onSubmit={submit}>
+            <label>Username or work email
+              <input type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required maxLength={254} value={name} onChange={(e) => setName(e.target.value)} />
+            </label>
+            <label>Password
+              <span className="db-password">
+                <input type={showPassword ? 'text' : 'password'} autoComplete="current-password" required maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} />
+                <button type="button" className="link" onClick={() => setShowPassword((v) => !v)} aria-pressed={showPassword}>{showPassword ? 'Hide' : 'Show'}</button>
+              </span>
+            </label>
+            {error && <p className="error" role="alert">{error}</p>}
+            <button className="btn primary big" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+          </form>
+        </section>
+        : <section className="sign-in-form" key="code">
+          <h1>Enter your {CODE_LENGTH}‑digit code</h1>
+          <form onSubmit={submitCode}>
+            <CodeInput label={`${CODE_LENGTH}-digit employee code`} length={CODE_LENGTH} value={code} invalid={!!error} onChange={(next) => { setError(null); setCode(next); }} />
+            {error && <p className="error" role="alert">{error}</p>}
+            <button className="btn primary big" disabled={busy || code.length !== CODE_LENGTH}>{busy ? 'Checking…' : 'Continue'}</button>
+          </form>
+          <div className="sign-in-foot">
+            <p className="small muted">The salon owner gives you your code.</p>
+            <button className="link" type="button" disabled={busy} onClick={() => { setError(null); setSignup('demo'); }}>Try the demo</button>
+          </div>
+        </section>}
+      </>}
+  </main>;
 }
