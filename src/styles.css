@@ -65,10 +65,10 @@
   --ease: cubic-bezier(.22, 1, .36, 1);
   --ease-spring: cubic-bezier(.32, .72, 0, 1);
   /* Capacitor either pads the WebView natively (env() is 0) or passes insets through to env(); never add its injected vars too. */
-  --safe-top: env(safe-area-inset-top, 0px);
-  --safe-right: env(safe-area-inset-right, 0px);
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  --safe-right: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+  --safe-left: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
   /*
    * Adaptive layout: one set of fluid measures for every phone, from logical width rather than breakpoints.
    * The page gutter grows from 16px (≤360dp) through 20px (~412dp) to 24px, and adds the side insets in landscape
@@ -683,7 +683,6 @@ textarea { display: block; min-height: 96px; resize: vertical; line-height: 1.45
 .employee-actions .link { padding-inline: 6px; }
 @media (max-width: 859px) {
   .employees .stats.four { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .employees .stats.four .stat:nth-child(3) { border-left: 0; padding-left: 0; }
   .employees .stats.four .stat:nth-child(n+3) { border-top: 1px solid var(--line); }
   .employee-table-wrap { overflow: visible; }
   .employee-table,.employee-table tbody { display: block; overflow: visible; }
@@ -730,7 +729,6 @@ textarea { display: block; min-height: 96px; resize: vertical; line-height: 1.45
   .stat-strip > :first-child { padding-left: 0; }
   .stat-strip strong { font-size: 2.125rem; }
   .stats.four { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .stats.four .stat:nth-child(3) { border-left: 0; padding-left: 0; }
   .stats.four .stat:nth-child(n+3) { border-top: 1px solid var(--line); }
   .item-controls { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
   .item-controls .link { grid-column: 1 / -1; justify-self: start; }
@@ -1245,7 +1243,6 @@ a.text-button::after, .section-heading > a::after, a.link-arrow::after { content
 .tab.active { gap: 4px; }
 @media (max-width: 350px) {
   .tabbar { inset-inline: calc(8px + var(--safe-left)) calc(8px + var(--safe-right)); }
-  .tab.active .tab-icon { display: none; }
 }
 .live-camera .camera-bottom { padding: 14px var(--page-end) calc(16px + var(--safe-bottom)) var(--page-start); gap: 10px; }
 .live-camera .camera-frame { margin-inline: var(--page-start) var(--page-end); border-radius: var(--r); }
@@ -1714,7 +1711,7 @@ html:has(.workspace-tour[open]) { overflow: hidden; }
 .owner-nav > a, .owner-nav summary { padding: 0 12px; border-radius: 999px; }
 .owner-nav > a.active, .owner-nav details[open] summary { background: var(--blue-wash); color: var(--blue-ink); }
 .owner-nav .team-menu { margin: 0 0 0 auto; }
-.owner-nav .team-menu nav { position: absolute; z-index: 10; inset: 100% 0 auto auto; width: min(100%, 24rem); padding: 10px; background: var(--pane); border-radius: 14px; box-shadow: var(--shadow-float); }
+.owner-nav .team-menu nav { max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 11rem); overflow-y: auto; position: absolute; z-index: 10; inset: 100% 0 auto auto; width: min(100%, 24rem); padding: 10px; background: var(--pane); border-radius: 14px; box-shadow: var(--shadow-float); }
 .owner-nav .team-menu nav svg { color: var(--muted); }
 .owner-heading time, .owner-person small, .owner-person p, .owner-pay p { font-size: .8125rem; color: var(--muted); }
 .content .owner-heading h1 { font-size: 1.5rem; }
@@ -1745,3 +1742,44 @@ html:has(.workspace-tour[open]) { overflow: hidden; }
 .owner-person[open] summary svg { transform: rotate(180deg); }
 .owner-person button { margin-right: 18px; }
 .owner-pay { background: var(--blue-wash); color: var(--blue-ink); padding: 16px; border-radius: 14px; margin: 6px 0 12px; }
+
+.owner .header-action .attendance-animation { aspect-ratio: 1; }
+.owner :is(button, a, summary, select, input, .owner-person span) { min-width: 0; overflow-wrap: anywhere; }
+.owner-actions a { text-align: center; }
+.owner-review-body { margin-bottom: 18px; }
+.owner-review-body .segmented:has(> :nth-child(4)) { grid-auto-flow: row; grid-template-columns: repeat(2,minmax(0,1fr)); border-radius: 18px; }
+.owner-record p { overflow-wrap: anywhere; }
+.owner .owner-counts button { text-align: left; }
+.content .owner .employees .stats.four > .stat { padding: 12px; background: var(--blue-wash); color: var(--blue-ink); }
+.content .owner .employees .stats.four > .stat b { font-size: clamp(1.125rem, 5.8vw, 1.5rem); max-width: 100%; overflow-wrap: anywhere; }
+.owner .employee-table :is(td,th,.small), .owner-pay strong { overflow-wrap: anywhere; white-space: normal; }
+.owner .employee-table td { min-width: 0; }
+.owner .employee-actions .link { min-height: var(--hit); }
+.tab.active .tab-label { white-space: normal; overflow-wrap: anywhere; line-height: 1.15; text-align: center; }
+@media (max-width: 390px) {
+  .tab.active .tab-icon { display: none; }
+}
+@media (max-width: 22rem), (max-height: 30rem) {
+  .owner-nav .team-menu nav { position: static; max-height: none; box-shadow: none; }
+  .owner-nav .team-menu[open] { flex-basis: 100%; }
+  .owner-nav > a, .owner-nav summary { padding-inline: 7px; }
+}
+@media (max-width: 22rem) {
+  .owner-actions, .owner-counts { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .owner-actions a { flex-direction: row; justify-content: flex-start; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .owner :is(.owner-actions a,.owner-review,.owner-counts button,.owner-nav > a,.owner-person summary,.owner-record button) {
+    transition: transform 190ms var(--ease), opacity 160ms var(--ease);
+  }
+  .owner :is(.owner-actions a,.owner-review,.owner-counts button,.owner-nav > a,.owner-person summary,.owner-record button):active {
+    transform: scale(.97); opacity: .8; transition-duration: 70ms;
+  }
+  .owner :is(.owner-review,.owner-person summary,.team-menu summary) svg:last-child { transition: transform 200ms var(--ease); }
+  .owner .team-menu[open] nav, .owner-review-body, .owner-person[open] .owner-record {
+    animation: owner-open 210ms var(--ease);
+  }
+  .owner-counts button[aria-pressed=true] strong, .owner-nav > a.active, .content .segmented button.selected, .stat-strip button.is-picked strong { animation: owner-select 180ms var(--ease); }
+}
+@keyframes owner-open { from { opacity: .65; transform: translateY(-6px); } }
+@keyframes owner-select { from { opacity: .7; transform: scale(.97); } }

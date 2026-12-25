@@ -11,14 +11,15 @@ export type Illustration = `saved-${number}` | 'badge' | 'cake' | 'bloom' | 'sun
 type Kind = 'approved' | 'loader' | Illustration;
 
 /** Decorative motion is loaded only when visible and allowed by the user's motion preference. */
-export default function AttendanceAnimation({ kind, onReady, onFirstFrame, staticOnly = false, fullScreen = false }: {
+export default function AttendanceAnimation({ kind, onReady, onFirstFrame, staticOnly = false, fullScreen = false, mascotArt = false }: {
   kind: Kind;
   onReady?: () => void;
   onFirstFrame?: () => void;
   staticOnly?: boolean;
   fullScreen?: boolean;
+  mascotArt?: boolean;
 }) {
-  const mascot = fullScreen || kind === 'clock' || kind === 'welcome';
+  const mascot = mascotArt || fullScreen || kind === 'clock' || kind === 'welcome';
   const asset = (mascot ? 'pip-' : '') + (kind === 'clock' ? 'shift-clock' : kind);
   const decorative = kind !== 'approved' && kind !== 'loader';
   const [finished, setFinished] = useState(false);

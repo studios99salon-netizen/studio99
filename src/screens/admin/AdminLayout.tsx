@@ -7,6 +7,7 @@ import { useAuth } from '../../auth';
 import Icon, { type IconName } from '../../components/Icon';
 import Link from 'next/link';
 import { OWNER_APP_HOME } from '../../landing';
+import AttendanceAnimation, { type Illustration } from '../../components/AttendanceAnimation';
 import WorkspaceIcon from '../../components/WorkspaceIcon';
 import Wordmark from '../../components/Wordmark';
 import NavLink from '../../components/NavLink';
@@ -30,7 +31,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const isAdmin = accessOf(useAuth().user) === 'admin';
   const visible = sections.filter((section) => !section.adminOnly || isAdmin);
   const title = visible.find((section) => section.path === pathname)?.title ?? 'Team management';
-  const artwork: Record<string, string> = {
+  const artwork: Partial<Record<string, Illustration>> = {
     '/admin/employees': 'profile',
     '/admin/tasks': 'tasks',
     '/admin/requests': 'calendar',
@@ -54,7 +55,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       </details>
     </nav>
     {pathname !== OWNER_APP_HOME && <PageHeader title={title} backHref={OWNER_APP_HOME}
-      action={illustration && <img src={`/animations/pip-${illustration}.svg`} width={56} height={56} alt="" />} />}
+      action={illustration && <AttendanceAnimation key={illustration} kind={illustration} mascotArt />} />}
     {children}
   </div>;
   return <div className="admin-workspace">

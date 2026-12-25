@@ -6,6 +6,7 @@ import useSWR from 'swr';
 import type { EmployeeOverview, EmployeesResponse } from '../../compensation';
 import { formatDay, formatTime } from '../../format';
 import WorkspaceIcon from '../../components/WorkspaceIcon';
+import { useArrival } from '../../motion/useArrival';
 import Icon from '../../components/Icon';
 import { ListSkeleton } from '../../components/Skeleton';
 import type { DayData } from './Dashboard';
@@ -42,6 +43,7 @@ export default function OwnerOverview() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<typeof filters[number]>('All');
   const [editing, setEditing] = useState<{ person: EmployeeOverview; mode: 'details' | 'pay' } | null>(null);
+  const results = useArrival(JSON.stringify([branch, filter]));
   const day = attendance.data;
   const employees = directory.data?.employees.filter(person => person.active && person.role !== 'admin') ?? [];
   const statuses = staffStatus(day);
@@ -76,7 +78,7 @@ export default function OwnerOverview() {
       <WorkspaceIcon name="history" size={20} />Pending requests <strong>{requests.data?.counts.pending ?? '—'}</strong>
       <Icon name="chevronDown" size={16} />
     </button>
-    {reviewing && <AdminRequests />}
+    {reviewing && <div className="owner-review-body"><AdminRequests /></div>}
     <div className="owner-heading"><h1>Team today</h1>{day && <time dateTime={day.date}>{formatDay(day.date)}</time>}</div>
     {branches.length > 1 && <select aria-label="Filter by branch" value={branch} onChange={e => setBranch(e.target.value)}>
       <option value="">All branches</option>
@@ -92,7 +94,7 @@ export default function OwnerOverview() {
       Couldn’t refresh {label}. <button className="link" onClick={() => void source.mutate()}>Try again</button>
     </p>)}
     <div className="owner-sections">
-      <section>
+      <section ref={results}>
         <div className="owner-heading"><h2>{filter === 'All' ? 'Employees' : filter}</h2><Link href="/admin">Attendance →</Link></div>
         <input type="search" aria-label="Search employees" placeholder="Search name, phone or branch" value={query} onChange={e => setQuery(e.target.value)} />
         {!directory.data && !directory.error && <ListSkeleton label="Loading employees" />}
@@ -104,10 +106,12 @@ export default function OwnerOverview() {
               <span data-working={status?.working}>{status?.label ?? '—'}</span>
               <Icon name="chevronDown" size={16} />
             </summary>
-            <p>{person.phone || 'No phone'} · {person.daysPresent} days present this month</p>
-            <p>{person.compensation ? 'Salary ' + money.format(person.compensation.salaryPaise / 100) : 'Salary unset'} · {person.targetQuantity ? person.completedQuantity + ' of ' + person.targetQuantity + ' completed' : 'No targets'}</p>
-            <button onClick={() => setEditing({ person, mode: 'details' })}>Details →</button>
-            <button onClick={() => setEditing({ person, mode: 'pay' })}>Pay &amp; targets →</button>
+            <div className="owner-record">
+              <p>{person.phone || 'No phone'} · {person.daysPresent} days present this month</p>
+              <p>{person.compensation ? 'Salary ' + money.format(person.compensation.salaryPaise / 100) : 'Salary unset'} · {person.targetQuantity ? person.completedQuantity + ' of ' + person.targetQuantity + ' completed' : 'No targets'}</p>
+              <button onClick={() => setEditing({ person, mode: 'details' })}>Details →</button>
+              <button onClick={() => setEditing({ person, mode: 'pay' })}>Pay &amp; targets →</button>
+            </div>
           </details>;
         })}
         {directory.data && !rows.length && (day || filter === 'All') && <p className="muted">{employees.length ? 'No matching employees.' : 'No active employees.'}</p>}
