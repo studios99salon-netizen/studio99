@@ -19,6 +19,7 @@ import { erase } from './erase';
 import { history } from './history';
 import { Frozen } from './journal';
 import { idempotency } from './idempotency';
+import { refusedDevice } from './iphone-only';
 import { customers } from './customers';
 import { dingg } from './dingg';
 import { invoices } from './invoices';
@@ -162,7 +163,7 @@ export default {
     const url = new URL(request.url);
     // The home page depends on the address: the public landing page on salon99.studio, the staff app elsewhere.
     if (url.pathname === '/') return env.ASSETS.fetch(env.LANDING_HOSTS.split(',').includes(url.hostname) ? new Request(new URL('/welcome/', url), request) : request);
-    return fetchApi(request, env, ctx);
+    return refusedDevice(request) ?? fetchApi(request, env, ctx);
   },
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(withDatabase(env, () => runMaintenance(env)).catch((e) => log('error', 'maintenance.failed', { message: String(e) })));

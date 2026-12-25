@@ -33,12 +33,22 @@ test('an iPhone browser gets the install guide at the sign-in address only', () 
   assert.ok(!('data-install' in home) && !('data-native' in home));
 });
 
-test('the iPhone address shows the guide in every browser and the app from the Home Screen', () => {
-  const hostname = 'iphone.salon99.studio';
-  assert.ok('data-install' in mark({ hostname, userAgent: IPHONE, standalone: false }));
-  assert.ok('data-install' in mark({ hostname, userAgent: MAC, platform: 'MacIntel', maxTouchPoints: 0 }));
-  const app = mark({ hostname, userAgent: IPHONE, standalone: true });
+test('the iPhone address opens on an iPhone only', () => {
+  const at = (device, hostname = 'iphone.salon99.studio') => mark({ hostname, ...device });
+  const guide = at({ userAgent: IPHONE, standalone: false });
+  assert.ok('data-install' in guide && !('data-wrong-device' in guide));
+  const app = at({ userAgent: IPHONE, standalone: true });
   assert.ok('data-native' in app && !('data-install' in app));
+  const mac = { userAgent: MAC, platform: 'MacIntel', maxTouchPoints: 0 };
+  const ipad = { userAgent: MAC, platform: 'MacIntel', maxTouchPoints: 5, standalone: true, window: { screen: { width: 820, height: 1180 } } };
+  const android = { userAgent: 'Mozilla/5.0 (Linux; Android 16; RMX3151)', platform: 'Linux armv8l', maxTouchPoints: 5 };
+  for (const device of [mac, ipad, android, { ...android, pathname: '/preview/' }]) {
+    const marks = at(device);
+    assert.ok('data-wrong-device' in marks && 'data-install' in marks && !('data-native' in marks) && !('data-sandbox' in marks));
+    assert.ok(!('data-wrong-device' in at(device, 'dashboard.salon99.studio')) && !('data-wrong-device' in at(device, 'iphone.localhost')));
+  }
+  // An iPhone set to ask for desktop sites.
+  assert.ok(!('data-wrong-device' in at({ ...ipad, window: { screen: { width: 393, height: 852 } } })));
 });
 
 test('the sandbox opens on the iPhone address only', () => {

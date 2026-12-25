@@ -2,7 +2,7 @@
 
 import type { CSSProperties } from 'react';
 
-export type IconName = 'home' | 'clock' | 'history' | 'settings' | 'arrow' | 'chevron' | 'bell' | 'pin' | 'camera' | 'scan' | 'check' | 'sun' | 'user' | 'logout' | 'calendar' | 'fingerprint' | 'shield' | 'close' | 'folder' | 'laptop' | 'note' | 'message' | 'touch' | 'doc' | 'notes' | 'more' | 'chevronDown' | 'flash' | 'plus' | 'alarm' | 'clipboard' | 'dotsV' | 'minus' | 'locate' | 'chevronLeft' | 'moon' | 'mail' | 'building' | 'phone' | 'badge' | 'help' | 'lock' | 'info' | 'share' | 'addSquare';
+export type IconName = 'home' | 'clock' | 'history' | 'settings' | 'arrow' | 'menu' | 'chevron' | 'bell' | 'pin' | 'camera' | 'scan' | 'check' | 'sun' | 'user' | 'logout' | 'calendar' | 'fingerprint' | 'shield' | 'close' | 'folder' | 'laptop' | 'note' | 'message' | 'touch' | 'doc' | 'notes' | 'more' | 'chevronDown' | 'flash' | 'plus' | 'alarm' | 'clipboard' | 'dotsV' | 'minus' | 'locate' | 'chevronLeft' | 'moon' | 'mail' | 'building' | 'phone' | 'badge' | 'help' | 'lock' | 'info' | 'share' | 'addSquare';
 
 const paths: Record<IconName, React.ReactNode> = {
   share: <><path d="M12 15V3m-4 4 4-4 4 4" /><path d="M8 10H5v11h14V10h-3" /></>,
@@ -17,6 +17,7 @@ const paths: Record<IconName, React.ReactNode> = {
   dotsV: <><circle cx="12" cy="5.5" r="1" fill="currentColor" /><circle cx="12" cy="12" r="1" fill="currentColor" /><circle cx="12" cy="18.5" r="1" fill="currentColor" /></>,
   locate: <><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.5" /><path d="M12 2v3m0 14v3M2 12h3m14 0h3" /></>,
   chevronLeft: <path d="m15 5-7 7 7 7" />,
+  menu: <path d="M4.5 7h15M4.5 12h15M4.5 17h15" />,
   more: <><circle cx="5.5" cy="12" r=".8" fill="currentColor" /><circle cx="12" cy="12" r=".8" fill="currentColor" /><circle cx="18.5" cy="12" r=".8" fill="currentColor" /></>,
   chevronDown: <path d="m6 9 6 6 6-6" />,
   flash: <><path d="M7 3h10v3.5l-2 3.5v11H9V10L7 6.5Z" /><path d="M7 6.5h10M12 13v3" /></>,
