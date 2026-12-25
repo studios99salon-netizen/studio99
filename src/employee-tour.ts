@@ -13,6 +13,9 @@ export function needsEmployeeTour(id: number) {
   try { return sessionStorage.getItem(key) === String(id); } catch { return false; }
 }
 
+/** A new employee has just registered here and the tour has not been closed yet. */
+export const tourWaiting = () => pending !== undefined;
+
 export function finishEmployeeTour() {
   pending = undefined;
   try { sessionStorage.removeItem(key); } catch { /* The current gate still closes. */ }

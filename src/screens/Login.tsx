@@ -7,6 +7,7 @@ import Signup, { type CodeSetup, type DemoProfile } from './Signup';
 import Onboarding from '../components/Onboarding';
 import { ApiError, api, setToken, type User } from '../api';
 import { finishEmployeeTour } from '../employee-tour';
+import { move } from '../move';
 import { useAuth } from '../auth';
 import { CODE_LENGTH } from '../employee-codes';
 import ClockFace from '../components/ClockFace';
@@ -39,13 +40,13 @@ export default function Login() {
   }, [signup]);
   const [profile, setProfile] = useState<DemoProfile | null>(null);
   const [allowed, setAllowed] = useState<boolean | null>(null);
-  const endDemo = () => {
+  const endDemo = () => move('lower', () => {
     setProfile(null);
     setAllowed(null);
     setSignup(null);
     setCode('');
     window.scrollTo(0, 0);
-  };
+  });
   useEffect(() => { window.scrollTo(0, 0); }, [signup, owner, profile, allowed]);
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
@@ -78,7 +79,7 @@ export default function Login() {
     const r = await api<{ token: string; user: User } | { setup: true; name: string; branch: string | null }>('/api/signup/code', {
       method: 'POST', body: JSON.stringify({ code }),
     });
-    if ('setup' in r) return setSignup({ code, name: r.name, branch: r.branch });
+    if ('setup' in r) return move('rise', () => setSignup({ code, name: r.name, branch: r.branch }));
     setToken(r.token);
     finishEmployeeTour();
     applyUser(r.user);
@@ -95,13 +96,13 @@ export default function Login() {
     </div></main>;
     return <main className="content demo-content"><DemoAttendance demo={{ ...profile, endDemo }} /></main>;
   }
-  return <main className="sign-in">
+  return <main className={signup ? 'sign-in blue-page' : 'sign-in'}>
     <div className="sign-in-top"><Wordmark />
       {!signup && (owner
         ? <button data-android-back className="icon-button" type="button" disabled={busy} onClick={() => { setPassword(''); setError(null); setOwner(false); }} aria-label="Back to employee sign in"><Icon name="arrow" size={22} /></button>
         : <button className="text-button" type="button" disabled={busy} onClick={() => { setError(null); setOwner(true); }}>Owner sign in</button>)}
     </div>
-    {signup ? <Signup setup={signup === 'demo' ? undefined : signup} onBack={endDemo} onDemo={signup === 'demo' ? setProfile : undefined} />
+    {signup ? <Signup setup={signup === 'demo' ? undefined : signup} onBack={endDemo} onDemo={signup === 'demo' ? (next) => move('forward', () => setProfile(next)) : undefined} />
       : <>
         <div className="sign-in-clock"><ClockFace hour12={hour12} /></div>
         {owner ? <section className="sign-in-form" key="owner">
@@ -129,7 +130,7 @@ export default function Login() {
           </form>
           <div className="sign-in-foot">
             <p className="small muted">The salon owner gives you your code. It works once.</p>
-            <button className="link" type="button" disabled={busy} onClick={() => { setError(null); setSignup('demo'); }}>Try the demo</button>
+            <button className="link" type="button" disabled={busy} onClick={() => { setError(null); move('rise', () => setSignup('demo')); }}>Try the demo</button>
           </div>
         </section>}
       </>}

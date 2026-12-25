@@ -1,15 +1,19 @@
 package com.studio99.attendance;
 
+import android.content.res.Configuration;
 import android.graphics.RectF;
+import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
+import androidx.core.content.ContextCompat;
 import androidx.core.splashscreen.SplashScreen;
 import com.getcapacitor.BridgeActivity;
 
 /** Screens and assets ship in the APK. API requests use the same HTTPS origin as before. */
 public class MainActivity extends BridgeActivity {
     private boolean handlingBack;
+    private boolean blue;
     private OpeningScreen opening;
 
     @Override
@@ -44,7 +48,25 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void keepBars() {
-        if (opening != null && opening.covering()) opening.lightBars(true);
+        if (opening != null) opening.lightBars(blue || opening.covering());
+    }
+
+    /** Colours the bars, and the window behind them, like the page: blue on a full blue screen, else the app's grey. */
+    @SuppressWarnings("deprecation") // Android 15 ignores the bar colours and draws the page there instead.
+    void setBlue(boolean blue) {
+        this.blue = blue;
+        int top = ContextCompat.getColor(this, blue ? R.color.opening : R.color.systemBarTop);
+        getWindow().setBackgroundDrawable(new ColorDrawable(top));
+        getWindow().setStatusBarColor(top);
+        getWindow().setNavigationBarColor(ContextCompat.getColor(this, blue ? R.color.opening : R.color.systemBarBottom));
+        if (opening != null) opening.setBlueBelow(blue);
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        // Capacitor sets the bar icons again here.
+        getWindow().getDecorView().post(this::keepBars);
     }
 
     void finishOpening(RectF card, float radius) {

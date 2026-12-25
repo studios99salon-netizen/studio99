@@ -28,4 +28,14 @@ public class Opening extends Plugin {
             call.resolve();
         });
     }
+
+    /** A full blue screen is up, or gone (src/blue-screen.ts). */
+    @PluginMethod
+    public void bars(PluginCall call) {
+        boolean blue = call.getBoolean("blue", false);
+        getActivity().runOnUiThread(() -> {
+            ((MainActivity) getActivity()).setBlue(blue);
+            call.resolve();
+        });
+    }
 }

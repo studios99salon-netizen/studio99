@@ -1,1 +1,0 @@
-{"name":"studio99-pip","private":true,"type":"module","scripts":{"generate":"cd ../.. && node scripts/make-workspace-motion.mjs","test":"node check.mjs"},"devDependencies":{"canvaskit-wasm":"0.42.0"}}
