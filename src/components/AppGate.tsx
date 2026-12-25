@@ -6,7 +6,6 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSelectedLayoutSegment } from 'next/navigation';
 import { api, APP_STATUS_EVENT, type AppStatus } from '../api';
 import { useAuth } from '../auth';
-import { useBlueScreen } from '../blue-screen';
 import { iosMode, isIphoneSite, isPhoneApp, isSandboxSite, isWrongDevice } from '../phone-app';
 import Wordmark from './Wordmark';
 import { androidBack } from '../back';
@@ -102,7 +101,6 @@ export default function AppGate({ children }: { children: ReactNode }) {
   const sandbox = useSyncExternalStore(noChanges, isSandboxSite, () => false) && segment === 'preview';
   const wrongDevice = useSyncExternalStore(noChanges, isWrongDevice, () => false);
   const install = wrongDevice || !native && !sandbox && (iphoneSite || (iosBrowser && signInPage && !ownerSignIn && (UNDER_MAINTENANCE || !user)));
-  useBlueScreen(install);
   if (landing) return children;
   if (install) return <InstallGuide onOwner={iphoneSite || UNDER_MAINTENANCE ? undefined : () => setOwnerSignIn(true)} />;
   if (sandbox) return <Gate>

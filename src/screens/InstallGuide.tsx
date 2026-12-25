@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import Icon from '../components/Icon';
 import Wordmark from '../components/Wordmark';
 import { describeIphone, installSteps, wrongDeviceSteps } from '../install-steps';
@@ -18,7 +18,12 @@ export default function InstallGuide({ onOwner }: { onOwner?: () => void }) {
     return isWrongDevice() ? { ...wrongDeviceSteps(ua), device: '' }
       : { title: 'Add Studio99 to your Home Screen', steps: installSteps(ua), device: /iPhone/.test(ua) ? describeIphone(ua, window.screen) : '' };
   });
-  return <main className="sign-in blue-page install-guide">
+  // Set before the first paint by theme-script.ts; it keeps the page white and must go when the guide does.
+  useLayoutEffect(() => {
+    document.documentElement.setAttribute('data-install', '');
+    return () => document.documentElement.removeAttribute('data-install');
+  }, []);
+  return <main className="sign-in install-guide">
     <div className="sign-in-top"><Wordmark />{onOwner && <button type="button" className="text-button" onClick={onOwner}>Owner sign in</button>}</div>
     <h1>{title}</h1>
     {device && <p className="install-device">Steps for {device}</p>}
