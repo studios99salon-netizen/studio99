@@ -1,12 +1,12 @@
-import { Capacitor } from '@capacitor/core';
 import { accessOf, type User } from './api';
+import { isPhoneApp } from './phone-app';
 
 export const DASHBOARD_HOME = '/dashboard/';
 
 export const OWNER_APP_HOME = '/admin/overview';
 export function landingFor(user: Pick<User, 'role' | 'access'>): string {
   if (accessOf(user) !== 'admin') return '/';
-  return Capacitor.isNativePlatform() ? OWNER_APP_HOME : DASHBOARD_HOME;
+  return isPhoneApp() ? OWNER_APP_HOME : DASHBOARD_HOME;
 }
 
 /**

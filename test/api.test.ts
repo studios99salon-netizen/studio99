@@ -157,6 +157,18 @@ describe('devices', () => {
     expect(list[1].signedInAt).toBeGreaterThan(Date.now() - 60_000);
   });
 
+  it('keeps the owner signed in while they use a phone app, but not a browser', async () => {
+    const soon = Math.floor(Date.now() / 1000) + 60;
+    for (const [name, platform, renewed] of [['iPhone app', 'web', true], ['realme 11 Pro+', 'android', true], ['Safari on iPhone', 'web', false]] as const) {
+      const token = await login('admin@studio99.test', 'admin-pass-1');
+      const [me] = (await sessions(token)).sessions;
+      const session = async () => (await db().sessions.find({})).find((s) => s._id.startsWith(me.id))!;
+      await db().sessions.updateOne({ _id: (await session())._id }, { $set: { expires_at: soon } });
+      await report(token, { name, platform });
+      expect((await session()).expires_at > soon + 29 * 86_400).toBe(renewed);
+    }
+  });
+
   it('ignores malformed reports instead of storing them', async () => {
     const token = await login('staff@studio99.test', 'staff-pass-1');
     await report(token, { name: `  ${'x'.repeat(200)}\u0007 `, platform: 'ios', version: '1.0 <b>', build: -3 });

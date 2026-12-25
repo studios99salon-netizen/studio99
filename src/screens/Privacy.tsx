@@ -14,7 +14,7 @@ const ITEMS = [
   { title: 'Your account', body: 'Your name, email, phone number if you add one, branch and role.' },
   { title: 'Each clock-in and clock-out', body: 'The time, a selfie, and your phone’s location with its accuracy, used to check you were at your branch. Location is only read while you clock in or out.' },
   { title: 'Your face scan', body: 'A face template (a list of numbers) and the photo from your scan, used to check it is you at each clock-in. Kept only while face check is allowed.' },
-  { title: 'Your devices', body: 'For each device you sign in on: its name, the app version, and the approximate city of the network it uses. The network address itself is not kept. A device stays signed in for up to 30 days or until it signs out.' },
+  { title: 'Your devices', body: 'For each device you sign in on: its name, the app version, and the approximate city of the network it uses. The network address itself is not kept. A phone stays signed in while you use the app, and is signed out after 30 days without it. A browser is signed out after 30 days.' },
   { title: 'Pay and goals', body: 'Salary, targets and goals that an admin records for you.' },
   { title: 'History of changes', body: 'Every sign-in, sign-out and failed sign-in attempt, with the approximate city, and every change to a record: what it was before, what it became, who changed it and when. This lets an admin check and undo mistakes. Passwords, face templates and network addresses are never kept in this history.' },
   { title: 'Who can see it', body: 'You see your own records. Branch managers see the people in their branches, and admins see everyone, including the history of changes. Nothing is sold or used for advertising.' },

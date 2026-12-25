@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { FaceLandmarker } from '@mediapipe/tasks-vision';
-import { cameraErrorMessage } from '../camera';
+import { cameraErrorMessage, faceCheckFailedMessage } from '../camera';
 import { distrustGpu, landmarkerInfo, loadFaceLandmarker } from '../face';
 import { analyzeFace, loadFaceEngine, readFace, type FaceReading } from '../face-engine';
 import { faceSimilarity, MIN_LIVE, MIN_POSE_MATCH, MIN_REAL } from '../face-scan';
@@ -114,7 +114,7 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
     let raf = 0;
     loadFaceEngine().catch(() => {}); // Human is only needed at the end; fetch it while the person follows the prompts
     const start = async () => {
-      if (!navigator.mediaDevices?.getUserMedia) return setError('This browser cannot use the camera. On iPhone, open the app in Safari.');
+      if (!navigator.mediaDevices?.getUserMedia) return setError('This browser cannot use the camera. On iPhone, open Studio99 from your Home Screen.');
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 960 } }, audio: false });
       } catch (err) {
@@ -147,7 +147,7 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
         try {
           result = track(tracker.current, video, t);
         } catch {
-          if (onCpu) { cancelAnimationFrame(raf); setError('The face check can’t run on this phone. Update “Android System WebView” from the Play Store, then try again.'); return; }
+          if (onCpu) { cancelAnimationFrame(raf); setError(faceCheckFailedMessage()); return; }
           onCpu = true;
           tracker.current = null;
           loadFaceLandmarker(true).then((cpu) => { if (!cancelled) tracker.current = cpu; }).catch(() => setError('Could not load the face check. Check your connection and try again.'));

@@ -10,7 +10,6 @@ import { useAdminRequests } from '../work-data';
 import Dialog from './Dialog';
 import Dock, { type DockItem } from './Dock';
 import Icon, { type IconName } from './Icon';
-import InstallHint from './InstallHint';
 import PullToRefresh from './PullToRefresh';
 import WorkspaceTour from './WorkspaceTour';
 import { move } from '../move';
@@ -59,7 +58,6 @@ export default function Layout({ children }: { children: ReactNode }) {
   }, [activePath, prefix]);
 
   return <div className="app"><div className="app-surface">
-    <InstallHint />
     <PullToRefresh />
     <main ref={content} className="content" id="main-content">{children}</main>
     <Dock items={items} active={active} current={current} onPick={press} />

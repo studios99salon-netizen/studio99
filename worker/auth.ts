@@ -213,7 +213,8 @@ auth.post('/device', requireAuth, async (c) => {
   await db.sessions.updateOne({ _id: c.get('tokenHash') }, { $set: {
     ...report, ...located, last_seen_at: now(),
     // An employee's code works only once, so using the app keeps them signed in; 30 days without it signs them out.
-    ...(c.get('user').role === 'staff' && { expires_at: now() + SESSION_DAYS * 86_400 }),
+    // The same goes for the owner in a phone app, but not in a browser, which may be a shared computer.
+    ...((c.get('user').role === 'staff' || report.platform === 'android' || /^(iPhone|iPad) app$/.test(report.device ?? '')) && { expires_at: now() + SESSION_DAYS * 86_400 }),
   } });
   // The owner's list of codes keeps the last device after it signs out.
   if (report.device) await db.employee_codes.updateOne({ user_id: c.get('user').id }, { $set: { last_device: report.device } });

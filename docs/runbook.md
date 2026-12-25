@@ -11,7 +11,7 @@ Everything here works from anywhere with a browser. Nothing needs the studio's M
 | Ship a change or a fix | Merge into `live` | About 2 minutes; open phones reload within 5 minutes |
 | Undo a bad release | GitHub → Actions → **Roll back** → Run workflow | About 1 minute |
 | Close the app for everyone but admins | App control → Under maintenance or Access off | Within a minute |
-| Lift or move the “in progress” curtain over the whole site (browsers only; the Android app keeps working) | `UNDER_MAINTENANCE` in `src/components/AppGate.tsx` shows or lifts it; `DONE_BY` in `src/screens/Curtain.tsx` sets the countdown. The curtain does not lift itself when the countdown ends | After a deploy |
+| Lift or move the “in progress” curtain over the whole site (browsers only; the Android app and the iPhone Home Screen app keep working, and `/login/` in an iPhone’s browser shows how to install) | `UNDER_MAINTENANCE` in `src/components/AppGate.tsx` shows or lifts it; `DONE_BY` in `src/screens/Curtain.tsx` sets the countdown. The curtain does not lift itself when the countdown ends | After a deploy |
 | Tell everyone something | App control → Banner | Within a minute |
 | Sign everyone out | App control → **Sign out everyone** | Their next request |
 | An employee lost their phone or shared their code | Codes → the person → **Replace code** | Their next request |
