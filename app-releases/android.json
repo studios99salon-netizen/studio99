@@ -1,16 +1,16 @@
 {
-  "version": "1.36",
-  "build": 37,
-  "published": "2026-12-25T04:36:15.229Z",
+  "version": "1.37",
+  "build": 38,
+  "published": "2026-12-25T04:59:38.778Z",
   "notes": [
-    "A brand new look with bigger text and calmer colours, a smooth new opening, and slide to clock in. Owners can see everyone's check-in and check-out times for the last 30 days."
+    "Faster and lighter: the clock-in screen no longer slows the phone down. Each login code now works once, for one person on one phone."
   ],
   "minBuild": 37,
   "signer": "7c47d69a1ad711322feef797e4b0cbd630946fd8b0c4b60b745b965a26012969",
   "apk": {
-    "file": "studio99-1.36-37.apk",
-    "sha256": "19ca659a37e6de669178a41e40c55baa4c29b6d38d1255730448d340983f977a",
-    "size": 23736243
+    "file": "studio99-1.37-38.apk",
+    "sha256": "3c6f0bb6e4f143304ed3a38e09651f939e1565d50ef8791ad771cfec4350f81d",
+    "size": 23737143
   },
   "releases": [
     {
@@ -188,6 +188,14 @@
       "published": "2026-12-25T04:36:15.229Z",
       "notes": [
         "A brand new look with bigger text and calmer colours, a smooth new opening, and slide to clock in. Owners can see everyone's check-in and check-out times for the last 30 days."
+      ]
+    },
+    {
+      "version": "1.37",
+      "build": 38,
+      "published": "2026-12-25T04:59:38.778Z",
+      "notes": [
+        "Faster and lighter: the clock-in screen no longer slows the phone down. Each login code now works once, for one person on one phone."
       ]
     }
   ]
