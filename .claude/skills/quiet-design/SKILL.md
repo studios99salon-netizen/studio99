@@ -1,6 +1,6 @@
 ---
 name: quiet-design
-description: "Studio99's design language. The app (employee, owner, sign-in, Android) uses white cards on light grey, Bricolage Grotesque, a soft light red, small touches of black and cards that fit their content; the dashboard uses warm neutrals, near-square panes and short expo-out motion. Use before adding, changing or reviewing any screen, dialog, chart, loading state or sign-in in either one, and whenever a choice of colour, type, shape, motion or wording comes up."
+description: "Studio99's design language. The app (employee, owner, sign-in, Android) uses white cards on light grey, Bricolage Grotesque, the icon's blue, small touches of black and cards that fit their content; the dashboard uses warm neutrals, near-square panes and short expo-out motion. Use before adding, changing or reviewing any screen, dialog, chart, loading state or sign-in in either one, and whenever a choice of colour, type, shape, motion or wording comes up."
 ---
 
 > **The dashboard follows Dingg's layout (owner's decision, December 2026).** The salon knows Dingg, so `/dashboard`
@@ -12,8 +12,8 @@ description: "Studio99's design language. The app (employee, owner, sign-in, And
 
 > **The app has its own look (owner's decision, December 2026).** For employee and owner screens, sign-in and Android,
 > follow [README.md → Design principles](../../../README.md#design-principles): white cards on `#EBEBEB`, Bricolage Grotesque,
-> black only for small controls, light red for the main card and picked options, cards sized by their content. The owner rejected large black cards (hard to read), Inter,
-> Space Grotesk and Figtree (too plain), uneven space above and below text, and cards with fixed heights. Everything below about colour, type, shape, motion and tokens is for the
+> black only for small controls, blue with white text for the main card and picked options, cards sized by their content. The owner rejected large black cards (hard to read), Inter,
+> Space Grotesk and Figtree (too plain), a light red accent, layouts that resize while loading, uneven space above and below text, and cards with fixed heights. Everything below about colour, type, shape, motion and tokens is for the
 > **dashboard**; voice, one idea per section and accessibility hold for both.
 
 # Quiet design

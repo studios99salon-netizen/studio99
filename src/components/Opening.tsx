@@ -1,6 +1,6 @@
 'use client';
 
-import { registerPlugin } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { useEffect } from 'react';
 import { OPENED_KEY } from '../launch';
 
@@ -25,7 +25,8 @@ function restingPlace(card: HTMLElement) {
 export default function Opening() {
   useEffect(() => {
     const root = document.documentElement;
-    if (!root.hasAttribute('data-opening')) return;
+    // Already opened, such as after a reload: lift the sheet if there is one, and do nothing else.
+    if (!root.hasAttribute('data-opening')) { if (Capacitor.isNativePlatform()) void native.finish({}).catch(() => {}); return; }
     let fonts = false, steady = 0;
     void Promise.all([400, 500, 600].map((weight) => document.fonts.load(`${weight} 16px "Bricolage Grotesque"`, 'A₹')))
       .catch(() => {}).then(() => { fonts = true; });
