@@ -89,7 +89,7 @@ export default function OwnerOverview() {
       Couldn’t refresh {label}. <button className="link" onClick={() => void source.mutate()}>Try again</button>
     </p>)}
     {!!pending && <Tile href="/admin/requests" lead={<TileIcon><Icon name="calendar" size={20} /></TileIcon>} eyebrow="Requests" title={pending === 1 ? 'Waiting for your answer' : 'Waiting for your answers'} figure={pending} />}
-    <Tile href="/admin/employees" lead={<TileIcon><Icon name="user" size={20} /></TileIcon>} eyebrow="Pay this month"
+    <Tile size="main" href="/admin/employees" lead={<TileIcon><Icon name="user" size={20} /></TileIcon>} eyebrow="Pay this month"
       title={totals ? <>{totals.paid} of {totals.withPay} paid{totals.withoutPay > 0 && <><br /><span className="muted small">{totals.withoutPay} without a salary</span></>}</> : 'Loading…'} figure={totals ? money.format(totals.netPaise / 100) : '–'} />
 
     <h2 className="group-label">Team</h2>

@@ -9,12 +9,13 @@ Next links prefetch routes in production. The app shell and dock stay mounted be
 The app and the dashboard have two different looks, on purpose. This part is the app: every employee and owner screen, sign-in, dialogs, loading states and Android. The dashboard's rules follow it. The app is light only.
 
 1. **Reading comes first.** Near-black text on solid white cards, on a light grey canvas. No text sits on a black block. Lead each screen with its real figure or next action: the clock on Attendance, who is at work for the owner.
-2. **Black is small.** It means "act here" (the main button, the slide knob) or "you are here" (the dock's disc). A picked filter is a white capsule on a grey track; a picked chip or tile gets a thin black outline. Red marks what is new, late or wrong, always next to words.
-3. **One typeface.** Figtree, served by the app itself from [src/fonts](src/fonts). Hierarchy comes from very large tabular figures against small grey labels. Use 400, 500 and 600.
+2. **Black is small.** It means "act here" (the main button, the slide knob) or "you are here" (the dock's disc). Light red (`--rose`) is the third colour: the one card a screen is about, picked filters and options, people at work and progress, always with ink text on it. Strong red marks only what is new, late or wrong, next to words.
+3. **One typeface.** Bricolage Grotesque, served by the app itself from [src/fonts](src/fonts). Its `@font-face` overrides centre text in its line; keep them if the font ever changes, with values for the new one. Hierarchy comes from very large tabular figures against small grey labels. Use 400, 500 and 600.
 4. **Cards fit their content.** Never give a card a fixed or minimum height to make a grid line up. A card with nothing to report is a slim row; a long name wraps, and the figure moves under it when there is no room beside it. Use [Tile.tsx](src/components/ui/Tile.tsx).
 5. **Motion follows the hand.** Springs for what is dragged or pressed, a short rise for what arrives, rolling digits for what counts. A card that opens or changes size glides ([SmoothHeight.tsx](src/components/ui/SmoothHeight.tsx)). Always respect reduced motion.
 6. **Circles and pills.** Icon buttons and the dock are white circles, buttons and filters are pills. Main controls are `--control` tall and nothing is smaller than `--hit` (44px).
-7. **Adapt to the phone.** Space pages with `--page-start`/`--page-end`, which include the safe areas. Size type in rem so it follows the phone's text-size setting. Budget phones (`data-perf="lite"`, set in [device-profile.ts](src/adaptive/device-profile.ts)) skip the heavier motion. The dock hides while the keyboard is open.
+7. **One vertical rhythm.** `--gap-card` (8px) between cards of a group, `--gap-block` (12px) between controls and what they filter, `--gap-head` (20px) under a title, `--gap-section` (28px) between sections. Content sits centred in its card: the space above the first line matches the space under the last.
+8. **Adapt to the phone.** Space pages with `--page-start`/`--page-end`, which include the safe areas. Size type in rem so it follows the phone's text-size setting. Budget phones (`data-perf="lite"`, set in [device-profile.ts](src/adaptive/device-profile.ts)) skip the heavier motion. The dock hides while the keyboard is open.
 
 | Token | Color | Role |
 | --- | --- | --- |
@@ -23,11 +24,12 @@ The app and the dashboard have two different looks, on purpose. This part is the
 | `--fill` | white, or `#F0F0F0` inside a card | The surface of a control |
 | `--track` | `#DADADA` | Behind a segmented control or a progress bar |
 | `--ink` / `--muted` | `#0A0A0A` / `#4D4D4D` | Text and the main action / secondary text |
+| `--rose` / `--rose-deep` | `#FFD0CA` / `#FF8F85` | The main card and picked options / progress |
 | `--mark` / `--bad` | `#E5484D` / `#B3261E` | New or late / errors and destructive actions |
 
 The building blocks are in [src/components/ui](src/components/ui): `Tile`, `SlideToConfirm`, `PillSwitch`, `CodeInput`, `Figure`, `AvatarStack` and `SmoothHeight`, with [ClockFace.tsx](src/components/ClockFace.tsx) and [Dock.tsx](src/components/Dock.tsx) beside them.
 
-**Credits.** The slide-to-confirm button and the boxed code input are adapted from [OpenSourceUI](https://opensourceui.in). The motion is inspired by examples collected in [open-ui](https://github.com/21ar/open-ui); no code or artwork was copied from it. Figtree is by Erik Kennedy, under the [SIL Open Font License](src/fonts/Figtree-OFL.txt).
+**Credits.** The slide-to-confirm button and the boxed code input are adapted from [OpenSourceUI](https://opensourceui.in). The motion is inspired by examples collected in [open-ui](https://github.com/21ar/open-ui); no code or artwork was copied from it. Bricolage Grotesque is by Mathieu Triay, under the [SIL Open Font License](src/fonts/BricolageGrotesque-OFL.txt).
 
 The phone app and the dashboard have separate stylesheets, and each page loads only its own: [styles.css](src/styles.css) for the app (including `/admin` and sign-in) and [dashboard.css](src/screens/dashboard/dashboard.css) for `/dashboard`. They share data (attendance, salaries), not styling, so changing one never changes the other. Screens both use, such as Branches, keep shared markup and class names; style them in each file. Moving between the two is a full page load (`goTo` in [landing.ts](src/landing.ts)).
 
