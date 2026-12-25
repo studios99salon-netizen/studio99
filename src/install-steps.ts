@@ -1,8 +1,9 @@
 import type { IconName } from './components/Icon';
 
-export interface InstallStep { icon: IconName; title: string; hint: string }
+/** `app` is Studio99's own icon, as it looks on the Home Screen. */
+export interface InstallStep { icon: IconName | 'app'; title: string; hint: string }
 
-const OPEN: InstallStep = { icon: 'home', title: 'Open Studio99 from your Home Screen', hint: 'Type your code there. It works once, so keep it for the app.' };
+const OPEN: InstallStep = { icon: 'app', title: 'Open Studio99 from your Home Screen', hint: 'Type your code there. It works once, so keep it for the app.' };
 
 /** Safari's version, which is also the iOS version from 26 on. Null in other browsers. */
 export function safariVersion(ua: string): number | null {
@@ -11,7 +12,7 @@ export function safariVersion(ua: string): number | null {
 
 /**
  * How to put Studio99 on the Home Screen from this browser, as Apple's iPhone User Guide has it. The first tap moves:
- * - iOS 27: the Page Menu button, three lines on the left of the address. The three dots on the right hold no Share.
+ * - iOS 27: the Page Menu button, three lines inside the address bar on its left.
  * - iOS 26: the More button, three dots on the right of the address.
  * - iOS 18 and older, and the Bottom and Top tab layouts of 26 and 27: the Share button itself.
  * A page opened inside another app (WhatsApp, Instagram) cannot install at all.
@@ -25,11 +26,11 @@ export function installSteps(ua: string): InstallStep[] {
   }
   const safari = safariVersion(ua);
   const iphone = /iPhone|iPod/.test(ua);
-  const orShare = 'If you see a Share button there, tap that.';
+  const orShare = ', or tap Share if you see it.';
   const first: InstallStep[] = iphone && safari && safari >= 27
-    ? [{ icon: 'menu', title: 'Tap the three lines', hint: `On the left of the address. ${orShare}` }, { icon: 'share', title: 'Tap Share', hint: 'Near the top of the menu.' }]
+    ? [{ icon: 'menu', title: 'Tap the three lines', hint: `At the left end of the address bar${orShare}` }, { icon: 'share', title: 'Tap Share', hint: 'Near the top of the menu.' }]
     : iphone && safari === 26
-    ? [{ icon: 'more', title: 'Tap the three dots', hint: `On the right of the address. ${orShare}` }, { icon: 'share', title: 'Tap Share', hint: 'In the menu that opens.' }]
+    ? [{ icon: 'moreCircle', title: 'Tap the three dots', hint: `On the right of the address${orShare}` }, { icon: 'share', title: 'Tap Share', hint: 'In the menu that opens.' }]
     : [{ icon: 'share', title: 'Tap Share', hint: iphone && safari ? 'In the bar at the bottom of Safari.' : 'Beside the address.' }];
   return [
     ...first,

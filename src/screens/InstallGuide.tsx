@@ -29,7 +29,8 @@ export default function InstallGuide({ onOwner }: { onOwner?: () => void }) {
     {device && <p className="install-device">Steps for {device}</p>}
     <ol>
       {steps.map((step) => <li key={step.title}>
-        <span className="install-icon" aria-hidden><Icon name={step.icon} size={22} /></span>
+        {step.icon === 'app' ? <img className="install-icon" src="/apple-touch-icon-180x180.png" alt="" width={44} height={44} />
+          : <span className="install-icon" aria-hidden><Icon name={step.icon} size={26} /></span>}
         <div><h2>{step.title}</h2><p>{step.hint}</p></div>
       </li>)}
     </ol>

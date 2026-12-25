@@ -2,10 +2,12 @@
 
 import type { CSSProperties } from 'react';
 
-export type IconName = 'home' | 'clock' | 'history' | 'settings' | 'arrow' | 'menu' | 'chevron' | 'bell' | 'pin' | 'camera' | 'scan' | 'check' | 'sun' | 'user' | 'logout' | 'calendar' | 'fingerprint' | 'shield' | 'close' | 'folder' | 'laptop' | 'note' | 'message' | 'touch' | 'doc' | 'notes' | 'more' | 'chevronDown' | 'flash' | 'plus' | 'alarm' | 'clipboard' | 'dotsV' | 'minus' | 'locate' | 'chevronLeft' | 'moon' | 'mail' | 'building' | 'phone' | 'badge' | 'help' | 'lock' | 'info' | 'share' | 'addSquare';
+export type IconName = 'home' | 'clock' | 'history' | 'settings' | 'arrow' | 'menu' | 'moreCircle' | 'chevron' | 'bell' | 'pin' | 'camera' | 'scan' | 'check' | 'sun' | 'user' | 'logout' | 'calendar' | 'fingerprint' | 'shield' | 'close' | 'folder' | 'laptop' | 'note' | 'message' | 'touch' | 'doc' | 'notes' | 'more' | 'chevronDown' | 'flash' | 'plus' | 'alarm' | 'clipboard' | 'dotsV' | 'minus' | 'locate' | 'chevronLeft' | 'moon' | 'mail' | 'building' | 'phone' | 'badge' | 'help' | 'lock' | 'info' | 'share' | 'addSquare';
 
 const paths: Record<IconName, React.ReactNode> = {
-  share: <><path d="M12 15V3m-4 4 4-4 4 4" /><path d="M8 10H5v11h14V10h-3" /></>,
+  // share, addSquare, menu and moreCircle are drawn after the buttons Safari shows on an iPhone (InstallGuide).
+  share: <><path d="M12 14.5v-12M8.5 6 12 2.5 15.5 6" /><path d="M8.5 9H7a2.5 2.5 0 0 0-2.5 2.5V19A2.5 2.5 0 0 0 7 21.5h10a2.5 2.5 0 0 0 2.5-2.5v-7.5A2.5 2.5 0 0 0 17 9h-1.5" /></>,
+  moreCircle: <><circle cx="12" cy="12" r="9.5" /><circle cx="7.7" cy="12" r=".7" fill="currentColor" /><circle cx="12" cy="12" r=".7" fill="currentColor" /><circle cx="16.3" cy="12" r=".7" fill="currentColor" /></>,
   addSquare: <><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M12 8.5v7M8.5 12h7" /></>,
   touch: <><path d="M9.5 13V5.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v1.5m0-.5a1.5 1.5 0 0 1 3 0v3.5a6 6 0 0 1-6 6h-1.2a5 5 0 0 1-3.9-1.9l-2.6-3.3a1.5 1.5 0 0 1 2.3-1.9L9.5 15" /><path d="M6.6 7.5a4.5 4.5 0 1 1 8.8 0" /></>,
   doc: <><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M9 3v18m3.5-13H16m-3.5 4H16" /></>,
@@ -17,7 +19,7 @@ const paths: Record<IconName, React.ReactNode> = {
   dotsV: <><circle cx="12" cy="5.5" r="1" fill="currentColor" /><circle cx="12" cy="12" r="1" fill="currentColor" /><circle cx="12" cy="18.5" r="1" fill="currentColor" /></>,
   locate: <><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.5" /><path d="M12 2v3m0 14v3M2 12h3m14 0h3" /></>,
   chevronLeft: <path d="m15 5-7 7 7 7" />,
-  menu: <path d="M4.5 7h15M4.5 12h15M4.5 17h15" />,
+  menu: <path d="M3.5 6h17M3.5 12h17M3.5 18h11" />,
   more: <><circle cx="5.5" cy="12" r=".8" fill="currentColor" /><circle cx="12" cy="12" r=".8" fill="currentColor" /><circle cx="18.5" cy="12" r=".8" fill="currentColor" /></>,
   chevronDown: <path d="m6 9 6 6 6-6" />,
   flash: <><path d="M7 3h10v3.5l-2 3.5v11H9V10L7 6.5Z" /><path d="M7 6.5h10M12 13v3" /></>,
