@@ -41,6 +41,13 @@ test('the iPhone address shows the guide in every browser and the app from the H
   assert.ok('data-native' in app && !('data-install' in app));
 });
 
+test('the sandbox opens on the iPhone address only', () => {
+  const at = (hostname) => mark({ hostname, pathname: '/preview/tasks/', userAgent: IPHONE, standalone: false });
+  const sandbox = at('iphone.salon99.studio');
+  assert.ok('data-sandbox' in sandbox && !('data-install' in sandbox));
+  assert.ok(!('data-sandbox' in at('dashboard.salon99.studio')));
+});
+
 test('an iPad that calls itself a Mac is still an iPad, and a Mac is not', () => {
   assert.equal(mark({ userAgent: MAC, platform: 'MacIntel', maxTouchPoints: 5, standalone: false })['data-ios'], 'browser');
   assert.ok(!('data-ios' in mark({ userAgent: MAC, platform: 'MacIntel', maxTouchPoints: 0, pathname: '/login/' })));

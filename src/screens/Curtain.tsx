@@ -16,7 +16,7 @@ const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', 
 
 // The landing page's scene with a longer headline and the countdown where its buttons were. Sizes follow the scene's
 // own unit (--u), so the copy stays clear of the artwork. The figures move by transform and opacity only.
-const CURTAIN_CSS = `:root:is([data-native], [data-install]) .s99-curtain { visibility: hidden; }
+const CURTAIN_CSS = `:root:is([data-native], [data-install], [data-sandbox]) .s99-curtain { visibility: hidden; }
 .s99-curtain .lm-headline { font-size: calc(11.5cqw - 1px); }
 .s99-curtain .ct-caption { margin: 24px 0 0; font-size: .9375rem; font-weight: 500; color: var(--color-lm-ink); }
 .ct { display: flex; gap: clamp(14px, 4.6cqw, 26px); margin-top: 10px; color: var(--color-lm-ink); }
