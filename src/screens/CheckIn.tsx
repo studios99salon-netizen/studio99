@@ -13,6 +13,7 @@ import type { GeoFix } from '../components/CameraCapture';
 import type { FaceCaptureResult } from '../components/LiveFaceCapture';
 import { loadFaceDetector, loadFaceLandmarker } from '../face';
 import { useClockFormat } from '../clock-format';
+import { iosMode } from '../phone-app';
 import { formatDuration, todayLocal } from '../format';
 import ClockFace from '../components/ClockFace';
 import DayStatusTags from '../components/DayStatusTags';
@@ -32,7 +33,9 @@ type Capture = { enroll: boolean } & ({ action: 'in' } | { action: 'out'; record
 
 function geoErrorMessage(err: GeolocationPositionError): string {
   if (err.code === err.PERMISSION_DENIED) {
-    return 'Location access is blocked. Allow location for this app (iPhone: Settings → Privacy → Location Services → Safari Websites; Android: App info → Permissions), then try again.';
+    return iosMode()
+      ? 'Location access is blocked. In Settings → Privacy & Security → Location Services, turn it on and set Safari Websites to While Using. Then close Studio99, open it again and tap Allow.'
+      : 'Location access is blocked. Allow location for this app (App info → Permissions), then try again.';
   }
   if (err.code === err.TIMEOUT) return 'Finding your location took too long. Move near a window or outside and try again.';
   return 'Could not get your location. Make sure location (GPS) is turned on.';

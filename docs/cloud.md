@@ -105,7 +105,8 @@ These are the owner's standing decisions:
 - Ship at once: merge each feature's pull request into `live` as soon as its checks pass. Don't leave it open for
   the owner.
 - One address and one sign-in: `dashboard.salon99.studio` with `/login/`. Do not add a second address or a second
-  sign-in. Do not redirect `/` on the dashboard host, because the Android app loads `/`. `app.salon99.studio` stays until
+  sign-in. The one exception is `iphone.salon99.studio` (2026-12-25), the same site as the iPhone Home Screen app.
+  Do not redirect `/` on the dashboard host, because the Android app loads `/`. `app.salon99.studio` stays until
   every phone runs 1.25 or later (Team management → App control).
 - Android updates reach phones only through the in-app updater (Release Android). Never plan on a cable or adb, and
   never send APK files. Never change the signing key.

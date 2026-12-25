@@ -16,7 +16,7 @@ const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', 
 
 // The landing page's scene with a longer headline and the countdown where its buttons were. Sizes follow the scene's
 // own unit (--u), so the copy stays clear of the artwork. The figures move by transform and opacity only.
-const CURTAIN_CSS = `:root[data-native] .s99-curtain { visibility: hidden; }
+const CURTAIN_CSS = `:root:is([data-native], [data-install]) .s99-curtain { visibility: hidden; }
 .s99-curtain .lm-headline { font-size: calc(11.5cqw - 1px); }
 .s99-curtain .ct-caption { margin: 24px 0 0; font-size: .9375rem; font-weight: 500; color: var(--color-lm-ink); }
 .ct { display: flex; gap: clamp(14px, 4.6cqw, 26px); margin-top: 10px; color: var(--color-lm-ink); }
@@ -54,7 +54,7 @@ const CURTAIN_CSS = `:root[data-native] .s99-curtain { visibility: hidden; }
 /**
  * What every page of the site shows in a browser while Studio99 is being worked on (AppGate). It is in the page's own
  * HTML, so no loading or sign-in screen comes first. Android apps that load the live site keep it hidden until AppGate
- * replaces it (`data-native`, set in theme-script.ts).
+ * replaces it (`data-native`, set in theme-script.ts), as do the iPhone app and the install guide (`data-install`).
  */
 export default function Curtain() {
   const { user, logout } = useAuth();
@@ -67,7 +67,7 @@ export default function Curtain() {
       girl={GIRL}
       copy={{
         headline: ['Stay calm, your work', 'is in progress'],
-        description: ['Studio99 is getting a lot of work.', 'Clocking in works as usual in the Android app.'],
+        description: ['Studio99 is getting a lot of work.', 'Clocking in works as usual in the app.'],
         navCta: accessOf(user) === 'admin' ? { label: 'Sign out', href: '/login/', onClick: () => void logout() } : undefined,
       }}
     >

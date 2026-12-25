@@ -2,9 +2,11 @@
 
 import type { CSSProperties } from 'react';
 
-export type IconName = 'home' | 'clock' | 'history' | 'settings' | 'arrow' | 'chevron' | 'bell' | 'pin' | 'camera' | 'scan' | 'check' | 'sun' | 'user' | 'logout' | 'calendar' | 'fingerprint' | 'shield' | 'close' | 'folder' | 'laptop' | 'note' | 'message' | 'touch' | 'doc' | 'notes' | 'more' | 'chevronDown' | 'flash' | 'plus' | 'alarm' | 'clipboard' | 'dotsV' | 'minus' | 'locate' | 'chevronLeft' | 'moon' | 'mail' | 'building' | 'phone' | 'badge' | 'help' | 'lock' | 'info';
+export type IconName = 'home' | 'clock' | 'history' | 'settings' | 'arrow' | 'chevron' | 'bell' | 'pin' | 'camera' | 'scan' | 'check' | 'sun' | 'user' | 'logout' | 'calendar' | 'fingerprint' | 'shield' | 'close' | 'folder' | 'laptop' | 'note' | 'message' | 'touch' | 'doc' | 'notes' | 'more' | 'chevronDown' | 'flash' | 'plus' | 'alarm' | 'clipboard' | 'dotsV' | 'minus' | 'locate' | 'chevronLeft' | 'moon' | 'mail' | 'building' | 'phone' | 'badge' | 'help' | 'lock' | 'info' | 'share' | 'addSquare';
 
 const paths: Record<IconName, React.ReactNode> = {
+  share: <><path d="M12 15V3m-4 4 4-4 4 4" /><path d="M8 10H5v11h14V10h-3" /></>,
+  addSquare: <><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M12 8.5v7M8.5 12h7" /></>,
   touch: <><path d="M9.5 13V5.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v1.5m0-.5a1.5 1.5 0 0 1 3 0v3.5a6 6 0 0 1-6 6h-1.2a5 5 0 0 1-3.9-1.9l-2.6-3.3a1.5 1.5 0 0 1 2.3-1.9L9.5 15" /><path d="M6.6 7.5a4.5 4.5 0 1 1 8.8 0" /></>,
   doc: <><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M9 3v18m3.5-13H16m-3.5 4H16" /></>,
   notes: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 8h6m-6 4h6m-6 4h3" /></>,

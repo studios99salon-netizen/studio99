@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
-import { cameraErrorMessage } from '../camera';
+import { cameraErrorMessage, faceCheckFailedMessage } from '../camera';
 import { distrustGpu, loadFaceDetector } from '../face';
 import { CENTER_FRAME, FRAME_COUNT, FRAME_INTERVAL_MS, LIVENESS_MOVES, MAX_FRAME_BYTES, MOVE_FRAME, type LivenessResult, type LivenessStep } from '../liveness';
 import Icon from './Icon';
@@ -134,7 +134,7 @@ export default function CameraCapture({ basic = false, action, shiftId, preview 
 
     const start = async () => {
       if (!navigator.mediaDevices?.getUserMedia) {
-        setError('This browser cannot use the camera. On iPhone, open the app in Safari.');
+        setError('This browser cannot use the camera. On iPhone, open Studio99 from your Home Screen.');
         return;
       }
       try {
@@ -182,7 +182,7 @@ export default function CameraCapture({ basic = false, action, shiftId, preview 
         } catch {
           // A GPU detector can load yet fail on the first frame (WebGL blocked or lost). Retry once on the CPU;
           // if that fails too, say so instead of leaving the person stuck on "Starting face check…".
-          if (onCpu) { cancelAnimationFrame(raf); setError('The face check can’t run on this phone. Update “Android System WebView” from the Play Store, then try again.'); return; }
+          if (onCpu) { cancelAnimationFrame(raf); setError(faceCheckFailedMessage()); return; }
           switchToCpu();
           return;
         }

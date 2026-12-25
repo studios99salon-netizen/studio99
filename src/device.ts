@@ -2,6 +2,7 @@
 // opens so Profile → Devices can show where an account is signed in and whether each app is up to date.
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { api, getToken } from './api';
+import { iosMode } from './phone-app';
 
 /** Native side: android/app/src/main/java/com/studio99/attendance/AppUpdater.java */
 export const updater = registerPlugin<{
@@ -63,6 +64,7 @@ export function deviceDetails(): Promise<DeviceDetails> {
       const name = info?.device || await hintedModel() || androidModel(ua) || 'Android phone';
       return { name, platform: 'android', version: info?.version ?? null, build: info?.build ?? null };
     }
+    if (iosMode() === 'app') return { name: `${/iPhone/.test(ua) ? 'iPhone' : 'iPad'} app`, platform: 'web', version: null, build: null };
     return { name: describeBrowser(ua, await hintedModel(), navigator.maxTouchPoints), platform: 'web', version: null, build: null };
   })();
   return details;

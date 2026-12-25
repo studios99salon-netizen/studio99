@@ -1,12 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Capacitor } from '@capacitor/core';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useRouter, useSelectedLayoutSegment } from 'next/navigation';
 import { api, APP_STATUS_EVENT, type AppStatus } from '../api';
 import { useAuth } from '../auth';
+import { useBlueScreen } from '../blue-screen';
+import { iosMode, isIphoneSite, isPhoneApp } from '../phone-app';
 import Wordmark from './Wordmark';
 import { androidBack } from '../back';
 import AppUpdate from './AppUpdate';
@@ -14,10 +15,12 @@ import Icon from './Icon';
 
 /**
  * While true, every page opened in a browser shows only the illustrated curtain with its countdown, signed in or not.
- * The Android app and the public landing page are not affected. The date is in screens/Curtain.tsx.
+ * The Android app, the iPhone Home Screen app and the public landing page are not affected, and an iPhone's browser
+ * shows how to install the app at /login/, as iphone.salon99.studio does everywhere. The date is in screens/Curtain.tsx.
  */
 const UNDER_MAINTENANCE: boolean = true;
 const Curtain = dynamic(() => import('../screens/Curtain'));
+const InstallGuide = dynamic(() => import('../screens/InstallGuide'));
 
 const CHECK_EVERY_MS = 30_000;
 const STATUS_KEY = 'studio99.app-status';
@@ -86,8 +89,19 @@ export default function AppGate({ children }: { children: ReactNode }) {
   const landing = useSelectedLayoutSegment() === 'welcome';
   // The APK carries its own copy of the site, built with NEXT_PUBLIC_BUNDLED. Older versions load the live pages, which
   // are built ahead of time for browsers, so those apps are recognised once the page runs.
-  const native = useSyncExternalStore(noChanges, () => Capacitor.isNativePlatform(), () => !!process.env.NEXT_PUBLIC_BUNDLED);
+  const native = useSyncExternalStore(noChanges, isPhoneApp, () => !!process.env.NEXT_PUBLIC_BUNDLED);
+  const iosBrowser = useSyncExternalStore(noChanges, () => iosMode() === 'browser', () => false);
+  const iphoneSite = useSyncExternalStore(noChanges, isIphoneSite, () => false);
+  const signInPage = usePathname().replace(/\/$/, '') === '/login';
+  const [ownerSignIn, setOwnerSignIn] = useState(false);
+  const { user } = useAuth();
+  // An iPhone keeps the Home Screen app's sign-in apart from Safari's, and a code works once. An employee who used their
+  // code in Safari would find the app signed out and the code spent, so they install first. On the main address, someone
+  // still signed in to the website in this browser goes on to their own page.
+  const install = !native && (iphoneSite || (iosBrowser && signInPage && !ownerSignIn && (UNDER_MAINTENANCE || !user)));
+  useBlueScreen(install);
   if (landing) return children;
+  if (install) return <InstallGuide onOwner={iphoneSite || UNDER_MAINTENANCE ? undefined : () => setOwnerSignIn(true)} />;
   return UNDER_MAINTENANCE && !native ? <Curtain /> : <Gate>{children}</Gate>;
 }
 

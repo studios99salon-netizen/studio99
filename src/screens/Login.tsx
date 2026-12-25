@@ -17,6 +17,7 @@ import { useClockFormat } from '../clock-format';
 import SessionLoading from '../components/SessionLoading';
 import Wordmark from '../components/Wordmark';
 import { goTo, landingFor } from '../landing';
+import { iosMode } from '../phone-app';
 
 const DemoAttendance = dynamic(() => import('./CheckIn'), { ssr: false });
 
@@ -30,7 +31,9 @@ export default function Login() {
   const router = useRouter();
   const { hour12 } = useClockFormat();
   const [signup, setSignup] = useState<CodeSetup | 'demo' | null>(null);
-  const [owner, setOwner] = useState(false);
+  // In an iPhone's browser only owners get here, past the install guide (AppGate). A code typed there would be wasted.
+  const [ownerOnly] = useState(() => iosMode() === 'browser');
+  const [owner, setOwner] = useState(ownerOnly);
   const [code, setCode] = useState('');
   // A demo or a half-filled profile exists in memory only. A background update must wait until the user exits.
   useEffect(() => {
@@ -98,7 +101,7 @@ export default function Login() {
   }
   return <main className={signup ? 'sign-in blue-page' : 'sign-in'}>
     <div className="sign-in-top"><Wordmark />
-      {!signup && (owner
+      {!signup && !ownerOnly && (owner
         ? <button data-android-back className="icon-button" type="button" disabled={busy} onClick={() => { setPassword(''); setError(null); setOwner(false); }} aria-label="Back to employee sign in"><Icon name="arrow" size={22} /></button>
         : <button className="text-button" type="button" disabled={busy} onClick={() => { setError(null); setOwner(true); }}>Owner sign in</button>)}
     </div>
