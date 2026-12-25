@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ApiError, accessOf, api, photoUrl, type AttendanceRecord } from '../api';
+import { ApiError, accessOf, api, type AttendanceRecord } from '../api';
 import { bestMatch, MIN_MATCH, MIN_REAL, MIN_LIVE, SCAN_POSES } from '../face-scan';
 import type { DemoProfile } from './Signup';
 import { useSWRConfig } from 'swr';
@@ -12,45 +12,23 @@ import dynamic from 'next/dynamic';
 import type { GeoFix } from '../components/CameraCapture';
 import type { FaceCaptureResult } from '../components/LiveFaceCapture';
 import { loadFaceDetector, loadFaceLandmarker } from '../face';
-import { formatClock, formatDay, formatDuration, formatTime, todayLocal } from '../format';
-import UsualHours from '../components/UsualHours';
-import { Skeleton } from '../components/Skeleton';
-import TodayTimes from '../components/TodayTimes';
-import LiveClock from '../components/LiveClock';
-import PageHeader from '../components/PageHeader';
-import Icon from '../components/Icon';
-import WorkspaceIcon from '../components/WorkspaceIcon';
-import AttendanceLog from '../components/AttendanceLog';
+import { useClockFormat } from '../clock-format';
+import { formatDuration, todayLocal } from '../format';
+import ClockFace from '../components/ClockFace';
 import DayStatusTags from '../components/DayStatusTags';
 import Dialog from '../components/Dialog';
-import ShiftBadge from '../components/ShiftBadge';
-import AttendanceAnimation from '../components/AttendanceAnimation';
+import Icon from '../components/Icon';
+import Punch from '../components/Punch';
+import { Skeleton } from '../components/Skeleton';
+import UsualHours from '../components/UsualHours';
+import PillSwitch from '../components/ui/PillSwitch';
+import SlideToConfirm from '../components/ui/SlideToConfirm';
 
 const openingCamera = () => <div className="camera" role="status"><div className="preview-camera"><p>Opening your camera…</p></div></div>;
 const CameraCapture = dynamic(() => import('../components/CameraCapture'), { ssr: false, loading: openingCamera });
 const LiveFaceCapture = dynamic(() => import('../components/LiveFaceCapture'), { ssr: false, loading: openingCamera });
 
 type Capture = { enroll: boolean } & ({ action: 'in' } | { action: 'out'; record: AttendanceRecord });
-
-function SelfieReceipt({ path, title, detail }: { path?: string; title: string; detail: string }) {
-  const [photo, setPhoto] = useState<string | null>(null);
-  useEffect(() => {
-    setPhoto(null);
-    if (!path) return;
-    const controller = new AbortController();
-    let url: string | undefined;
-    photoUrl(path, controller.signal).then((next) => {
-      if (controller.signal.aborted) return URL.revokeObjectURL(next);
-      url = next;
-      setPhoto(next);
-    }).catch(() => {});
-    return () => { controller.abort(); if (url) URL.revokeObjectURL(url); };
-  }, [path]);
-  return <div className="checkin-receipt" role="status">
-    {photo && <img src={photo} alt="Your attendance selfie" width={40} height={44} decoding="async" onError={() => setPhoto(null)} />}
-    <div><strong>{title}</strong><span>{detail}</span></div><Icon name="check" size={18} />
-  </div>;
-}
 
 function geoErrorMessage(err: GeolocationPositionError): string {
   if (err.code === err.PERMISSION_DENIED) {
@@ -252,9 +230,9 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
     }
   };
 
+  const { hour12, setHour12, time, clock } = useClockFormat();
   const record = today?.record;
   const finished = !!record?.checkedOutAt;
-  const dateLabel = formatDay(today?.date ?? todayLocal());
   const rules = liveToday?.rules;
   const timeZone = liveToday?.timezone;
   const hours = liveToday?.usualHours;
@@ -262,45 +240,49 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
   const schedule = !preview && !optedOut && rules && hours !== undefined && <UsualHours hours={hours} rules={rules} onSaved={async (usualHours) => {
     await updateToday((previous) => previous && { ...previous, usualHours }, { revalidate: false });
   }} />;
+  const shift = hours ?? (rules && { start: rules.shiftStart, end: rules.shiftEnd });
+  const saved = receipt && record?.id === receipt.id ? receipt : null;
+  const photoPath = (query = '') => preview || demo || record?.manual ? undefined : `/api/attendance/photo/${record!.id}${query}`;
+  // One sentence for where the day stands, with a small note beside it.
+  const [headline, note] = finished ? ['Done for today', <>{formatDuration(record!.workMinutes)}<br />worked</>]
+    : record ? [`On shift since ${time(record.checkedInAt, timeZone)}`, null]
+    : optedOut ? ['Clocking in is off', null]
+    : needsScan ? ['Set up your face check', <>Turn your head,<br />then blink</>]
+    : ['Ready for your shift?', shift && <>{clock(shift.start)}–<br />{clock(shift.end)}</>];
+
   return (
     <div className="attendance-page">
-      <PageHeader title="Attendance" action={demo ? <button data-android-back className="text-button" onClick={() => { clearDemo(); demo.endDemo(); }}>End demo</button> : <Link className="text-button" href={preview ? '/preview/history' : '/history'}>History</Link>} />
-      {demo && <p className="demo-identity"><span>{demo.name}</span><span>{demo.start}–{demo.end}</span></p>}
-      {!today ? !loadError && <div className="card dialog-form" role="status" aria-label="Loading attendance">
-        <Skeleton className="sk-line" style={{ width: '40%', height: 24 }} />
-        <Skeleton className="sk-line" style={{ width: '65%' }} />
-      </div> : setup ? schedule : <>
-      <section className="clock-panel" data-state={finished ? 'done' : record ? 'in' : optedOut ? 'off' : 'out'}>
-        {record && !record.manual
-          ? <ShiftBadge key={record.id + (finished ? '-out' : '-in')} id={record.id} finished={finished}
-              sample={!!demo || preview} photo={receipt?.id === record.id && receipt.action === (finished ? 'out' : 'in') ? receipt.photo : undefined} />
-          : <AttendanceAnimation kind="clock" />}
-        <p className="clock-date">{dateLabel}</p>
-        <LiveClock timeZone={timeZone} className="clock-now" />
-        <p className="clock-caption">
-          {finished ? <>Shift complete<span className="muted">Clocked out at {formatTime(record!.checkedOutAt!, timeZone)} · {formatDuration(record!.workMinutes)} worked</span></>
-            : record ? <>Clocked in at {formatTime(record.checkedInAt, timeZone)}<span className="muted">{record.siteName ?? 'Work location'} · clock out when you leave</span></>
-            : optedOut && !record ? <>Clocking in from the app is off<span className="muted">You turned off {optedOutWhat} in Privacy, so your manager adds your attendance.</span></>
-            : needsScan ? <>Set up face check<span className="muted">Turn your head and blink. This scan also clocks you {record ? 'out' : 'in'}.</span></>
-            : <>Ready to clock in?<span className="muted">{hours ? 'Face the camera when you arrive at the salon.' : rules ? `Shift ${formatClock(rules.shiftStart)}–${formatClock(rules.shiftEnd)} · clock in at your work location` : 'Take a selfie at the salon to start your shift.'}</span></>}
-        </p>
-        {record && <DayStatusTags record={record} />}
-        {finished ? null
-          : optedOut ? <Link className="link-arrow" href="/settings/privacy">Change in Privacy</Link>
-          : <button className="btn primary block" onClick={start}><Icon name="camera" size={20} />{needsScan ? (record ? 'Save face and clock out' : 'Save face and clock in') : record ? 'Clock out' : 'Clock in'}</button>}
-      </section>
-      {schedule}
+      <h1 className="sr-only">Attendance</h1>
+      <div className="top-row">
+        {demo ? <span className="muted">{demo.name}<br />{clock(demo.start)}–{clock(demo.end)}</span>
+          : <Link className="icon-button" href={preview ? '/preview/history' : '/history'} aria-label="Shift history"><Icon name="history" size={24} /></Link>}
+        {demo ? <button data-android-back className="text-button" onClick={() => { clearDemo(); demo.endDemo(); }}>End demo</button>
+          : <PillSwitch small label="Clock format" options={[{ value: '12', label: '12h' }, { value: '24', label: '24h' }]} value={hour12 ? '12' : '24'} onChange={(value) => setHour12(value === '12')} />}
+      </div>
+      {setup ? schedule : <>
+        <ClockFace timeZone={timeZone} hour12={hour12} date={preview ? { weekday: 'Mon', day: '26 Jan' } : undefined} />
+        {!today ? !loadError && <div className="clock-line" role="status" aria-label="Loading attendance"><Skeleton style={{ width: '80%', height: 72 }} /></div> : <>
+          <div className="clock-line"><h2>{headline}</h2>{note && <p>{note}</p>}</div>
+          {optedOut && !record && <p className="clock-note">You turned off {optedOutWhat} in Privacy, so your manager adds your attendance.</p>}
+          {!finished && !optedOut && <SlideToConfirm key={record ? 'out' : 'in'} icon="camera" engaged={!!capture || busy} onConfirm={start}
+            label={needsScan ? `Slide to scan and clock ${record ? 'out' : 'in'}` : `Slide to clock ${record ? 'out' : 'in'}`} />}
+          {!finished && optedOut && <Link className="btn" href="/settings/privacy">Change in Privacy</Link>}
+        </>}
       </>}
-      {!demo && !preview && accessOf(user) !== 'staff' && <Link className="shift-link" href="/admin/"><WorkspaceIcon name="user" />Team attendance<Icon name="chevron" size={18} /></Link>}
       {(error || loadError) && <div className="error" role="alert">{error || loadError?.message}{loadError && <button className="link" onClick={load}>Try again</button>}</div>}
-      {today && !setup && <>
-        {!demo && record && (record.manual
-          ? <SelfieReceipt title="Check-in added by your manager" detail={record.siteName ?? 'Work location'} />
-          : <SelfieReceipt path={preview ? undefined : `/api/attendance/photo/${record.id}`} title="Check-in saved" detail={preview ? 'Sample attendance' : `${record.siteName ?? 'Work location'} · ${record.distanceM} m away`} />)}
-        {!demo && record?.hasCheckoutPhoto && <SelfieReceipt path={preview ? undefined : `/api/attendance/photo/${record.id}?kind=checkout`} title="Check-out saved" detail={preview ? 'Sample attendance' : formatTime(record.checkedOutAt!, timeZone)} />}
-        {record && <div className="attendance-today"><span className="eyebrow">Today</span><TodayTimes record={record} timeZone={timeZone} /></div>}
-        {demo ? <p className="demo-note muted small">Demo only. Face and GPS checks run on this phone without a branch boundary. End demo to erase your scan and times.</p> : <AttendanceLog preview={preview} sample={previewRecord} />}
+      <p className="sr-only" role="status">{saved && (saved.action === 'in' ? 'Check-in saved' : 'Check-out saved')}</p>
+      {today && record && <>
+        <div className="punches">
+          <Punch kind="In" time={time(record.checkedInAt, timeZone)} path={photoPath()} photo={receipt?.action === 'in' ? receipt.photo : undefined} justSaved={saved?.action === 'in'}
+            note={preview ? 'Sample attendance' : demo ? 'Demo attendance' : record.manual ? 'Added by your manager' : [record.siteName, `${record.distanceM} m away`].filter(Boolean).join(', ')} />
+          {record.checkedOutAt && <Punch kind="Out" time={time(record.checkedOutAt, timeZone)} path={record.hasCheckoutPhoto ? photoPath('?kind=checkout') : undefined}
+            photo={receipt?.action === 'out' ? receipt.photo : undefined} justSaved={saved?.action === 'out'} />}
+        </div>
+        <DayStatusTags record={record} />
       </>}
+      {today && !setup && schedule}
+      {demo && <p className="demo-note muted small">Demo only. Face and GPS checks run on this phone without a branch boundary. End demo to erase your scan and times.</p>}
+      {!demo && !preview && accessOf(user) !== 'staff' && <Link className="btn team-link" href="/admin/">Team attendance<Icon name="chevron" size={18} /></Link>}
       {capture && <Dialog label={capture.enroll ? 'Face scan' : capture.action === 'out' ? 'Face check to clock out' : 'Face check to clock in'} className="camera-dialog" onClose={cancel} dismissible={!busy}>
         {basic
           ? <LiveFaceCapture purpose={capture.enroll ? 'enroll' : capture.action} location={location} busy={busy} onCapture={(result) => void submit(result.photo, result.faceScore, undefined, result)} onCancel={cancel} />

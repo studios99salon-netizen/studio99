@@ -115,7 +115,7 @@ export function AddAttendanceDialog({ person, date, timezone, onClose, onSaved }
 export default function Dashboard() {
   const { user: me } = useAuth();
   const [selectedDate, setDate] = useState('');
-  const { data, error, mutate, isValidating } = useSWR<DayData, Error>(
+  const { data, error, mutate } = useSWR<DayData, Error>(
     selectedDate ? `/api/admin/attendance?date=${selectedDate}` : '/api/admin/attendance',
     { keepPreviousData: false, refreshInterval: selectedDate ? 0 : 30_000, revalidateOnFocus: true, revalidateOnReconnect: true },
   );
@@ -165,18 +165,14 @@ export default function Dashboard() {
   const s = data?.summary;
   return <div>
     <div className="dash-head"><h2>{date === today ? 'Today' : formatDay(date)}</h2><label><span className="sr-only">Attendance date</span><input type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value === today ? '' : e.target.value)} /></label></div>
-    {!selectedDate && data && !error && <div className="section-heading">
-      <span className="muted small">Updates every 30 seconds</span>
-      <button className="text-button" disabled={isValidating} onClick={() => void mutate()}>{isValidating ? 'Updating…' : 'Refresh'}</button>
-    </div>}
     {error && <div className="error" role="alert">{error.message}<button className="link" onClick={() => void mutate()}>Try again</button></div>}
     {!data && !error && <ListSkeleton rows={4} label="Loading team attendance" />}
     {data && <>
-      <div className="stats four">
-        <div className="stat ok"><b>{s?.present ?? data.present.length}</b><span>Present</span></div>
-        <div className="stat accent"><b>{s?.late ?? 0}</b><span>Late</span></div>
-        <div className="stat bad"><b>{s?.absent ?? data.absent.length}</b><span>Absent</span></div>
-        <div className="stat bad"><b>{s?.missedCheckout ?? 0}</b><span>No check-out</span></div>
+      <div className="stats">
+        <div className="stat"><b>{s?.present ?? data.present.length}</b><span>Present</span></div>
+        <div className="stat"><b>{s?.late ?? 0}</b><span>Late</span></div>
+        <div className="stat"><b>{s?.absent ?? data.absent.length}</b><span>Absent</span></div>
+        <div className="stat"><b>{s?.missedCheckout ?? 0}</b><span>No check-out</span></div>
       </div>
       {data.rules && <p className="muted small rules-line">Shift {formatClock(data.rules.shiftStart)}–{formatClock(data.rules.shiftEnd)} · {data.rules.graceMinutes} min grace</p>}
       <h3>Present · {data.present.length}</h3><ul className="list">{data.present.map(({ user, record }) => <li key={record.id} className="person">
@@ -202,7 +198,7 @@ export default function Dashboard() {
         <span className="pill small-pill neutral">{p.type === 'remote' ? 'Working from home' : 'Approved leave'}</span>
       </li>)}</ul></>}
     </>}
-    <form className="card" onSubmit={exportCsv}><h3>Export attendance</h3><p className="muted small">Download check-in and check-out records, with lateness, overtime and corrections, as a CSV file.</p><div className="row wrap"><label>From<input type="date" required value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></label><label>To<input type="date" required value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} /></label></div>{exportError && <p className="error" role="alert">{exportError}</p>}<button className="btn secondary" disabled={exporting}><Icon name="doc" size={18} />{exporting ? 'Preparing…' : 'Download CSV'}</button></form>
+    <form className="card" onSubmit={exportCsv}><h3>Download records</h3><div className="row wrap"><label>From<input type="date" required value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></label><label>To<input type="date" required value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} /></label></div>{exportError && <p className="error" role="alert">{exportError}</p>}<button className="btn secondary" disabled={exporting}><Icon name="doc" size={18} />{exporting ? 'Preparing…' : 'Download CSV'}</button></form>
     {viewing && <PhotoMorph key={viewing.url} url={viewing.url} label={viewing.label} from={viewing.from} onClose={() => setViewing(null)} />}
     {adding && data && <AddAttendanceDialog timezone={data.timezone} person={adding} date={data.date} onClose={() => setAdding(null)} onSaved={() => { setAdding(null); void mutate(); }} />}
     {correcting && data && <CorrectDialog timezone={data.timezone} person={correcting.user} record={correcting.record} onClose={() => setCorrecting(null)} onSaved={() => { setCorrecting(null); void mutate(); }} />}

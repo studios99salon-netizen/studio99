@@ -15,13 +15,6 @@ export function TaskCardsSkeleton({ count = 3 }: { count?: number }) {
   </ul>;
 }
 
-export function RequestGridSkeleton() {
-  return <div className="stat-strip" role="status" aria-label="Loading requests">
-    {[0, 1, 2].map((i) => <div key={i} aria-hidden="true" style={{ padding: i ? '4px 16px 8px' : '4px 16px 8px 0', borderLeft: i ? '1px solid var(--line)' : 0 }}><Skeleton className="sk-line" style={{ width: 24, height: 22 }} /><Skeleton className="sk-line" style={{ width: 56, marginTop: 8 }} /></div>)}
-    <span className="sr-only">Loading requests…</span>
-  </div>;
-}
-
 export function ListSkeleton({ rows = 3, label = 'Loading' }: { rows?: number; label?: string }) {
   return <ul className="list" role="status" aria-label={label}>
     {Array.from({ length: rows }, (_, i) => <li key={i} aria-hidden="true">

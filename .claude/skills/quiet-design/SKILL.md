@@ -1,6 +1,6 @@
 ---
 name: quiet-design
-description: "Studio99's design language, adapted from reason.bot's design principles: warm neutrals and near-black ink, one regular-weight typeface, pill controls on near-square panes, one near-black primary action per view, text links for secondary actions, and short expo-out motion. Use before adding, changing or reviewing any screen, dialog, chart, loading state or sign-in in the dashboard (/dashboard) or the employee and Android app, and whenever a choice of colour, type, shape, motion or wording comes up."
+description: "Studio99's design language. The app (employee, owner, sign-in, Android) uses white cards on light grey, Figtree, small touches of black and cards that fit their content; the dashboard uses warm neutrals, near-square panes and short expo-out motion. Use before adding, changing or reviewing any screen, dialog, chart, loading state or sign-in in either one, and whenever a choice of colour, type, shape, motion or wording comes up."
 ---
 
 > **The dashboard follows Dingg's layout (owner's decision, December 2026).** The salon knows Dingg, so `/dashboard`
@@ -10,11 +10,17 @@ description: "Studio99's design language, adapted from reason.bot's design princ
 > Where this guide's shapes, colours or navigation differ, Dingg's layout wins in the dashboard; the rest still holds.
 
 
+> **The app has its own look (owner's decision, December 2026).** For employee and owner screens, sign-in and Android,
+> follow [README.md → Design principles](../../../README.md#design-principles): white cards on `#EBEBEB`, Figtree, black
+> only for small controls, cards sized by their content. The owner rejected large black cards (hard to read), Inter and
+> Space Grotesk, and cards with fixed heights. Everything below about colour, type, shape, motion and tokens is for the
+> **dashboard**; voice, one idea per section and accessibility hold for both.
+
 # Quiet design
 
 Studio99's look comes from reason.bot's design principles, applied to our product and tuned "warm and black". Nothing competes for attention. The product's real figures and actions carry the interest, and each view has exactly one obvious thing to do. It should read like a well-made tool, not a marketing page.
 
-The rules below hold for every surface: the dashboard, the employee app and the Android app (which loads the same site). [README.md → Design principles](../../../README.md#design-principles) is the short project-wide summary. This skill explains how to apply it. If the two ever disagree, the code and the README win: fix this file.
+The rules below are for the dashboard. [README.md → Design principles](../../../README.md#design-principles) is the short project-wide summary. This skill explains how to apply it. If the two ever disagree, the code and the README win: fix this file.
 
 Don't copy reason.bot's brand assets: its wordmark, robot mascot, font or illustrations. We take the principles only. Our motif is the Studio 99 wordmark ([Wordmark.tsx](../../../src/components/Wordmark.tsx)), which keeps its blue.
 
@@ -161,12 +167,13 @@ The old `--brand-blue*`, `--accent` and `--primary` names are re-pointed to ink 
 6. Add a matching skeleton, plus empty and error states in the same layout.
 7. If the page is a main destination, add a `data-tour` step and keep the tour text to one sentence.
 
-### A new app screen (employee or Android)
+### A new app screen (employee, owner or Android)
 
-1. Use `PageHeader`, or `FlashText` for the title, and the shared `.section-heading` for sections.
-2. Put each section in one pane, using shared classes from styles.css. The warm layer already restyles them, so don't restyle them per screen.
-3. The screen's single main action is the dark `.btn`. On Attendance, clocking in is the one dark panel.
-4. Check it at 360px wide, with a large text size, and with the keyboard open (the dock hides).
+1. Start with `PageHeader`, then cards: `Tile` for a figure with a name, `.card` for a form or a longer section, `.list` for rows. They already sit on the right surface.
+2. Let content set the height. No `min-height` on a card, no truncated names; use `size="slim"` for a card with nothing to report.
+3. One `.btn.primary` per card at most; everything else is a plain `.btn` or `.link`. Use `SlideToConfirm` only for clocking in and out.
+4. Filters are `PillSwitch`. Anything that opens or changes size glides: `SmoothHeight`, or a `.person-tile` for a card that opens.
+5. Check it at 320px and 360px wide, at 150% text size, with reduced motion and with the keyboard open (the dock hides).
 
 ### Dialogs, forms and side panels
 

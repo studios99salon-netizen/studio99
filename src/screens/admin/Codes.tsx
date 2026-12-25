@@ -55,10 +55,11 @@ const FEED_START = 8;
 
 type Open = { kind: 'new' } | { kind: 'details' | 'replace' | 'remove'; id: number };
 
-export default function Codes() {
+/** The Login codes part of Employees. `startNew` opens the new-code form straight away. */
+export default function Codes({ startNew = false }: { startNew?: boolean }) {
   const { data, error: loadError, mutate } = useSWR<EmployeeCodes, Error>('/api/admin/codes', { refreshInterval: 30_000 });
   const { data: siteData } = useSWR<{ sites: Site[] }, Error>('/api/admin/sites');
-  const [open, setOpen] = useState<Open | null>(null);
+  const [open, setOpen] = useState<Open | null>(startNew ? { kind: 'new' } : null);
   const [made, setMade] = useState<{ code: string; name: string } | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
@@ -97,14 +98,14 @@ export default function Codes() {
   const wrong = data?.wrongCodes;
   const paused = !!wrong && wrong.today >= wrong.limit;
   const copy = (code: string) => <button type="button" className="text-button" onClick={() => void navigator.clipboard?.writeText(code).then(() => setCopied(true), () => {})}>{copied ? 'Copied' : 'Copy code'}</button>;
-  const tiles: { filter: Filter; label: string; tone: string }[] = [
-    { filter: 'in', label: 'In today', tone: 'ok' }, { filter: 'out', label: 'Not in yet', tone: 'accent' },
-    { filter: 'unused', label: 'Codes not used', tone: 'accent' }, { filter: 'all', label: 'All codes', tone: 'accent' },
+  const tiles: { filter: Filter; label: string }[] = [
+    { filter: 'in', label: 'In today' }, { filter: 'out', label: 'Not in yet' },
+    { filter: 'unused', label: 'Codes not used' }, { filter: 'all', label: 'All codes' },
   ];
 
   return <div>
-    <div className="section-heading"><h2>Team</h2><button type="button" className="text-button" onClick={() => show({ kind: 'new' })}>New code</button></div>
-    <p className="muted small">Each employee signs in with their own {CODE_LENGTH}-digit code. Tap someone to see their attendance and devices.</p>
+    <p className="page-intro">Each employee signs in with their own {CODE_LENGTH}-digit code.</p>
+    <button type="button" className="btn block" onClick={() => show({ kind: 'new' })}><Icon name="plus" size={20} />New code</button>
     {loadError && <div className="error" role="alert">{loadError.message}<button className="link" onClick={() => void mutate()}>Try again</button></div>}
     {!data && !loadError && <ListSkeleton rows={4} label="Loading codes" />}
     {data && <>
@@ -114,7 +115,7 @@ export default function Codes() {
       </div>}
       {error && !open && <p className="error" role="alert">{error}</p>}
       {data.codes.length > 0 && <>
-        <div className="stats four code-stats">{tiles.map((t) => <button key={t.filter} type="button" className={`stat code-stat ${t.tone}`} aria-pressed={filter === t.filter} onClick={() => setFilter(t.filter)}><b>{count(t.filter)}</b><span>{t.label}</span></button>)}</div>
+        <div className="stats code-stats">{tiles.map((t) => <button key={t.filter} type="button" className="stat code-stat" aria-pressed={filter === t.filter} onClick={() => setFilter(t.filter)}><b>{count(t.filter)}</b><span>{t.label}</span></button>)}</div>
         <label className="code-search"><span className="sr-only">Search codes</span><input type="search" placeholder="Search by name, code or branch" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
       </>}
       <ul className="list code-list">{rows.map((c) => {

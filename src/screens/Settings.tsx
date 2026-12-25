@@ -1,6 +1,5 @@
 'use client';
 
-import { OWNER_APP_HOME } from '../landing';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import useSWR from 'swr';
@@ -11,7 +10,7 @@ import Dialog from '../components/Dialog';
 import CompensationCard from '../components/CompensationCard';
 import GoalsCard from '../components/GoalsCard';
 import Icon from '../components/Icon';
-import PageHeader from '../components/PageHeader';
+import { initialsOf } from '../components/ui/AvatarStack';
 import { previewBranch, previewUser } from '../reference-data';
 
 const ROLE = { admin: 'Administrator', manager: 'Branch manager', staff: 'Team member' } as const;
@@ -45,7 +44,7 @@ function EditProfile({ name, phone, onClose, onSave }: {
       <label>Phone number (optional)<input type="tel" name="phone" autoComplete="tel" maxLength={32} defaultValue={phone} disabled={busy} /></label>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button>
-      <button className="btn secondary" type="button" disabled={busy} onClick={onClose}>Cancel</button>
+      <button className="btn" type="button" disabled={busy} onClick={onClose}>Cancel</button>
     </form>
   </Dialog>;
 }
@@ -81,7 +80,7 @@ function ChangePassword({ onClose, onDone }: { onClose: () => void; onDone: () =
       <label>Confirm new password<input type="password" name="confirmPassword" autoComplete="new-password" required minLength={8} maxLength={128} disabled={busy} /></label>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Change password'}</button>
-      <button className="btn secondary" type="button" disabled={busy} onClick={onClose}>Cancel</button>
+      <button className="btn" type="button" disabled={busy} onClick={onClose}>Cancel</button>
     </form>
   </Dialog>;
 }
@@ -123,16 +122,24 @@ export default function Settings({ preview = false }: { preview?: boolean }) {
   const deviceCount = preview ? 3 : devices?.sessions.length;
   const branch = preview ? previewBranch : details ? details.branch ?? 'Not assigned' : '';
   const base = preview ? '/preview' : '';
+  const signOut = <div className="settings-list">{preview
+    ? <Link href="/login" className="danger"><Icon name="logout" size={20} /><span>Go to sign in</span></Link>
+    : <button onClick={logout} className="danger"><Icon name="logout" size={20} /><span>Sign out</span></button>}</div>;
+  const devicesRow = <Link href={`${base}/settings/devices`}><Icon name="phone" size={20} /><span>Devices</span>
+    {!!deviceCount && <span className="setting-value">{deviceCount} signed in</span>}<Icon name="chevron" size={18} /></Link>;
+  const name = <div className="profile-name"><h1>{user?.name}</h1>
+    <p>{access === 'admin' ? 'Owner' : [ROLE[access], branch].filter(Boolean).join(' · ')}</p></div>;
   if (access === 'admin') return <>
-    <PageHeader title="Owner account" backHref={OWNER_APP_HOME} />
-    <p>{user?.name}</p>
+    <div className="top-row profile-top"><div className="avatar large">{user && initialsOf(user.name)}</div></div>
+    {name}
     {notice && <p className="notice" role="status">{notice}</p>}
-    <div className="settings-list card">
-      <Link href="/settings/devices"><Icon name="phone" />Devices<Icon name="chevron" /></Link>
-      <button type="button" onClick={() => setChangingPassword(true)}><Icon name="lock" />Change password</button>
+    <div className="settings-list">
+      {email && <div className="setting-row"><Icon name="mail" size={20} /><span>Email</span><span className="setting-value">{email}</span></div>}
+      {devicesRow}
+      <button type="button" onClick={() => setChangingPassword(true)}><Icon name="lock" size={20} /><span>Change password</span><Icon name="chevron" size={18} /></button>
       <AppVersion preview={false} />
-      <button className="danger" onClick={logout}><Icon name="logout" />Sign out</button>
     </div>
+    {signOut}
     {changingPassword && <ChangePassword onClose={() => setChangingPassword(false)} onDone={() => {
       setChangingPassword(false);
       setNotice('Password changed. Your other devices have been signed out.');
@@ -140,22 +147,16 @@ export default function Settings({ preview = false }: { preview?: boolean }) {
     }} />}
   </>;
   return <>
-    <PageHeader illustration="profile" title="Profile" />
-    {preview && <p className="page-intro">Sample employee profile</p>}
+    <div className="top-row profile-top">
+      <div className="avatar large">{user && initialsOf(user.name)}</div>
+      {!preview && <button className="btn" disabled={!details} onClick={() => { setNotice(''); setEditing(true); }}>Edit</button>}
+    </div>
+    {name}
     {notice && <p className="notice" role="status">{notice}</p>}
-    <section className="profile-card card">
-      <div className="avatar large">{user?.name.split(' ').map((s) => s[0]).slice(0, 2).join('')}</div>
-      <div className="profile-details">
-        <h2>{user?.name}</h2>{details?.phone && <p>{details.phone}</p>}
-      </div>
-      {!preview && <button className="text-button profile-edit" disabled={!details} onClick={() => { setNotice(''); setEditing(true); }}>Edit profile</button>}
-    </section>
     {error && <p className="error" role="alert">{error.message}<button className="link" onClick={() => void mutate()}>Try again</button></p>}
-    <nav className="work-shortcuts" aria-label="Your work">
-      <Link href={`${base}/attendance`}><Icon name="clock" size={24} />Attendance</Link>
-      <Link href={`${base}/history`}><Icon name="calendar" size={24} />Shift history</Link>
-      <Link href={`${base}/requests`}><Icon name="history" size={24} />Requests</Link>
-    </nav>
+    {access !== 'staff' && <div className="settings-list">
+      <Link href="/admin"><Icon name="user" size={20} /><span>My branch</span><Icon name="chevron" size={18} /></Link>
+    </div>}
     <CompensationCard preview={preview} />
     <GoalsCard preview={preview} />
     {editing && user && details && <EditProfile name={user.name} phone={details.phone} onClose={() => setEditing(false)} onSave={async (name, phone) => {
@@ -164,34 +165,14 @@ export default function Settings({ preview = false }: { preview?: boolean }) {
       setEditing(false);
       setNotice('Profile saved.');
     }} />}
-    {access !== 'staff' && <>
-      <p className="group-label">Team</p>
-      <div className="settings-list card">
-        <Link href="/admin"><Icon name="user" size={20} /><span>My branch</span><Icon name="chevron" size={18} /></Link>
-      </div>
-    </>}
-    <p className="group-label">Account</p>
-    <div className="settings-list card">
+    <h2 className="group-label">Account</h2>
+    <div className="settings-list">
       {email && <div className="setting-row"><Icon name="mail" size={20} /><span>Email</span><span className="setting-value">{email}</span></div>}
-      <div className="setting-row"><Icon name="building" size={20} /><span>Branch</span><span className="setting-value">{branch}</span></div>
-      <div className="setting-row"><Icon name="badge" size={20} /><span>Role</span><span className="setting-value">{ROLE[access]}</span></div>
-      <Link href={`${base}/settings/devices`}><Icon name="phone" size={20} /><span>Devices</span>
-        {!!deviceCount && <span className="setting-value">{deviceCount} signed in</span>}<Icon name="chevron" size={18} /></Link>
-    </div>
-    <p className="group-label">Guide</p>
-    <div className="settings-list card">
-      <Link href={`${base}/?tour`}><Icon name="help" size={20} /><span>Take the tour</span><span className="setting-value">1 minute</span><Icon name="chevron" size={18} /></Link>
-    </div>
-    <p className="group-label">About</p>
-    <div className="settings-list card">
-      <AppVersion preview={preview} />
-      <Link href={`${base}/settings/help`}><Icon name="help" size={20} /><span>Help</span><Icon name="chevron" size={18} /></Link>
+      {devicesRow}
       <Link href={`${base}/settings/privacy`}><Icon name="shield" size={20} /><span>Privacy</span><Icon name="chevron" size={18} /></Link>
+      <Link href={`${base}/settings/help`}><Icon name="help" size={20} /><span>Help</span><Icon name="chevron" size={18} /></Link>
+      <AppVersion preview={preview} />
     </div>
-    <div className="settings-list card" style={{ marginTop: 32 }}>
-      {preview ? <Link href="/login" className="danger"><Icon name="logout" size={20} /><span>Go to sign in</span></Link>
-        : <button onClick={logout} className="danger"><Icon name="logout" size={20} /><span>Sign out</span></button>}
-    </div>
-    <div className="profile-footnote"><span>Studio99</span></div>
+    {signOut}
   </>;
 }

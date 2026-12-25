@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import type { Task, TaskStatus } from '../api';
+import { useClockFormat } from '../clock-format';
 import { formatDay } from '../format';
 import { taskStatusLabel, taskStatusTone } from '../work-data';
 import Dialog from './Dialog';
@@ -11,7 +12,6 @@ import { TaskCardsSkeleton } from './Skeleton';
 
 const STATUS_ORDER: TaskStatus[] = ['backlog', 'in_progress', 'on_hold', 'done'];
 export const taskTime = (t: Pick<Task, 'startTime' | 'endTime'>) => (t.startTime && t.endTime ? `${t.startTime}–${t.endTime}` : t.startTime ?? '');
-const taskMeta = (t: Task) => [t.dueDate && formatDay(t.dueDate), taskTime(t)].filter(Boolean).join(' · ');
 
 interface Props {
   tasks: Task[] | undefined;
@@ -24,6 +24,8 @@ interface Props {
 }
 
 export default function TaskCards({ tasks, error, onRetry, onStatus, skeletons = 3, emptyText = 'No tasks assigned to you yet.' }: Props) {
+  const { clock } = useClockFormat();
+  const taskMeta = (t: Task) => [t.dueDate && formatDay(t.dueDate), [t.startTime, t.endTime].filter((at) => at !== null).map(clock).join('–')].filter(Boolean).join(' · ');
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -51,7 +53,7 @@ export default function TaskCards({ tasks, error, onRetry, onStatus, skeletons =
     <ul className="task-list">
       {tasks.map((task) => <SwipeRow key={task.id} actions={swipeActions(task)} openRow={openRow}><button className={`task-row${task.status === 'done' ? ' is-done' : ''}`} onClick={() => { setFailure(null); setSelectedId(task.id); }} aria-haspopup="dialog">
         <span className="grow"><strong>{task.title}</strong>{taskMeta(task) && <span className="meta">{taskMeta(task)}</span>}</span>
-        <span className={`pill ${taskStatusTone[task.status]}`}>{taskStatusLabel[task.status]}</span>
+        {task.status === 'on_hold' && <span className="pill">{taskStatusLabel.on_hold}</span>}
       </button></SwipeRow>)}
     </ul>
     {failure && !selected && <p className="error" role="alert" style={{ marginTop: 12 }}>{failure}</p>}

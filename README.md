@@ -6,36 +6,36 @@ Next links prefetch routes in production. The app shell and dock stay mounted be
 
 ## Design principles
 
-Apply these rules to every employee and admin screen, including dialogs, loading states, sign-in, and Android. The app is light only: there is no dark theme.
+The app and the dashboard have two different looks, on purpose. This part is the app: every employee and owner screen, sign-in, dialogs, loading states and Android. The dashboard's rules follow it. The app is light only.
 
-1. **Show the work.** Lead with the feature's real output or next action. The live clock and recorded times carry Attendance, while task titles, request counts, and progress figures carry their own screens. Show loading, empty, error, and success states in the same layout.
-2. **Use one typeface.** Use the SF Pro Display system stack from [the shared stylesheet](src/styles.css). Build hierarchy with large, tightly tracked titles and tabular figures, smaller labels, and muted secondary text. Keep weights at regular or medium.
-3. **Warm neutrals and near-black.** Use a warm grey canvas (`#F4F3EF`), off-white panes (`#FCFCFB`), `#111110` ink for text and for the one primary action of a view, and `#5E5E5E` for secondary text. Selected states (the current filter, a pressed segment, a picked tile) are ink at 7% (`--soft`). The dock is a solid off-white capsule: the other tabs are icons, and the current tab opens into an ink pill with its label. On Attendance, clocking in is the one dark panel; at work is a plain pane and the finished day a warm grey. Keep camera controls off-white. Green and red are the only colours, for success and for errors or destructive actions; keep a text label alongside each. The Studio 99 wordmark keeps its blue (`#2F5BEA`).
-4. **Group with panes, not decoration.** Put each section in one off-white pane (16px corners, a hairline rim, no shadow) on the canvas; never nest panes. Use short medium-weight section headings instead of rules or dots. The request counts are off-white tiles with ink figures; zero counts fade back. Save shadows for things that float: the dock, sheets and dialogs, and the tour card. Keep buttons, tabs, filters, and status chips pill-shaped; secondary ones are transparent with a hairline.
-5. **Reveal type consistently.** Headings fade in, with no sliding or rising text: use the shared reveal through `PageHeader` or `FlashText` (`RiseTitle` in the dashboard). Keep other transitions brief and respect reduced-motion preferences.
-6. **Carry the same system across surfaces.** Reuse the shared tokens and components before adding a variant. Use the Studio 99 wordmark ([Wordmark.tsx](src/components/Wordmark.tsx)), palette, and shape language across sign-in, the employee workspace, admin tools, and installed app branding.
-7. **Adapt to the phone, not a breakpoint.** Space pages with `--gutter`, `--page-start`/`--page-end` and `--space-section`, which scale with screen width and include the safe-area insets. Size type in rem so it follows the phone's text-size setting. Give every control a 44px hit area (`--hit`). Animate only opacity and transform, with no blur, backdrop blur or fixed backgrounds, on one expo-out curve with short timings; budget phones (`data-perf="lite"`, set in [device-profile.ts](src/adaptive/device-profile.ts)) get the same motion with shorter staggers. The dock hides while the keyboard is open ([useKeyboard.ts](src/adaptive/useKeyboard.ts)).
+1. **Reading comes first.** Near-black text on solid white cards, on a light grey canvas. No text sits on a black block. Lead each screen with its real figure or next action: the clock on Attendance, who is at work for the owner.
+2. **Black is small.** It means "act here" (the main button, the slide knob) or "you are here" (the dock's disc). A picked filter is a white capsule on a grey track; a picked chip or tile gets a thin black outline. Red marks what is new, late or wrong, always next to words.
+3. **One typeface.** Figtree, served by the app itself from [src/fonts](src/fonts). Hierarchy comes from very large tabular figures against small grey labels. Use 400, 500 and 600.
+4. **Cards fit their content.** Never give a card a fixed or minimum height to make a grid line up. A card with nothing to report is a slim row; a long name wraps, and the figure moves under it when there is no room beside it. Use [Tile.tsx](src/components/ui/Tile.tsx).
+5. **Motion follows the hand.** Springs for what is dragged or pressed, a short rise for what arrives, rolling digits for what counts. A card that opens or changes size glides ([SmoothHeight.tsx](src/components/ui/SmoothHeight.tsx)). Always respect reduced motion.
+6. **Circles and pills.** Icon buttons and the dock are white circles, buttons and filters are pills. Main controls are `--control` tall and nothing is smaller than `--hit` (44px).
+7. **Adapt to the phone.** Space pages with `--page-start`/`--page-end`, which include the safe areas. Size type in rem so it follows the phone's text-size setting. Budget phones (`data-perf="lite"`, set in [device-profile.ts](src/adaptive/device-profile.ts)) skip the heavier motion. The dock hides while the keyboard is open.
 
 | Token | Color | Role |
 | --- | --- | --- |
-| `--text`, `--primary` | `#111110` | Text, the one primary action of a view, the dock pill |
-| `--muted` | `#5E5E5E` | Secondary text |
-| `--soft` | ink at 7% | Selected states, avatars, quiet fills |
-| `--pane` | `#FCFCFB` | Panes, tiles, inputs, the dock |
-| `--bg` | `#F4F3EF` | App canvas, status bars, and Android system bars |
-| `--ok` / `--bad` | `#22735C` / `#B1412A` | Good and bad news only |
+| `--bg` | `#EBEBEB` | Canvas, status bar and Android system bars |
+| `--paper` | `#FFFFFF` | Cards, the dock |
+| `--fill` | white, or `#F0F0F0` inside a card | The surface of a control |
+| `--track` | `#DADADA` | Behind a segmented control or a progress bar |
+| `--ink` / `--muted` | `#0A0A0A` / `#4D4D4D` | Text and the main action / secondary text |
+| `--mark` / `--bad` | `#E5484D` / `#B3261E` | New or late / errors and destructive actions |
 
-The phone app and the dashboard have separate stylesheets, and each page loads only its own: [styles.css](src/styles.css) for the app (including `/admin` and sign-in) and [dashboard.css](src/screens/dashboard/dashboard.css) for `/dashboard`. They share data (attendance, salaries), not styling, so changing one never changes the other. Screens both use, such as Branches, keep shared markup; style them in each file. Moving between the two is a full page load (`goTo` in [landing.ts](src/landing.ts)).
+The building blocks are in [src/components/ui](src/components/ui): `Tile`, `SlideToConfirm`, `PillSwitch`, `CodeInput`, `Figure`, `AvatarStack` and `SmoothHeight`, with [ClockFace.tsx](src/components/ClockFace.tsx) and [Dock.tsx](src/components/Dock.tsx) beside them.
 
-The app's controls come in two heights: `--control` (52px) for main buttons and form fields, and `--hit` (44px) for everything smaller (filters, chips, compact buttons and fields). Don't set any other height.
+**Credits.** The slide-to-confirm button and the boxed code input are adapted from [OpenSourceUI](https://opensourceui.in). The motion is inspired by examples collected in [open-ui](https://github.com/21ar/open-ui); no code or artwork was copied from it. Figtree is by Erik Kennedy, under the [SIL Open Font License](src/fonts/Figtree-OFL.txt).
 
-The app's tokens live in the warm layer at the end of [styles.css](src/styles.css); the old `--brand-blue*` names are re-pointed to ink so shared pieces follow.
+The phone app and the dashboard have separate stylesheets, and each page loads only its own: [styles.css](src/styles.css) for the app (including `/admin` and sign-in) and [dashboard.css](src/screens/dashboard/dashboard.css) for `/dashboard`. They share data (attendance, salaries), not styling, so changing one never changes the other. Screens both use, such as Branches, keep shared markup and class names; style them in each file. Moving between the two is a full page load (`goTo` in [landing.ts](src/landing.ts)).
 
 **The dashboard's signed-in pages** follow Dingg's own layout and look (December 2026): the `.dg-` rules in [corbel.css](src/screens/dashboard/corbel.css) win over the notes below. A rounder glass restyle was tried and rejected by the owner.
 
-**The dashboard** (`/dashboard`) uses the same palette with a denser desktop layout, on every screen: sign-in, loading, onboarding, each page, its dialogs and side panels, and the tour. It uses the Corbel layout in [corbel.css](src/screens/dashboard/corbel.css) and [corbel.tsx](src/screens/dashboard/corbel.tsx), built with Tailwind utilities, and is quieter than the app. Build new dashboard views from those pieces:
+**The dashboard** (`/dashboard`) uses warm neutrals in a dense desktop layout, on every screen: sign-in, loading, onboarding, each page, its dialogs and side panels, and the tour. It uses the Corbel layout in [corbel.css](src/screens/dashboard/corbel.css) and [corbel.tsx](src/screens/dashboard/corbel.tsx), built with Tailwind utilities. Build new dashboard views from those pieces:
 
-- Warm neutrals and near-black, as in rule 3: off-white panes (`#FCFCFB`), figure tiles included, on a warm grey canvas (`#F4F3EF`), `#111110` ink and `#5E5E5E` secondary text. The one primary action of a view is a near-black pill (one `cb-btn-ink`). Charts are black against grey: the figure that matters is ink, the rest mid-grey on a pale track. Green and red are the only colours, for good and bad news. The Studio 99 wordmark keeps its blue.
+- Warm neutrals and near-black: off-white panes (`#FCFCFB`), figure tiles included, on a warm grey canvas (`#F4F3EF`), `#111110` ink and `#5E5E5E` secondary text. The one primary action of a view is a near-black pill (one `cb-btn-ink`). Charts are black against grey: the figure that matters is ink, the rest mid-grey on a pale track. Green and red are the only colours, for good and bad news. The Studio 99 wordmark keeps its blue.
 - Selected states, such as the current tab, a pressed segment or an active filter, use ink at 7% (`--cb-soft`). Keyboard focus is a 2px ink outline, 3px out.
 - Weights stay regular (420). Hierarchy comes from size, tight tracking on large titles and figures, and grey value. Use `font-medium` at most. Titles and figures scale with the window through `clamp()`.
 - Controls are full pills. Panes and tiles use 12px corners (`--cb-radius`), small details 8px or 5px. Depth comes from tone and hairlines. Only floating things cast a shadow (`--cb-shadow-pop`: a faint wide blur plus a tight contact shadow).
@@ -43,9 +43,9 @@ The app's tokens live in the warm layer at the end of [styles.css](src/styles.cs
 
 Keep it quiet so it stays fast: no blur or animated backgrounds, one expo-out curve (`EXPO`, `--cb-ease`) with the `DUR` timings (0.16 s for hover, 0.26 s for arrivals, 0.6 s for charts drawing), small capped staggers (`step`), and native scrolling. The `.cb` wrapper re-points the app's shared tokens (`--primary`, `--accent`, the brand blues, radii, shadows), so shared classes such as `.btn`, `.pill`, inputs and `.dialog` follow without changes. Pages crossfade under a still header and dock through React's `<ViewTransition>` in [Shell.tsx](src/screens/dashboard/Shell.tsx).
 
-**The guided tour** ([Tour.tsx](src/components/Tour.tsx)) runs once for each person after onboarding: in the app on Home, and in the dashboard on Overview. Point a step at an element with `data-tour="…"`, keep each step to one sentence or two, and keep the tours short. People replay it from **Profile → Take the tour** or the dock's question mark. When a feature moves, update its step.
+**The guided tour** ([Tour.tsx](src/components/Tour.tsx)) runs once for each person after onboarding: in the app on Home, and in the dashboard on Overview. Point a step at an element with `data-tour="…"`, keep each step to one sentence or two, and keep the tours short. People replay it from **Profile → Help → Take the tour** or the dock's question mark. When a feature moves, update its step.
 
-The full guide for agents and new contributors, with tokens, building blocks, recipes and known pitfalls, is the [quiet-design skill](.claude/skills/quiet-design/SKILL.md), adapted from reason.bot's design principles.
+The full guide to the dashboard for agents and new contributors, with tokens, building blocks, recipes and known pitfalls, is the [quiet-design skill](.claude/skills/quiet-design/SKILL.md), adapted from reason.bot's design principles.
 
 Before merging a feature, review it at phone and desktop widths. Check text and control contrast, keyboard focus, reduced motion, and the loading, empty, error, and success states that apply.
 
@@ -200,7 +200,7 @@ Open `/preview/` for the supplied summary design and `/preview/attendance/` for 
 
 ## Performance choices
 
-The app already uses prerendered routes, Next prefetching, immutable caching for hashed JavaScript/CSS, per-account SWR data caching, system fonts, reduced-motion support, and transform/opacity transitions.
+The app already uses prerendered routes, Next prefetching, immutable caching for hashed JavaScript/CSS, per-account SWR data caching, a self-hosted font, reduced-motion support, and transform/opacity transitions.
 
 Additional changes keep startup work small: Motion layout features load after hydration, the reveals in `src/motion` (fading headings, staggered reveals, rolling hover labels) run on the browser's own Web Animations, so they need no animation library and are skipped entirely for reduced motion, the camera UI loads only on check-in, and service-worker registration waits for page load and idle time (with a Safari/WebView fallback). Admin selfies are fetched only as their thumbnails approach the viewport; leaving a screen aborts pending requests and releases object URLs. Public reference portraits use fixed dimensions and 1x/2x resized sources, and below-the-fold portraits decode lazily. Private selfies remain authenticated browser blob URLs, outside public image optimizers.
 
