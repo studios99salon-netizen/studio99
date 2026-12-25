@@ -1,16 +1,16 @@
 {
-  "version": "1.31",
-  "build": 32,
-  "published": "2026-12-24T05:17:11.753Z",
+  "version": "1.32",
+  "build": 33,
+  "published": "2026-12-25T02:46:50.308Z",
   "notes": [
-    "Studio99 now includes screens and animations on your phone. Back returns one step at a time. Connect to sign in and save attendance."
+    "Owners open Employees and manage the team. Attendance opens directly to the correct shift or hours setup. Tabs and options appear more smoothly."
   ],
   "minBuild": 0,
   "signer": "7c47d69a1ad711322feef797e4b0cbd630946fd8b0c4b60b745b965a26012969",
   "apk": {
-    "file": "studio99-1.31-32.apk",
-    "sha256": "081d67132d0ad557fde0323d2663b1822f3e062b5f94a7cb346fe258a191de18",
-    "size": 23563805
+    "file": "studio99-1.32-33.apk",
+    "sha256": "29e4c71df753ab21d4758f8aed93315e3316f8cb66e198c5814ab3e11da95916",
+    "size": 23557865
   },
   "releases": [
     {
@@ -148,6 +148,14 @@
       "published": "2026-12-24T05:17:11.753Z",
       "notes": [
         "Studio99 now includes screens and animations on your phone. Back returns one step at a time. Connect to sign in and save attendance."
+      ]
+    },
+    {
+      "version": "1.32",
+      "build": 33,
+      "published": "2026-12-25T02:46:50.308Z",
+      "notes": [
+        "Owners open Employees and manage the team. Attendance opens directly to the correct shift or hours setup. Tabs and options appear more smoothly."
       ]
     }
   ]
