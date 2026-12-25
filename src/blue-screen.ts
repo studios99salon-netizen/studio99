@@ -5,10 +5,11 @@ import { Capacitor } from '@capacitor/core';
 import { opening } from './opening';
 
 let screens = 0;
-let shown = false;
+/** Unknown until the first report: a reload starts with whatever bars the last page left. */
+let shown: boolean | null = null;
 
 /** After the current render, so going from one blue screen to the next changes nothing. */
-function sync() {
+export function syncBlueScreen() {
   queueMicrotask(() => {
     const blue = screens > 0;
     if (blue === shown) return;
@@ -23,7 +24,7 @@ export function useBlueScreen(on = true) {
   useLayoutEffect(() => {
     if (!on) return;
     screens += 1;
-    sync();
-    return () => { screens -= 1; sync(); };
+    syncBlueScreen();
+    return () => { screens -= 1; syncBlueScreen(); };
   }, [on]);
 }

@@ -80,6 +80,9 @@
   --gutter: clamp(16px, 6.4vw - 6px, 24px);
   --page-start: calc(var(--gutter) + var(--safe-left));
   --page-end: calc(var(--gutter) + var(--safe-right));
+  /* The phone's text-size setting, measured in theme-script.ts. Divide type that has to fit the screen or a box by it.
+     It enlarges a line-height given as a length as well, so give such type a plain number. */
+  --text-zoom: 1;
   --hit: 44px;
   --control: 54px;
   --chevron-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
@@ -388,11 +391,11 @@ details[open] > summary [data-icon=chevronDown] { transform: rotate(180deg); }
 .attendance-page { display: flex; flex-direction: column; }
 .clock-face { --digit: min(50vw, 24svh, 15rem); display: block; margin: 10px 0 6px calc(var(--digit) * -.045); }
 .clock-row { display: flex; align-items: flex-start; gap: 12px; }
-.clock-digits { display: flex; height: calc(var(--digit) * .79); overflow: hidden; font-size: var(--digit); line-height: .79; letter-spacing: -.011em; font-weight: 500; font-variant-numeric: tabular-nums; }
+.clock-digits { display: flex; height: calc(var(--digit) * .79); overflow: hidden; font-size: calc(var(--digit) / var(--text-zoom)); line-height: .79; letter-spacing: -.011em; font-weight: 500; font-variant-numeric: tabular-nums; }
 .drum { display: block; height: calc(var(--digit) * .79); overflow: hidden; margin-right: -.03em; padding-inline: .02em; }
 .drum > span { display: block; transition: transform 900ms cubic-bezier(.3, 1.12, .35, 1); }
 .drum + .drum > span { transition-delay: 60ms; }
-.drum i { display: block; height: calc(var(--digit) * .79); font-style: normal; line-height: calc(var(--digit) * .79); }
+.drum i { display: block; height: calc(var(--digit) * .79); font-style: normal; line-height: .79; }
 .clock-side { padding-top: calc(var(--digit) * .05); font-size: 1.0625rem; font-weight: 500; line-height: 1.18; letter-spacing: -.011em; }
 .clock-side b { font-weight: 400; color: var(--muted); }
 .clock-seconds { position: relative; height: 4.5em; margin-top: calc(var(--digit) * .05); overflow: hidden; font-size: 1.125rem; line-height: 1.5; font-variant-numeric: tabular-nums; -webkit-mask: linear-gradient(transparent, #000 38%, #000 62%, transparent); mask: linear-gradient(transparent, #000 38%, #000 62%, transparent); }
@@ -824,7 +827,7 @@ html:has(.workspace-tour[open]) { overflow: hidden; }
   background-color: var(--paper); color: var(--ink);
 }
 .blue-page p.error[role] { color: var(--bad); }
-.blue-page h1 { font-size: clamp(2.75rem, 16.5vw, 4.75rem); line-height: .98; letter-spacing: -.045em; text-wrap: balance; }
+.blue-page h1 { font-size: clamp(2.5rem, 16.5vw / var(--text-zoom), 4.75rem); line-height: .98; letter-spacing: -.045em; text-wrap: balance; }
 .blue-page .btn.primary { background: var(--paper); color: var(--blue); }
 .blue-page :is(.text-link,.link) { text-decoration-color: rgb(255 255 255 / .6); }
 .blue-page .onboard-row .text-link { text-decoration-color: var(--line-strong); }
@@ -834,7 +837,7 @@ html:has(.workspace-tour[open]) { overflow: hidden; }
 .blue-page .guide-pages button::before { background: rgb(255 255 255 / .45); }
 .blue-page .guide-pages button[aria-current]::before { background: #fff; }
 /* As big as the width and height left by the answer allow, so the words take the room a picture would. */
-.blue-page :is(.signup-questions,.guide-body) h1 { font-size: clamp(2.75rem, min(24.5vw, 21svh - 73px), 7.5rem); line-height: .94; letter-spacing: -.05em; }
+.blue-page :is(.signup-questions,.guide-body) h1 { font-size: clamp(2.5rem, min(24.5vw, 21svh - 73px * var(--text-zoom)) / var(--text-zoom), 7.5rem); line-height: .94; letter-spacing: -.05em; }
 /* One step of first use. It fills what its header and buttons leave, so it slides in and out as one piece. */
 .step-body { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 /* The keyboard takes half the phone: the question gives way so the answer and Next stay in view. */

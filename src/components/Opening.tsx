@@ -2,6 +2,7 @@
 
 import { Capacitor } from '@capacitor/core';
 import { useEffect } from 'react';
+import { syncBlueScreen } from '../blue-screen';
 import { OPENED_KEY } from '../launch';
 import { opening as native } from '../opening';
 
@@ -23,6 +24,7 @@ function restingPlace(card: HTMLElement) {
 export default function Opening() {
   useEffect(() => {
     const root = document.documentElement;
+    syncBlueScreen();
     // Already opened, such as after a reload: lift the sheet if there is one, and do nothing else.
     if (!root.hasAttribute('data-opening')) { if (Capacitor.isNativePlatform()) void native.finish({}).catch(() => {}); return; }
     let fonts = false, steady = 0;
