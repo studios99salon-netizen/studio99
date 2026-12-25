@@ -407,9 +407,10 @@ details[open] > summary [data-icon=chevronDown] { transform: rotate(180deg); }
 .slide { position: relative; height: 64px; border-radius: var(--pill); background: var(--paper); color: var(--ink); user-select: none; -webkit-user-select: none; touch-action: pan-y; }
 .slide-wash { position: absolute; inset: 0; border-radius: var(--pill); }
 .slide-label { position: absolute; inset: 0; display: grid; place-items: center; padding: 0 24px 0 68px; font-size: 1.0625rem; font-weight: 600; letter-spacing: -.008em; }
-/* A light runs along the label, showing which way to slide. */
-.slide-label > span { background: linear-gradient(100deg, currentColor 40%, rgb(160 160 160) 50%, currentColor 60%) 100% 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: glint 3s cubic-bezier(.4, 0, .6, 1) infinite; }
-.slide[data-holding] .slide-label > span, :root[data-perf="lite"] .slide-label > span { animation: none; }
+/* A light runs along the label twice as the screen opens, showing which way to slide. It repaints the text on every frame,
+   so it must not run on: that alone kept half a CPU core busy for as long as the screen was open. */
+.slide-label > span { background: linear-gradient(100deg, currentColor 40%, rgb(160 160 160) 50%, currentColor 60%) 100% 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: glint 3s cubic-bezier(.4, 0, .6, 1) 2; }
+.slide[data-holding] .slide-label > span, .slide-wash .slide-label > span, :root[data-perf="lite"] .slide-label > span { animation: none; }
 @keyframes glint { 0% { background-position: 100% 0; } 65%, 100% { background-position: 0 0; } }
 .slide-goo { position: absolute; inset: 0; pointer-events: none; }
 .slide-goo i { position: absolute; border-radius: 50%; background: var(--ink); will-change: transform; }

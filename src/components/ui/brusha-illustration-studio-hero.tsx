@@ -70,6 +70,11 @@ export interface BrushaProps {
   children?: ReactNode
   /** Forces reduced motion on or off; by default the visitor's prefers-reduced-motion setting is used */
   reducedMotion?: boolean
+  /**
+   * Keeps the plants, waves, sun and bird moving all the time. Default: off, because it is over 100 endless animations:
+   * on a mid-range phone they took two CPU cores and drew only 10 frames a second. Hover still moves each piece
+   */
+  idleMotion?: boolean
   /** Extra classes for the outer wrapper */
   className?: string
 }
@@ -213,6 +218,7 @@ interface BrushaContextValue {
   COPY: NonNullable< BrushaProps['copy'] >
   EXTRA: ReactNode
   REDUCED: boolean | undefined
+  IDLE_MOTION: boolean
 }
 
 const BrushaContext = createContext< BrushaContextValue | null >(null)
@@ -2254,8 +2260,9 @@ const HeroIllustration = () => {
 
   // States
 
-  // The idle loops (plants, waves, sun, star, bird) play only while the artwork is on screen and the tab is visible
-  const [loopsRun, setLoopsRun] = useState(true)
+  // The idle loops (plants, waves, sun, star, bird) play only if asked for, while the artwork is on screen and the tab is visible
+  const { IDLE_MOTION } = useBrusha()
+  const [loopsRun, setLoopsRun] = useState(IDLE_MOTION)
 
   // Refs
   const ref = useRef< HTMLDivElement >(null)
@@ -2267,7 +2274,7 @@ const HeroIllustration = () => {
   useEffect(() => {
     const element = ref.current
 
-    if (!element) return
+    if (!element || !IDLE_MOTION) return
 
     let onScreen = true
 
@@ -2285,7 +2292,7 @@ const HeroIllustration = () => {
       observer.disconnect()
       document.removeEventListener('visibilitychange', sync)
     }
-  }, [])
+  }, [IDLE_MOTION])
 
   // Vars
   const { width, height } = ILLUSTRATION_FRAME
@@ -2923,6 +2930,7 @@ const Brusha = ({
   copy = { headline: [], description: [] },
   children,
   reducedMotion,
+  idleMotion = false,
   className
 }: BrushaProps) => {
   const value: BrushaContextValue = {
@@ -2932,7 +2940,8 @@ const Brusha = ({
     NAV_LINKS: navLinks,
     COPY: copy,
     EXTRA: children,
-    REDUCED: reducedMotion
+    REDUCED: reducedMotion,
+    IDLE_MOTION: idleMotion
   }
 
   return (
