@@ -7,6 +7,7 @@ import { useAuth } from '../../auth';
 import Icon, { type IconName } from '../../components/Icon';
 import Link from 'next/link';
 import { OWNER_APP_HOME } from '../../landing';
+import Wordmark from '../../components/Wordmark';
 import NavLink from '../../components/NavLink';
 import PageHeader from '../../components/PageHeader';
 
@@ -28,9 +29,27 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const isAdmin = accessOf(useAuth().user) === 'admin';
   const visible = sections.filter((section) => !section.adminOnly || isAdmin);
   const title = visible.find((section) => section.path === pathname)?.title ?? 'Team management';
+  if (isAdmin) return <div className="admin-workspace owner">
+    <header className="owner-bar">
+      <Link href={OWNER_APP_HOME} aria-label="Studio99 control panel"><Wordmark /></Link>
+      <Link href="/settings"><Icon name="user" size={18} />Account</Link>
+    </header>
+    <nav className="owner-nav" aria-label="Owner navigation">
+      <NavLink href={OWNER_APP_HOME} end>Overview</NavLink>
+      <NavLink href="/admin/employees" end>Employees</NavLink>
+      <details key={pathname} className="team-menu">
+        <summary>Tools<Icon name="chevronDown" size={16} /></summary>
+        <nav aria-label="Team management">
+          {visible.filter(section => section.path !== '/admin/employees').map(section =>
+            <NavLink key={section.path} href={section.path} end><Icon name={section.icon} />{section.label}</NavLink>)}
+        </nav>
+      </details>
+    </nav>
+    {pathname !== OWNER_APP_HOME && <PageHeader title={title} backHref={OWNER_APP_HOME} />}
+    {children}
+  </div>;
   return <div className="admin-workspace">
-    <PageHeader title={title} backHref={isAdmin ? (pathname === OWNER_APP_HOME ? undefined : OWNER_APP_HOME) : '/settings'}
-      action={isAdmin && <Link className="text-button" href="/settings">Account</Link>} />
+    <PageHeader title={title} backHref="/settings" />
     <details className="team-menu" key={pathname}>
       <summary><Icon name="folder" />Team tools<Icon name="chevronDown" /></summary>
       <nav aria-label="Team management">

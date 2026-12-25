@@ -563,7 +563,8 @@ admin.get('/attendance', requireCap('team.view'), async (c) => {
   const closed = closedReason(date, policy.calendar);
   // Before attendance starts nobody is absent or off: everyone not in has simply not started.
   const started = attendanceCounts(policy, date);
-  const notIn = users.filter((u) => !presentIds.has(u.id)).map((u) => ({ id: u.id, name: u.name, email: u.email, username: u.username ?? null }));
+  // Owners have no scheduled punch. Keep any actual records in the attendance history.
+  const notIn = users.filter((u) => u.role !== 'admin' && !presentIds.has(u.id)).map((u) => ({ id: u.id, name: u.name, email: u.email, username: u.username ?? null }));
   // On a weekly day off or a holiday nobody is absent: everyone not in is simply off.
   const absent = closed || !started ? [] : notIn.filter((u) => !away.has(u.id));
   const dayOff = closed && started ? notIn.filter((u) => !away.has(u.id)) : [];

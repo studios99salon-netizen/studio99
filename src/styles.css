@@ -910,25 +910,25 @@ fieldset.db-filters legend { width: 100%; margin-bottom: 6px; }
 
 /*
  * ── The warm layer: the employee app (and so the Android app) in the dashboard's quiet language (light only) ──
- * Warm neutrals and near-black, the same tokens as the dashboard's `.cb` (corbel.css): off-white panes on a warm grey
+ * White panes on a white
  * canvas, #111110 ink, one near-black primary per view, selected states in ink at 7%, green and red only for meaning.
  * Kept fast for budget phones: solid panes on a flat canvas (no blur, no fixed or animated background), hairlines
  * instead of shadows, one expo-out curve and short timings. Overrides the rules above; the screens are unchanged.
  */
 :root {
-  --bg: #f4f3ef;
-  --surface: #f2f1ed;
-  --surface-raised: #fcfcfb;
-  --white: #fcfcfb;
+  --bg: #ffffff;
+  --surface: #f6f6f6;
+  --surface-raised: #ffffff;
+  --white: #ffffff;
   --ink-rgb: 17 17 16;
   --text: #111110;
   --brand-ink: #111110;
   --muted: #5e5e5e;
   --faint: #6b6b68;
-  --line: rgb(17 17 16 / .09);
-  --line-strong: rgb(17 17 16 / .18);
-  --hairline: rgb(17 17 16 / .18);
-  --soft: rgb(17 17 16 / .07);
+  --line: rgb(17 17 17 / .09);
+  --line-strong: rgb(17 17 17 / .18);
+  --hairline: rgb(17 17 17 / .18);
+  --soft: rgb(17 17 17 / .07);
   /* The brand blues are re-pointed to ink, so every shared piece that names them follows. Only the wordmark keeps blue. */
   --brand-blue: #111110;
   --brand-blue-deep: #111110;
@@ -942,20 +942,20 @@ fieldset.db-filters legend { width: 100%; margin-bottom: 6px; }
   --accent-soft: var(--soft);
   --primary: #111110;
   --primary-hover: #2b2b29;
-  --on-primary: #fcfcfb;
+  --on-primary: #ffffff;
   --strong: #111110;
-  --on-strong: #fcfcfb;
+  --on-strong: #ffffff;
   --ok: #22735c;
   --ok-bg: #dcefe6;
   --bad: #b1412a;
   --bad-bg: #f6e2dc;
-  --pane: #fcfcfb;
-  --pane-rim: rgb(17 17 16 / .09);
+  --pane: #ffffff;
+  --pane-rim: rgb(17 17 17 / .09);
   --pane-shadow: none;
   --dock-text: #5e5e5e;
-  --scrim: rgb(17 17 16 / .42);
-  --shadow-float: 0 10px 32px rgb(17 17 16 / .08), 0 1px 5px rgb(17 17 16 / .03), 0 0 0 1px rgb(17 17 16 / .06);
-  --shadow-sheet: 0 24px 64px rgb(17 17 16 / .16), 0 1px 5px rgb(17 17 16 / .04);
+  --scrim: rgb(17 17 17 / .42);
+  --shadow-float: 0 10px 32px rgb(17 17 17 / .08), 0 1px 5px rgb(17 17 17 / .03), 0 0 0 1px rgb(17 17 17 / .06);
+  --shadow-sheet: 0 24px 64px rgb(17 17 17 / .16), 0 1px 5px rgb(17 17 17 / .04);
   --r-sm: 12px;
   --r: 16px;
   --r-lg: 20px;
@@ -984,7 +984,7 @@ body { background: var(--bg); }
 /* The clock panel: clock in is the one dark surface (the action that matters), at work is a plain pane, the day done a
    quiet warm grey. The button inverts against its panel. */
 .clock-panel { border-radius: var(--r-lg); }
-.clock-panel[data-state] .btn { background: #111110; color: #fcfcfb; }
+.clock-panel[data-state] .btn { background: #111110; color: #ffffff; }
 .clock-panel[data-state] .btn:enabled:hover { background: #2b2b29; }
 .clock-panel[data-state] .btn.secondary, .clock-panel[data-state] .btn.secondary:enabled:hover { background: transparent; color: var(--panel-ink); border-color: var(--panel-line); }
 .clock-panel[data-state] .pill { background: var(--pane); color: #111110; box-shadow: inset 0 0 0 1px var(--line); }
@@ -1003,13 +1003,13 @@ body { background: var(--bg); }
 .content .stat-strip > button:active { transform: scale(.97); }
 
 /* The dock: a solid off-white capsule (no backdrop blur) with a soft blue selection. */
-.tabbar { background: #fcfcfb; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--shadow-float); }
+.tabbar { background: #ffffff; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--shadow-float); }
 .tab-indicator { background: var(--blue-wash); }
 .tab.active, .tabbar[data-scrub="0"] > .tab:nth-of-type(1),.tabbar[data-scrub="1"] > .tab:nth-of-type(2),.tabbar[data-scrub="2"] > .tab:nth-of-type(3),.tabbar[data-scrub="3"] > .tab:nth-of-type(4),.tabbar[data-scrub="4"] > .tab:nth-of-type(5) { color: var(--blue-ink); }
 .tab:focus-visible { outline-color: var(--blue-ink); }
 .tab.active:focus-visible { outline-color: var(--blue-ink); }
 @media (hover: hover) { .tab:not(.active):hover { color: var(--blue-ink); } }
-.tab-dot { box-shadow: 0 0 0 2px #fcfcfb; }
+.tab-dot { box-shadow: 0 0 0 2px #ffffff; }
 
 /* Secondary controls: transparent pills with a hairline. Selected chips, tabs and segments are ink at 7%. */
 .btn.secondary, .text-button, .chip, .section-heading > a { background: transparent; border-color: var(--hairline); }
@@ -1029,17 +1029,17 @@ input:focus, select:focus, textarea:focus { border-color: #111110; background: v
 .dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 /* Camera: white controls on the warm canvas; a good face position shows in green, with the text label beside it. */
-.camera-topbar .round-button { background: #fcfcfb; color: #111110; box-shadow: inset 0 0 0 1px var(--line-strong); }
-.camera-topbar .round-button[aria-pressed=true] { background: #111110; color: #fcfcfb; }
-.face-guide { box-shadow: 0 0 0 1px rgb(17 17 16 / .5); }
-.camera-frame.good .face-guide { border-color: #7fd6b0; box-shadow: 0 0 0 1px rgb(17 17 16 / .5), 0 0 0 6px rgb(127 214 176 / .35); }
+.camera-topbar .round-button { background: #ffffff; color: #111110; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.camera-topbar .round-button[aria-pressed=true] { background: #111110; color: #ffffff; }
+.face-guide { box-shadow: 0 0 0 1px rgb(17 17 17 / .5); }
+.camera-frame.good .face-guide { border-color: #7fd6b0; box-shadow: 0 0 0 1px rgb(17 17 17 / .5), 0 0 0 6px rgb(127 214 176 / .35); }
 .camera-status .chip.ok { background: var(--ok-bg); color: var(--ok); }
 
 /* Guided tour: a soft scrim with a spotlight cut around one part of the screen, and an off-white card beside it. */
 .tour { position: fixed; inset: 0; z-index: 1000; }
 .tour-scrim { position: absolute; inset: 0; width: 100%; border: 0; padding: 0; margin: 0; background: transparent; cursor: default; }
-.tour-spot { position: absolute; left: 0; top: 0; pointer-events: none; box-shadow: 0 0 0 2px rgb(252 252 251 / .9), 0 0 0 9999px rgb(17 17 16 / .42); }
-.tour-card { position: absolute; box-sizing: border-box; padding: 18px 18px 14px; border-radius: var(--r); background: #fcfcfb; color: #111110; box-shadow: var(--shadow-float); text-align: left; }
+.tour-spot { position: absolute; left: 0; top: 0; pointer-events: none; box-shadow: 0 0 0 2px rgb(252 252 251 / .9), 0 0 0 9999px rgb(17 17 17 / .42); }
+.tour-card { position: absolute; box-sizing: border-box; padding: 18px 18px 14px; border-radius: var(--r); background: #ffffff; color: #111110; box-shadow: var(--shadow-float); text-align: left; }
 .tour-card h2 { margin: 2px 0 6px; font-size: 18px; font-weight: 400; letter-spacing: -0.02em; line-height: 1.25; }
 .tour-card p { margin: 0; font-size: 14.5px; line-height: 1.5; color: #5e5e5e; }
 .tour-card .tour-count { font-size: 12px; font-weight: 400; letter-spacing: .02em; color: #6b6b68; }
@@ -1050,9 +1050,9 @@ input:focus, select:focus, textarea:focus { border-color: #111110; background: v
 .tour-actions button { min-height: var(--hit); padding: 0 14px; border: 0; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 400; cursor: pointer; }
 .tour-skip { background: transparent; color: #5e5e5e; }
 .tour-back { background: var(--soft); color: #111110; }
-.tour-next { background: #111110; color: #fcfcfb; padding: 0 18px !important; }
+.tour-next { background: #111110; color: #ffffff; padding: 0 18px !important; }
 .tour-actions button:focus-visible, .tour-next:focus-visible { outline: 2px solid #111110; outline-offset: 3px; box-shadow: none; }
-@media (hover: hover) { .tour-skip:hover { color: #111110; } .tour-back:hover { background: rgb(17 17 16 / .11); } .tour-next:hover { background: #2b2b29; } }
+@media (hover: hover) { .tour-skip:hover { color: #111110; } .tour-back:hover { background: rgb(17 17 17 / .11); } .tour-next:hover { background: #2b2b29; } }
 /* Dashboard: several logins at once, and one employee's full profile */
 /* Spreadsheet import (dashboard/AddEmployees.tsx). */
 /* Role picker (components/RolePicker.tsx): a searchable list of salon roles under the field. */
@@ -1486,8 +1486,8 @@ html:has(.workspace-tour[open]) { overflow: hidden; }
   --green-ink: #116653;
   --purple-wash: #eee9fc;
   --purple-ink: #6544ad;
-  --peach-wash: #ffeadb;
-  --peach-ink: #893915;
+  --peach-wash: #f4f4f4;
+  --peach-ink: #414141;
 }
 .content :is(h1,h2,h3,strong,.muted,.item-body,.section-heading,.pill,.tag,.chip,.btn,.text-button),
 .onboard-screen[data-surface="app"] :is(p,h1,h2,h3,button) { overflow-wrap: anywhere; }
@@ -1699,3 +1699,56 @@ html:has(.workspace-tour[open]) { overflow: hidden; }
 .shift-times { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .shift-times > span { white-space: nowrap; }
 .shift-summary time .muted { margin-inline-start: 4px; font-size: .875rem; }
+
+/* Owner control panel */
+.content:has(.owner) { max-width: 1120px; padding-bottom: calc(32px + var(--safe-bottom)); }
+.owner { --primary: var(--text); --blue-ink: var(--text); --blue-wash: var(--soft); }
+.owner-bar, .owner-nav, .owner-heading, .owner-filters, .owner-person summary { display: flex; align-items: center; gap: 10px; }
+.owner-bar, .owner-heading { justify-content: space-between; flex-wrap: wrap; }
+.owner-bar { min-height: 54px; }
+.owner-bar a, .owner-nav > a, .owner-nav summary, .owner-overview a, .owner-overview button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: var(--hit); font-size: .875rem; color: var(--text);
+}
+.owner-bar .wordmark { font-size: 1.375rem; }
+.owner-nav { position: relative; gap: 2px; padding-block: 6px; margin-bottom: 20px; border-block: 1px solid var(--line); flex-wrap: wrap; }
+.owner-nav > a, .owner-nav summary { padding: 0 12px; border-radius: 999px; }
+.owner-nav > a.active, .owner-nav details[open] summary, .owner-filters [aria-pressed=true] { background: var(--soft); }
+.owner-nav .team-menu { margin: 0 0 0 auto; }
+.owner-nav .team-menu nav { position: absolute; z-index: 10; inset: 100% 0 auto auto; width: min(100%, 24rem); padding: 10px; background: var(--pane); border-radius: 14px; box-shadow: var(--shadow-float); }
+.owner-nav .team-menu nav svg { color: var(--muted); }
+.owner-heading time, .owner-person small, .owner-person p, .owner-pay p { font-size: .8125rem; color: var(--muted); }
+.content .owner-heading h1 { font-size: clamp(1.875rem, 6vw, 2.5rem); }
+.owner-heading h2 { font-size: 1.125rem; letter-spacing: -.025em; font-weight: 500; }
+.owner-counts { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); border-radius: 16px; background: var(--text); margin: 18px 0 8px; padding: 18px 4px; }
+.owner-counts a { align-items: flex-start; flex-direction: column; padding: 0 10px; color: #fff; font-size: .8125rem; line-height: 1.2; overflow-wrap: anywhere; }
+.owner-counts a + a { border-left: 1px solid rgb(255 255 255 / .22); }
+.owner-counts strong, .owner-pay strong { font-size: clamp(1.625rem, 5vw, 2rem); font-weight: 420; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.owner-columns { display: grid; gap: 24px; margin-top: 16px; }
+.owner-columns section { min-width: 0; }
+.owner-columns input { margin: 6px 0; width: 100%; background: var(--surface); border-radius: 12px; }
+.owner-columns button { border: 0; background: transparent; padding: 0; }
+.owner-filters { gap: 2px; flex-wrap: wrap; padding-block: 4px 10px; }
+.owner-filters button { padding-inline: 12px; border-radius: 999px; }
+.owner-person { border-top: 1px solid var(--line); font-size: .8125rem; }
+.owner-person summary { list-style: none; cursor: pointer; padding: 14px 0; min-height: 68px; }
+.owner-person summary::-webkit-details-marker { display: none; }
+.owner-person summary > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.owner-person summary > span:nth-child(2) { max-width: 42%; text-align: right; font-variant-numeric: tabular-nums; }
+.owner-person [data-working=true] { color: var(--ok); }
+.owner-person strong { display: block; font-size: 1rem; font-weight: 500; }
+.owner-person small { display: block; margin-top: 3px; }
+.owner-person[open] summary svg { transform: rotate(180deg); }
+.owner-person button { margin-right: 18px; }
+.owner-pay { background: var(--surface); padding: 16px; border-radius: 14px; margin: 6px 0 12px; }
+.owner-columns nav { display: grid; }
+.owner-columns nav a { border-bottom: 1px solid var(--line); }
+@media (min-width: 760px) {
+  .owner-columns { grid-template-columns: 2fr 1fr; gap: 40px; }
+  .owner-counts a { padding-inline: 24px; }
+}
+@media (max-width: 420px) {
+  .owner-counts { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px 0; }
+  .owner-counts a { padding-inline: 16px; }
+  .owner-counts a:nth-child(3) { border-left: 0; }
+  .owner-nav > a, .owner-nav summary, .owner-filters button { padding-inline: 8px; }
+}

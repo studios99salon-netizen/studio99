@@ -397,7 +397,7 @@ describe('admin', () => {
       date: string; present: { user: { email: string }; record: { id: number } }[]; absent: { email: string }[];
     };
     expect(day.present.map((p) => p.user.email)).toEqual(['staff@studio99.test']);
-    expect(day.absent.map((p) => p.email)).toEqual(['admin@studio99.test']);
+    expect(day.absent).toEqual([]); // The owner does not clock in.
 
     const photo = await call(`/api/admin/photo/${day.present[0].record.id}`, {}, admin);
     expect(photo.headers.get('Content-Type')).toBe('image/jpeg');
