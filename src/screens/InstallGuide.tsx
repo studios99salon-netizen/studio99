@@ -29,7 +29,7 @@ export default function InstallGuide({ onOwner }: { onOwner?: () => void }) {
     {device && <p className="install-device">Steps for {device}</p>}
     <ol>
       {steps.map((step) => <li key={step.title}>
-        <Icon name={step.icon} size={26} />
+        <span className="install-icon" aria-hidden><Icon name={step.icon} size={22} /></span>
         <div><h2>{step.title}</h2><p>{step.hint}</p></div>
       </li>)}
     </ol>

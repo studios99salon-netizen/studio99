@@ -840,14 +840,19 @@ html:has(.workspace-tour[open]) { overflow: hidden; }
 /* As big as the width and height left by the answer allow, so the words take the room a picture would. */
 .blue-page :is(.signup-questions,.guide-body) h1 { font-size: clamp(2.5rem, min(24.5vw, 21svh - 73px * var(--text-zoom)) / var(--text-zoom), 7.5rem); line-height: .94; letter-spacing: -.05em; }
 /* How to install on an iPhone: the heading is smaller, so every step shows above Safari's bars. */
-/* The install page is a website, not the app: white, with the app's blue for its text. */
+/* The install page is a website, not the app: white, a blue heading, and a colour per step as in iPhone Settings. */
 :root[data-install], :root[data-install] body { background: #fff; }
-.install-guide { --ink: var(--blue); --muted: var(--blue); --fill: #eef2ff; color: var(--ink); }
+.install-guide { --fill: #f4f4f6; }
+.install-guide :is(h1,.wordmark) { color: var(--blue); }
 .install-guide h1 { margin-top: 18px; line-height: .98; letter-spacing: -.045em; text-wrap: balance; font-size: clamp(2.25rem, 12vw / var(--text-zoom), 3.5rem); }
 .install-device { margin-top: 12px; color: var(--muted); font-size: .9375rem; }
 .install-guide ol { display: grid; gap: 8px; margin: auto 0 0; padding: 24px 0 0; list-style: none; }
 .install-guide li { display: flex; gap: 14px; padding: 14px 18px; border-radius: var(--r); background: var(--fill); }
-.install-guide li svg { flex: none; margin-top: 1px; }
+.install-icon { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: var(--step, var(--blue)); color: #fff; }
+.install-guide li:nth-child(2) { --step: #1c8a4b; }
+.install-guide li:nth-child(3) { --step: #d9540b; }
+.install-guide li:nth-child(4) { --step: #7a3fe0; }
+.install-guide li:nth-child(5) { --step: #d02f6b; }
 .install-guide h2 { font-size: 1.1875rem; line-height: 1.25; letter-spacing: -.02em; }
 .install-guide li p { margin-top: 3px; color: var(--muted); font-size: .9375rem; line-height: 1.35; }
 /* One step of first use. It fills what its header and buttons leave, so it slides in and out as one piece. */
