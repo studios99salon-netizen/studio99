@@ -1,16 +1,16 @@
 {
-  "version": "1.34",
-  "build": 35,
-  "published": "2026-12-25T03:07:37.563Z",
+  "version": "1.35",
+  "build": 36,
+  "published": "2026-12-25T04:28:31.979Z",
   "notes": [
-    "Team today opens with live staffing, requests and employee controls. Smoother navigation, light blue controls and better spacing for camera cutouts, compact phones and larger text."
+    "A brand new look with bigger text and calmer colours, a smooth new opening, and slide to clock in. Owners can see everyone's check-in and check-out times for the last 30 days."
   ],
   "minBuild": 0,
   "signer": "7c47d69a1ad711322feef797e4b0cbd630946fd8b0c4b60b745b965a26012969",
   "apk": {
-    "file": "studio99-1.34-35.apk",
-    "sha256": "7a7118f66d129d8efe4915608e1d0ff2b413e705cb33d3dd264fcf2e1e669f28",
-    "size": 23584118
+    "file": "studio99-1.35-36.apk",
+    "sha256": "8e8bccbcd7c5d0cf6f74862e8faf68c48748f7bc18853816fafc240b05736922",
+    "size": 23736115
   },
   "releases": [
     {
@@ -172,6 +172,14 @@
       "published": "2026-12-25T03:07:37.563Z",
       "notes": [
         "Team today opens with live staffing, requests and employee controls. Smoother navigation, light blue controls and better spacing for camera cutouts, compact phones and larger text."
+      ]
+    },
+    {
+      "version": "1.35",
+      "build": 36,
+      "published": "2026-12-25T04:28:31.979Z",
+      "notes": [
+        "A brand new look with bigger text and calmer colours, a smooth new opening, and slide to clock in. Owners can see everyone's check-in and check-out times for the last 30 days."
       ]
     }
   ]
