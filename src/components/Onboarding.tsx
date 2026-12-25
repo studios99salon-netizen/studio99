@@ -76,7 +76,7 @@ export default function Onboarding({ surface, onDone, demoUser, onExit }: {
   // Decided once, so the steps and their count don't shift as answers are saved.
   const [steps] = useState<Step[]>(() => [
     ...(consent.terms !== TERMS_VERSION || (team && consent.team !== TEAM_VERSION) ? ['terms' as const] : []),
-    ...(consent.face === null || consent.location === null ? ['choices' as const] : []),
+    ...(access !== 'admin' && (consent.face === null || consent.location === null) ? ['choices' as const] : []),
     ...(access === 'admin' ? ['contact' as const] : []),
   ]);
   const [index, setIndex] = useState(0);

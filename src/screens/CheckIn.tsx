@@ -14,6 +14,7 @@ import type { FaceCaptureResult } from '../components/LiveFaceCapture';
 import { loadFaceDetector, loadFaceLandmarker } from '../face';
 import { formatClock, formatDay, formatDuration, formatTime, todayLocal } from '../format';
 import UsualHours from '../components/UsualHours';
+import { Skeleton } from '../components/Skeleton';
 import TodayTimes from '../components/TodayTimes';
 import LiveClock from '../components/LiveClock';
 import PageHeader from '../components/PageHeader';
@@ -265,8 +266,11 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
     <div className="attendance-page">
       <PageHeader title="Attendance" action={demo ? <button data-android-back className="text-button" onClick={() => { clearDemo(); demo.endDemo(); }}>End demo</button> : <Link className="text-button" href={preview ? '/preview/history' : '/history'}>History</Link>} />
       {demo && <p className="demo-identity"><span>{demo.name}</span><span>{demo.start}–{demo.end}</span></p>}
-      {setup ? schedule : <>
-      <section className="clock-panel" data-state={today ? (finished ? 'done' : record ? 'in' : optedOut ? 'off' : 'out') : undefined} aria-busy={!today && !loadError}>
+      {!today ? !loadError && <div className="card dialog-form" role="status" aria-label="Loading attendance">
+        <Skeleton className="sk-line" style={{ width: '40%', height: 24 }} />
+        <Skeleton className="sk-line" style={{ width: '65%' }} />
+      </div> : setup ? schedule : <>
+      <section className="clock-panel" data-state={finished ? 'done' : record ? 'in' : optedOut ? 'off' : 'out'}>
         {record && !record.manual
           ? <ShiftBadge key={record.id + (finished ? '-out' : '-in')} id={record.id} finished={finished}
               sample={!!demo || preview} photo={receipt?.id === record.id && receipt.action === (finished ? 'out' : 'in') ? receipt.photo : undefined} />
@@ -274,15 +278,14 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
         <p className="clock-date">{dateLabel}</p>
         <LiveClock timeZone={timeZone} className="clock-now" />
         <p className="clock-caption">
-          {!today ? (loadError ? 'Attendance unavailable' : 'Checking attendance…')
-            : finished ? <>Shift complete<span className="muted">Clocked out at {formatTime(record!.checkedOutAt!, timeZone)} · {formatDuration(record!.workMinutes)} worked</span></>
+          {finished ? <>Shift complete<span className="muted">Clocked out at {formatTime(record!.checkedOutAt!, timeZone)} · {formatDuration(record!.workMinutes)} worked</span></>
             : record ? <>Clocked in at {formatTime(record.checkedInAt, timeZone)}<span className="muted">{record.siteName ?? 'Work location'} · clock out when you leave</span></>
             : optedOut && !record ? <>Clocking in from the app is off<span className="muted">You turned off {optedOutWhat} in Privacy, so your manager adds your attendance.</span></>
             : needsScan ? <>Set up face check<span className="muted">Turn your head and blink. This scan also clocks you {record ? 'out' : 'in'}.</span></>
             : <>Ready to clock in?<span className="muted">{hours ? 'Face the camera when you arrive at the salon.' : rules ? `Shift ${formatClock(rules.shiftStart)}–${formatClock(rules.shiftEnd)} · clock in at your work location` : 'Take a selfie at the salon to start your shift.'}</span></>}
         </p>
         {record && <DayStatusTags record={record} />}
-        {!today || finished ? null
+        {finished ? null
           : optedOut ? <Link className="link-arrow" href="/settings/privacy">Change in Privacy</Link>
           : <button className="btn primary block" onClick={start}><Icon name="camera" size={20} />{needsScan ? (record ? 'Save face and clock out' : 'Save face and clock in') : record ? 'Clock out' : 'Clock in'}</button>}
       </section>
@@ -290,7 +293,7 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
       </>}
       {!demo && !preview && accessOf(user) !== 'staff' && <Link className="shift-link" href="/admin/"><WorkspaceIcon name="user" />Team attendance<Icon name="chevron" size={18} /></Link>}
       {(error || loadError) && <div className="error" role="alert">{error || loadError?.message}{loadError && <button className="link" onClick={load}>Try again</button>}</div>}
-      {!setup && <>
+      {today && !setup && <>
         {!demo && record && (record.manual
           ? <SelfieReceipt title="Check-in added by your manager" detail={record.siteName ?? 'Work location'} />
           : <SelfieReceipt path={preview ? undefined : `/api/attendance/photo/${record.id}`} title="Check-in saved" detail={preview ? 'Sample attendance' : `${record.siteName ?? 'Work location'} · ${record.distanceM} m away`} />)}

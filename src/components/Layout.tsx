@@ -8,6 +8,7 @@ import { dockSlots, type DockSlot } from '../adaptive/dock-slots';
 import { DECELERATION, VelocityTracker, applyRubberBand, nearest, project, springFromResponse } from '../motion/physics';
 import { EASE } from '../motion/tokens';
 import { useMotionPreference } from '../motion/use-motion-preference';
+import { useTodayAttendance } from '../attendance-data';
 import { useInbox } from '../messages-data';
 import InstallHint from './InstallHint';
 import Icon from './Icon';
@@ -56,6 +57,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   useLayoutEffect(() => { setPressed(null); }, [pathname]);
   const activeIndex = pressed && pressed.from === pathname ? pressed.index : routeIndex;
   // A dot on Home tells people a message is waiting, whichever screen they are on.
+  useTodayAttendance(!prefix);
   const unread = useInbox(!prefix).data?.unread ?? 0;
   const hrefFor = (index: number) => !prefix && index === 0 ? '/?home' : `${prefix}${tabs[index].path}` || '/';
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { OWNER_APP_HOME } from '../landing';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import useSWR from 'swr';
@@ -109,7 +110,7 @@ function AppVersion({ preview }: { preview: boolean }) {
 
 export default function Settings({ preview = false }: { preview?: boolean }) {
   const { user: signedInUser, logout, updateProfile } = useAuth();
-  const { data, error, mutate } = useSWR<{ profile: { phone: string; branch: string | null } }, Error>(preview ? null : '/api/employee/profile');
+  const { data, error, mutate } = useSWR<{ profile: { phone: string; branch: string | null } }, Error>(preview || accessOf(signedInUser) === 'admin' ? null : '/api/employee/profile');
   const [editing, setEditing] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
   const [notice, setNotice] = useState('');
@@ -122,6 +123,22 @@ export default function Settings({ preview = false }: { preview?: boolean }) {
   const deviceCount = preview ? 3 : devices?.sessions.length;
   const branch = preview ? previewBranch : details ? details.branch ?? 'Not assigned' : '';
   const base = preview ? '/preview' : '';
+  if (access === 'admin') return <>
+    <PageHeader title="Owner account" backHref={OWNER_APP_HOME} />
+    <p>{user?.name}</p>
+    {notice && <p className="notice" role="status">{notice}</p>}
+    <div className="settings-list card">
+      <Link href="/settings/devices"><Icon name="phone" />Devices<Icon name="chevron" /></Link>
+      <button type="button" onClick={() => setChangingPassword(true)}><Icon name="lock" />Change password</button>
+      <AppVersion preview={false} />
+      <button className="danger" onClick={logout}><Icon name="logout" />Sign out</button>
+    </div>
+    {changingPassword && <ChangePassword onClose={() => setChangingPassword(false)} onDone={() => {
+      setChangingPassword(false);
+      setNotice('Password changed. Your other devices have been signed out.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }} />}
+  </>;
   return <>
     <PageHeader illustration="profile" title="Profile" />
     {preview && <p className="page-intro">Sample employee profile</p>}
@@ -150,9 +167,7 @@ export default function Settings({ preview = false }: { preview?: boolean }) {
     {access !== 'staff' && <>
       <p className="group-label">Team</p>
       <div className="settings-list card">
-        <Link href="/admin"><Icon name="user" size={20} /><span>{access === 'admin' ? 'Manage team' : 'My branch'}</span><Icon name="chevron" size={18} /></Link>
-        {access === 'admin' && <Link href="/admin/codes"><Icon name="badge" size={20} /><span>Employee codes</span><Icon name="chevron" size={18} /></Link>}
-        {access === 'admin' && <Link href="/admin/activity"><Icon name="shield" size={20} /><span>Activity log</span><Icon name="chevron" size={18} /></Link>}
+        <Link href="/admin"><Icon name="user" size={20} /><span>My branch</span><Icon name="chevron" size={18} /></Link>
       </div>
     </>}
     <p className="group-label">Account</p>
@@ -162,13 +177,7 @@ export default function Settings({ preview = false }: { preview?: boolean }) {
       <div className="setting-row"><Icon name="badge" size={20} /><span>Role</span><span className="setting-value">{ROLE[access]}</span></div>
       <Link href={`${base}/settings/devices`}><Icon name="phone" size={20} /><span>Devices</span>
         {!!deviceCount && <span className="setting-value">{deviceCount} signed in</span>}<Icon name="chevron" size={18} /></Link>
-      {access === 'admin' && <button type="button" onClick={() => { setNotice(''); setChangingPassword(true); }}><Icon name="lock" size={20} /><span>Change password</span><Icon name="chevron" size={18} /></button>}
     </div>
-    {changingPassword && <ChangePassword onClose={() => setChangingPassword(false)} onDone={() => {
-      setChangingPassword(false);
-      setNotice('Password changed. Your other devices have been signed out.');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }} />}
     <p className="group-label">Guide</p>
     <div className="settings-list card">
       <Link href={`${base}/?tour`}><Icon name="help" size={20} /><span>Take the tour</span><span className="setting-value">1 minute</span><Icon name="chevron" size={18} /></Link>
