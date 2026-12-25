@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { dockSlots, type DockSlot } from '../adaptive/dock-slots';
 import { DECELERATION, VelocityTracker, applyRubberBand, nearest, project, springFromResponse } from '../motion/physics';
-import { EASE } from '../motion/tokens';
+import { useArrival } from '../motion/useArrival';
 import { useMotionPreference } from '../motion/use-motion-preference';
 import { useTodayAttendance } from '../attendance-data';
 import { useInbox } from '../messages-data';
@@ -38,17 +38,7 @@ function isActive(path: string, activePath: string) {
 export default function Layout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname().replace(/\/$/, '') || '/';
-  const content = useRef<HTMLElement>(null);
-  const previousPath = useRef(pathname);
-  useLayoutEffect(() => {
-    if (previousPath.current === pathname) return;
-    previousPath.current = pathname;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const arrival = content.current?.animate?.([{ opacity: 0.84 }, { opacity: 1 }], {
-      duration: 150, easing: EASE,
-    });
-    return () => arrival?.cancel();
-  }, [pathname]);
+  const content = useArrival(pathname);
   const prefix = pathname.startsWith('/preview') ? '/preview' : '';
   const activePath = pathname.replace(prefix, '') || '/';
   const routeIndex = tabs.findIndex((tab) => isActive(tab.path, activePath));
