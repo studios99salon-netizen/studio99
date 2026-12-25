@@ -3,8 +3,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ApiError, accessOf, api, type AttendanceRecord } from '../api';
-import { bestMatch, MIN_MATCH, MIN_REAL, MIN_LIVE, SCAN_POSES } from '../face-scan';
-import type { DemoProfile } from './Signup';
 import { useSWRConfig } from 'swr';
 import { HISTORY_KEY, useTodayAttendance, type AttendanceWeek } from '../attendance-data';
 import { useAuth } from '../auth';
@@ -14,7 +12,7 @@ import type { FaceCaptureResult } from '../components/LiveFaceCapture';
 import { loadFaceDetector, loadFaceLandmarker } from '../face';
 import { useClockFormat } from '../clock-format';
 import { iosMode } from '../phone-app';
-import { formatDuration, todayLocal } from '../format';
+import { formatDuration } from '../format';
 import ClockFace from '../components/ClockFace';
 import DayStatusTags from '../components/DayStatusTags';
 import Dialog from '../components/Dialog';
@@ -41,21 +39,10 @@ function geoErrorMessage(err: GeolocationPositionError): string {
   return 'Could not get your location. Make sure location (GPS) is turned on.';
 }
 
-/** The sandbox keeps its scan and times here while the person looks at other screens; a reload forgets them. */
-export interface DemoMemory { face: number[][]; record: AttendanceRecord | null }
-
-export default function CheckIn({ preview = false, demo }: { preview?: boolean; demo?: DemoProfile & { endDemo: () => void; memory?: DemoMemory } }) {
-  const memory = demo?.memory;
-  const demoFace = useRef<number[][]>(memory?.face ?? []);
-  const clearDemo = () => {
-    for (const pose of demoFace.current) pose.fill(0);
-    demoFace.current = [];
-  };
-  useEffect(() => { if (!memory) return clearDemo; }, [memory]);
-  const { data: liveToday, error: loadError, mutate: updateToday } = useTodayAttendance(!preview && !demo);
-  const [previewRecord, setPreviewRecord] = useState<AttendanceRecord | null>(memory?.record ?? null);
-  useEffect(() => { if (memory) Object.assign(memory, { face: demoFace.current, record: previewRecord }); }, [memory, previewRecord]);
-  const today = demo ? { date: previewRecord?.date ?? todayLocal(), record: previewRecord } : preview ? { date: '2026-01-26', record: previewRecord } : liveToday;
+export default function CheckIn({ preview = false }: { preview?: boolean }) {
+  const { data: liveToday, error: loadError, mutate: updateToday } = useTodayAttendance(!preview);
+  const [previewRecord, setPreviewRecord] = useState<AttendanceRecord | null>(null);
+  const today = preview ? { date: '2026-01-26', record: previewRecord } : liveToday;
   const { mutate: refreshCache } = useSWRConfig();
   const load = () => { void updateToday(); };
   // Replace the cached punch immediately, then reconcile the salon date after midnight.
@@ -115,9 +102,9 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
   const { user } = useAuth();
   const optedOut = !preview && (user?.consent?.face === false || user?.consent?.location === false);
   const optedOutWhat = user?.consent?.face === false ? (user?.consent?.location === false ? 'face check and location' : 'face check') : 'location';
-  const basic = !!demo || (!preview && liveToday?.faceCheck === 'basic');
+  const basic = !preview && liveToday?.faceCheck === 'basic';
   // Basic mode: each employee scans their own face once before their first clock-in.
-  const needsScan = demo ? !previewRecord : basic && liveToday?.faceEnrolled === false;
+  const needsScan = basic && liveToday?.faceEnrolled === false;
   const dayOpen = !!today && !today.record?.checkedOutAt;
   // Basic mode: load the face models while this screen sits idle, so they never compete with the live camera prompts.
   useEffect(() => {
@@ -177,21 +164,6 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
     const showSaved = (id: number) => setReceipt({ id, action: capture.action, photo: blob });
     stopWatching();
     try {
-      // A demo has no session. Keep only its reference vectors and times until the screen closes.
-      if (demo) {
-        if (!live || !(live.live >= MIN_LIVE && live.real >= MIN_REAL) || !live.embeddings.length) throw new Error('Try the face check again in good light.');
-        const at = Date.now();
-        if (capture.action === 'in') {
-          if (live.embeddings.length !== SCAN_POSES.length) throw new Error('Finish the face scan to clock in.');
-          demoFace.current = live.embeddings;
-          setPreviewRecord({ id: -1, date: todayLocal(), checkedInAt: at, siteId: 0, siteName: 'Demo', distanceM: 0, accuracyM: location.accuracy, faceScore, checkedOutAt: null, workMinutes: null });
-        } else {
-          if (!(bestMatch(live.embeddings[0], demoFace.current) >= MIN_MATCH)) throw new Error('This face does not match your first scan. Please try again.');
-          setPreviewRecord({ ...capture.record, checkedOutAt: at, workMinutes: Math.max(0, Math.round((at - capture.record.checkedInAt) / 60000)) });
-        }
-        showSaved(-1);
-        return;
-      }
       if (preview) {
         if (capture.action === 'in') {
           setPreviewRecord({ id: -4, date: '2026-01-26', checkedInAt: Date.parse('2026-01-26T09:00:00+05:30'), siteId: 0, siteName: 'Studio99', distanceM: 12, accuracyM: 8, faceScore, checkedOutAt: null, workMinutes: null });
@@ -229,7 +201,7 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
       showSaved(record.id);
     } catch (e) {
       const err = e as ApiError;
-      if (!demo && (err.status === 409 || err.status === 0)) load();
+      if (err.status === 409 || err.status === 0) load();
       setError(enrolled ? 'Face saved. ' + err.message : err.message);
     } finally {
       finishCapture();
@@ -250,7 +222,7 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
   }} />;
   const shift = hours ?? (rules && { start: rules.shiftStart, end: rules.shiftEnd });
   const saved = receipt && record?.id === receipt.id ? receipt : null;
-  const photoPath = (query = '') => preview || demo || record?.manual ? undefined : `/api/attendance/photo/${record!.id}${query}`;
+  const photoPath = (query = '') => preview || record?.manual ? undefined : `/api/attendance/photo/${record!.id}${query}`;
   // One sentence for where the day stands, with a small note beside it.
   const [headline, note] = finished ? ['Done for today', <>{formatDuration(record!.workMinutes)}<br />worked</>]
     : record ? [`On shift since ${time(record.checkedInAt, timeZone)}`, null]
@@ -262,15 +234,14 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
     <div className="attendance-page">
       <h1 className="sr-only">Attendance</h1>
       <div className="top-row">
-        {demo && !memory ? <span className="muted">{demo.name}<br />{clock(demo.start)}–{clock(demo.end)}</span>
-          : <Link className="icon-button" href={preview || memory ? '/preview/history' : '/history'} aria-label="Shift history"><Icon name="history" size={24} /></Link>}
-        {demo ? <button data-android-back className="text-button" onClick={() => { clearDemo(); demo.endDemo(); }}>{memory ? 'Start again' : 'End demo'}</button>
-          : <PillSwitch small label="Clock format" options={[{ value: '12', label: '12h' }, { value: '24', label: '24h' }]} value={hour12 ? '12' : '24'} onChange={(value) => setHour12(value === '12')} />}
+        <Link className="icon-button" href={preview ? '/preview/history' : '/history'} aria-label="Shift history"><Icon name="history" size={24} /></Link>
+        <PillSwitch small label="Clock format" options={[{ value: '12', label: '12h' }, { value: '24', label: '24h' }]} value={hour12 ? '12' : '24'} onChange={(value) => setHour12(value === '12')} />
       </div>
       {setup ? schedule : <>
         <ClockFace timeZone={timeZone} hour12={hour12} date={preview ? { weekday: 'Mon', day: '26 Jan' } : undefined} />
         {!today ? !loadError && <div className="clock-line" role="status" aria-label="Loading attendance"><Skeleton style={{ width: '80%', height: 72 }} /></div> : <>
           <div className="clock-line"><h2>{headline}</h2>{note && <p>{note}</p>}</div>
+          {liveToday?.test && <p className="clock-note">Test account. Nothing here counts as real attendance.</p>}
           {optedOut && !record && <p className="clock-note">You turned off {optedOutWhat} in Privacy, so your manager adds your attendance.</p>}
           {!finished && !optedOut && <SlideToConfirm key={record ? 'out' : 'in'} icon="camera" engaged={!!capture || busy} onConfirm={start}
             label={needsScan ? `Slide to scan and clock ${record ? 'out' : 'in'}` : `Slide to clock ${record ? 'out' : 'in'}`} />}
@@ -282,16 +253,14 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
       {today && record && <>
         <div className="punches">
           <Punch kind="In" time={time(record.checkedInAt, timeZone)} path={photoPath()} photo={receipt?.action === 'in' ? receipt.photo : undefined} justSaved={saved?.action === 'in'}
-            note={preview ? 'Sample attendance' : demo ? 'Demo attendance' : record.manual ? 'Added by your manager' : [record.siteName, `${record.distanceM} m away`].filter(Boolean).join(', ')} />
+            note={preview ? 'Sample attendance' : record.manual ? 'Added by your manager' : [record.siteName, `${record.distanceM} m away`].filter(Boolean).join(', ')} />
           {record.checkedOutAt && <Punch kind="Out" time={time(record.checkedOutAt, timeZone)} path={record.hasCheckoutPhoto ? photoPath('?kind=checkout') : undefined}
             photo={receipt?.action === 'out' ? receipt.photo : undefined} justSaved={saved?.action === 'out'} />}
         </div>
         <DayStatusTags record={record} />
       </>}
       {today && !setup && schedule}
-      {memory && <p className="demo-note muted small">Real camera and location, checked on this phone only. It works away from the salon.</p>}
-      {demo && !memory && <p className="demo-note muted small">Demo only. Face and GPS checks run on this phone without a branch boundary. End demo to erase your scan and times.</p>}
-      {!demo && !preview && accessOf(user) !== 'staff' && <Link className="btn team-link" href="/admin/">Team attendance<Icon name="chevron" size={18} /></Link>}
+      {!preview && accessOf(user) !== 'staff' && <Link className="btn team-link" href="/admin/">Team attendance<Icon name="chevron" size={18} /></Link>}
       {capture && <Dialog label={capture.enroll ? 'Face scan' : capture.action === 'out' ? 'Face check to clock out' : 'Face check to clock in'} className="camera-dialog" onClose={cancel} dismissible={!busy}>
         {basic
           ? <LiveFaceCapture purpose={capture.enroll ? 'enroll' : capture.action} location={location} busy={busy} onCapture={(result) => void submit(result.photo, result.faceScore, undefined, result)} onCancel={cancel} />

@@ -2,9 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import dynamic from 'next/dynamic';
-import Signup, { type CodeSetup, type DemoProfile } from './Signup';
-import Onboarding from '../components/Onboarding';
+import Signup, { type CodeSetup } from './Signup';
 import { ApiError, api, setToken, type User } from '../api';
 import { finishEmployeeTour } from '../employee-tour';
 import { move } from '../move';
@@ -17,9 +15,7 @@ import { useClockFormat } from '../clock-format';
 import SessionLoading from '../components/SessionLoading';
 import Wordmark from '../components/Wordmark';
 import { goTo, landingFor } from '../landing';
-import { iosMode, isSandboxSite } from '../phone-app';
-
-const DemoAttendance = dynamic(() => import('./CheckIn'), { ssr: false });
+import { iosMode } from '../phone-app';
 
 /**
  * The one sign-in page. Employees and branch managers type their code, and a code used for the first time asks for a
@@ -30,29 +26,25 @@ export default function Login() {
   const { user, loading, login, applyUser } = useAuth();
   const router = useRouter();
   const { hour12 } = useClockFormat();
-  const [signup, setSignup] = useState<CodeSetup | 'demo' | null>(null);
+  const [signup, setSignup] = useState<CodeSetup | null>(null);
   // In an iPhone's browser only owners get here, past the install guide (AppGate). A code typed there would be wasted.
   const [ownerOnly] = useState(() => iosMode() === 'browser');
   // The iPhone app is for employees. The owner uses the Android app or the dashboard.
   const [employeeOnly] = useState(() => iosMode() === 'app');
   const [owner, setOwner] = useState(ownerOnly);
   const [code, setCode] = useState('');
-  // A demo or a half-filled profile exists in memory only. A background update must wait until the user exits.
+  // A half-filled profile exists in memory only. A background update must wait until the user exits.
   useEffect(() => {
     if (!signup) return;
     document.documentElement.setAttribute('data-signup', '');
     return () => document.documentElement.removeAttribute('data-signup');
   }, [signup]);
-  const [profile, setProfile] = useState<DemoProfile | null>(null);
-  const [allowed, setAllowed] = useState<boolean | null>(null);
-  const endDemo = () => move('lower', () => {
-    setProfile(null);
-    setAllowed(null);
+  const leaveSignup = () => move('lower', () => {
     setSignup(null);
     setCode('');
     window.scrollTo(0, 0);
   });
-  useEffect(() => { window.scrollTo(0, 0); }, [signup, owner, profile, allowed]);
+  useEffect(() => { window.scrollTo(0, 0); }, [signup, owner]);
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -92,22 +84,13 @@ export default function Login() {
 
   // Someone already signed in is on their way to their own page: never show them the form.
   if (loading || user) return <SessionLoading />;
-  if (profile) {
-    if (allowed === null) return <Onboarding surface="app" demoUser={{ id: 0, role: 'staff', name: profile.name, email: '' }} onDone={setAllowed} onExit={endDemo} />;
-    if (!allowed) return <main className="content"><div className="card dialog-form">
-      <h2>Face check is off</h2><p>Allow both face check and location to try clocking in.</p>
-      <button data-android-back className="btn primary" onClick={() => setAllowed(null)}>Review choices</button>
-      <button className="text-button" onClick={endDemo}>End demo</button>
-    </div></main>;
-    return <main className="content demo-content"><DemoAttendance demo={{ ...profile, endDemo }} /></main>;
-  }
   return <main className={signup ? 'sign-in blue-page' : 'sign-in'}>
     <div className="sign-in-top"><Wordmark />
       {!signup && !ownerOnly && !employeeOnly && (owner
         ? <button data-android-back className="icon-button" type="button" disabled={busy} onClick={() => { setPassword(''); setError(null); setOwner(false); }} aria-label="Back to employee sign in"><Icon name="arrow" size={22} /></button>
         : <button className="text-button" type="button" disabled={busy} onClick={() => { setError(null); setOwner(true); }}>Owner sign in</button>)}
     </div>
-    {signup ? <Signup setup={signup === 'demo' ? undefined : signup} onBack={endDemo} onDemo={signup === 'demo' ? (next) => move('forward', () => setProfile(next)) : undefined} />
+    {signup ? <Signup setup={signup} onBack={leaveSignup} />
       : <>
         <div className="sign-in-clock"><ClockFace hour12={hour12} /></div>
         {owner ? <section className="sign-in-form" key="owner">
@@ -135,8 +118,6 @@ export default function Login() {
           </form>
           <div className="sign-in-foot">
             <p className="small muted">The salon owner gives you your code. It works once.</p>
-            <button className="link" type="button" disabled={busy} onClick={() => { setError(null); move('rise', () => setSignup('demo')); }}>Try the demo</button>
-            {employeeOnly && isSandboxSite() && <a className="link" href="/preview/">Open the sandbox</a>}
           </div>
         </section>}
       </>}

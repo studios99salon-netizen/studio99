@@ -9,7 +9,6 @@ import { useBlueScreen } from '../blue-screen';
 import { AGE_RANGE, GENDERS } from '../employee-details';
 import Icon from '../components/Icon';
 
-export type DemoProfile = { name: string; start: string; end: string };
 export type CodeSetup = { code: string; name: string; branch: string | null };
 
 const questions = [
@@ -19,11 +18,11 @@ const questions = [
   'When do you usually work?',
 ];
 
-export default function Signup({ setup, onBack, onDemo }: { setup?: CodeSetup; onBack: () => void; onDemo?: (profile: DemoProfile) => void }) {
+export default function Signup({ setup, onBack }: { setup: CodeSetup; onBack: () => void }) {
   useBlueScreen();
   const { applyUser } = useAuth();
   const [step, setStep] = useState(0);
-  const [name, setName] = useState(setup?.name ?? '');
+  const [name, setName] = useState(setup.name);
   const [age, setAge] = useState('');
   const [gender, setGender] = useState('');
   const [start, setStart] = useState('10:00');
@@ -48,11 +47,10 @@ export default function Signup({ setup, onBack, onDemo }: { setup?: CodeSetup; o
     if (!last) return move('forward', () => setStep(step + 1));
     if (start === end) return setError('Choose different clock-in and clock-out times.');
     const profile = { name: name.trim(), start, end };
-    if (onDemo) return onDemo(profile);
     setBusy(true);
     try {
       const result = await api<{ token: string; user: User }>('/api/signup/register', {
-        method: 'POST', body: JSON.stringify({ ...profile, code: setup?.code, gender, age: Number(age) }),
+        method: 'POST', body: JSON.stringify({ ...profile, code: setup.code, gender, age: Number(age) }),
       });
       setToken(result.token);
       startEmployeeTour(result.user.id);
@@ -69,7 +67,7 @@ export default function Signup({ setup, onBack, onDemo }: { setup?: CodeSetup; o
         setError('');
         if (step) move('back', () => setStep(step - 1)); else onBack();
       }}><Icon name="arrow" size={22} /></button>
-      <span>{onDemo ? 'Demo' : 'Your profile'} · {step + 1} of {questions.length}</span>
+      <span>Your profile · {step + 1} of {questions.length}</span>
     </div>
     <div className="step-body">
     <h1 id="profile-question" key={step} ref={heading} tabIndex={-1}>{questions[step]}</h1>
@@ -86,10 +84,10 @@ export default function Signup({ setup, onBack, onDemo }: { setup?: CodeSetup; o
         <label>Clock in<input type="time" name="start" required value={start} onChange={e => setStart(e.target.value)} /></label>
         <label>Clock out<input type="time" name="end" required value={end} onChange={e => setEnd(e.target.value)} /></label>
       </div>}
-      {error ? <p className="error" role="alert">{error}</p> : <p className="muted small">{onDemo ? 'Demo only. Your details won’t be saved.' : step === 0
+      {error ? <p className="error" role="alert">{error}</p> : <p className="muted small">{step === 0
         ? 'Your name, age and gender go in your employee profile and a separate onboarding record.'
         : last ? 'These are your usual hours. Clock in on Attendance when you start work.' : null}</p>}
-      <button className="btn primary big" disabled={busy}>{busy ? 'Saving…' : !last ? 'Next' : onDemo ? 'Start demo' : 'Save and start'}</button>
+      <button className="btn primary big" disabled={busy}>{busy ? 'Saving…' : !last ? 'Next' : 'Save and start'}</button>
     </form>
     </div>
   </section>;

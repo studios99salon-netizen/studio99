@@ -16,6 +16,7 @@ import { consumeLiveness, startLiveness, submitLivenessStep } from './liveness';
 import { byId, database, type Database } from './db';
 import { DEMO_DATABASE } from './demo';
 import { BatchAborted, isDuplicate } from './mongo';
+import { isTest } from './test-code';
 import type { AppEnv } from './types';
 
 export const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
@@ -82,7 +83,11 @@ export function idParam(raw: string | undefined): number {
 
 interface SiteRow { id: number; name: string; lat: number; lng: number; radius_m: number }
 
-const loadSites = async (db: Database): Promise<SiteRow[]> => db.sites.find({});
+/** Every branch. With the test code the branch is wherever the phone is, so the app can be tried from anywhere. */
+async function loadSites(env: Env, db: Database, { lat, lng }: { lat: number; lng: number }): Promise<SiteRow[]> {
+  const sites = await db.sites.find({});
+  return isTest(env) ? sites.map((s) => ({ ...s, lat, lng })) : sites;
+}
 
 /** Adds `site_name` to attendance records (what the old LEFT JOIN sites did). */
 export async function withSiteNames<T extends AttendanceRow>(db: Database, rows: T[]): Promise<(T & { site_name: string | null })[]> {
@@ -162,6 +167,7 @@ attendance.get('/today', async (c) => {
     date, timezone: policy.timezone, record: row ? presentRecord(row, policy, now) : null, rules: policy.rules,
     usualHours: user.usualHours ?? null,
     faceCheck: basicFaceCheck(c.env) ? 'basic' : 'verified', faceEnrolled: !!face,
+    ...(isTest(c.env) && { test: true }),
   });
 });
 
@@ -306,7 +312,7 @@ attendance.post('/check-in', requireConsent('face', 'location'), sensitiveRateLi
       ]);
       return { policy, date, existing, open };
     }),
-    loadSites(db),
+    loadSites(c.env, db, upload),
   ]);
   const site = matchSite(sites, lat, lng, 'check in');
   // Checked before the upload so a repeat tap never writes an orphan photo.
@@ -347,7 +353,7 @@ attendance.post('/check-out', requireConsent('face', 'location'), sensitiveRateL
 
   const now = Math.floor(Date.now() / 1000);
   const policy = await getPolicy(c.env);
-  const [row, sites] = await Promise.all([openShift(db, user.id, policy, now), loadSites(db)]);
+  const [row, sites] = await Promise.all([openShift(db, user.id, policy, now), loadSites(c.env, db, upload)]);
   if (!row) {
     const today = await db.attendance.findOne({ user_id: user.id, date: shiftDate(new Date(now * 1000), policy.rules, policy.timezone) });
     if (today?.checked_out_at) throw new HTTPException(409, { message: 'You have already clocked out today' });

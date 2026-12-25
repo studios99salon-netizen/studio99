@@ -6,6 +6,7 @@ import { database, presentConsent, type DevicePlatform, type SessionDoc, type Us
 import { bearer, DEMO_DATABASE, DEMO_EMAIL, DEMO_TOKEN_PREFIX, isDemoToken } from './demo';
 import { hashPassword, newSessionToken, sha256Hex, verifyPassword } from './crypto';
 import { audit } from './audit';
+import { isTest, TEST_TOKEN_PREFIX } from './test-code';
 import { closedMessage, getControl, latestAndroid } from './app-state';
 import { setWriteContext } from './mongo';
 import { jsonBody, sensitiveRateLimit } from './protect';
@@ -64,7 +65,7 @@ export function loginIdentifier(body: { login?: unknown; email?: unknown } | nul
 }
 
 export async function createSession(c: Context<AppEnv>, userId: number, demo = false) {
-  const token = (demo ? DEMO_TOKEN_PREFIX : '') + newSessionToken();
+  const token = (demo ? DEMO_TOKEN_PREFIX : isTest(c.env) ? TEST_TOKEN_PREFIX : '') + newSessionToken();
   const tokenHash = await sha256Hex(token);
   const session = database(c.env).sessions.insertOne({
     _id: tokenHash, user_id: userId, expires_at: now() + (demo ? 1 : SESSION_DAYS) * 86_400,

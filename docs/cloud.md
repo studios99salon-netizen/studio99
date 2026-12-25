@@ -32,6 +32,7 @@ Set these under Settings → Secrets and variables → Actions:
 | --- | --- | --- |
 | `CLOUDFLARE_API_TOKEN` | deploy, Android release | A Cloudflare API token on the studios99salon account (`6f5e8931…bdfa`). Create it from the **Edit Cloudflare Workers** template and add **Workers R2 Storage: Edit**. |
 | `ANDROID_KEYSTORE_BASE64` | Android release | `android/signing/studio99.keystore`, base64-encoded. Every release must be signed with this key, or installed phones can never update. |
+| `TEST_CODE` | deploy | The owner's five-digit test code ([worker/test-code.ts](../worker/test-code.ts)). It must start with 0. Change it here and deploy again to stop the old one. |
 | `MONGODB_URI_TEST` | Manual Atlas workflow only | A `mongodb://` connection string for a database user that can only read and write `studio99_test` and `studio99_dev`. |
 
 From the studio's Mac, after `gh auth login`:

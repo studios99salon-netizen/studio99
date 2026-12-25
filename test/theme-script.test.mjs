@@ -44,18 +44,11 @@ test('the iPhone address opens on an iPhone only', () => {
   const android = { userAgent: 'Mozilla/5.0 (Linux; Android 16; RMX3151)', platform: 'Linux armv8l', maxTouchPoints: 5 };
   for (const device of [mac, ipad, android, { ...android, pathname: '/preview/' }]) {
     const marks = at(device);
-    assert.ok('data-wrong-device' in marks && 'data-install' in marks && !('data-native' in marks) && !('data-sandbox' in marks));
+    assert.ok('data-wrong-device' in marks && 'data-install' in marks && !('data-native' in marks));
     assert.ok(!('data-wrong-device' in at(device, 'dashboard.salon99.studio')) && !('data-wrong-device' in at(device, 'iphone.localhost')));
   }
   // An iPhone set to ask for desktop sites.
   assert.ok(!('data-wrong-device' in at({ ...ipad, window: { screen: { width: 393, height: 852 } } })));
-});
-
-test('the sandbox opens on the iPhone address only', () => {
-  const at = (hostname) => mark({ hostname, pathname: '/preview/tasks/', userAgent: IPHONE, standalone: false });
-  const sandbox = at('iphone.salon99.studio');
-  assert.ok('data-sandbox' in sandbox && !('data-install' in sandbox));
-  assert.ok(!('data-sandbox' in at('dashboard.salon99.studio')));
 });
 
 test('an iPad that calls itself a Mac is still an iPad, and a Mac is not', () => {

@@ -7,7 +7,7 @@ import { distrustGpu, landmarkerInfo, loadFaceLandmarker } from '../face';
 import { analyzeFace, loadFaceEngine, readFace, type FaceReading } from '../face-engine';
 import { faceSimilarity, MIN_LIVE, MIN_POSE_MATCH, MIN_REAL } from '../face-scan';
 import type { GeoFix } from './CameraCapture';
-import { iosMode, isSandboxSite } from '../phone-app';
+import { iosMode } from '../phone-app';
 import AttendanceAnimation from './AttendanceAnimation';
 import Icon from './Icon';
 
@@ -120,10 +120,6 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
   /** Clockwise degrees that bring the camera picture upright. Zero except on iPhones that deliver it sideways. */
   const turn = useRef(0);
   const [preview, setPreview] = useState<React.CSSProperties>();
-  // Temporary, sandbox only: what the phone sees, so a screenshot explains a failed scan. Nothing is sent.
-  const [sandbox] = useState(isSandboxSite);
-  const [details, setDetails] = useState('');
-  const problem = useRef('');
 
   /** Runs the tracker on a downscaled copy of the current frame. */
   const track = (detector: FaceLandmarker, video: HTMLVideoElement, t: number) => {
@@ -197,10 +193,6 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
         }
         const canvas = trackCanvas.current!;
         const face = count === 1 ? readFace(result, 0, canvas.height / canvas.width) : null;
-        if (sandbox) {
-          setDetails([landmarkerInfo.delegate, `${video.videoWidth}×${video.videoHeight}`, `faces ${count}`,
-            face && `size ${face.size.toFixed(2)} tilt ${Math.round(face.tilt)}°`, turn.current && `turned ${turn.current}°`, problem.current].filter(Boolean).join(' · '));
-        }
         sideways = iosMode() && face && Math.abs(face.tilt) > SIDEWAYS_DEG ? sideways + 1 : 0;
         // No prompt can succeed on a sideways picture, so the scan waits until it is upright.
         if (sideways && sideways < SIDEWAYS_LOOKS) return setFaceOk(false);
@@ -261,7 +253,7 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
     // The first face match on an iPhone stops the page for seconds while Safari prepares the models. In the middle of the
     // prompts that looks stuck and can lose the face, so there it runs after the last prompt.
     const matchAtEnd = !!iosMode();
-    let engineError = '';
+    let engineFailed = false;
     const results: Partial<Record<Step, () => ReturnType<typeof analyzeFace>>> = {};
     let photoReady: Promise<Blob | null> | undefined;
     let baseYaw = 0;
@@ -356,7 +348,7 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
             const frame = grab(video);
             const front = step === photoStep;
             if (front) photoReady = new Promise((resolve) => frame.toBlob(resolve, 'image/jpeg', 0.85));
-            const match = () => analyzeFace(frame, front, token).catch((err) => { engineError = String(err).slice(0, 120); return []; });
+            const match = () => analyzeFace(frame, front, token).catch(() => { engineFailed = true; return []; });
             const early = matchAtEnd ? null : match();
             results[step] = early ? () => early : match;
           }
@@ -374,7 +366,7 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
         if (token.cancel) return;
         const faces = await results[step]!();
         if (token.cancel) return;
-        if (engineError) { problem.current = engineError; fail(faceCheckFailedMessage()); }
+        if (engineFailed) fail(faceCheckFailedMessage());
         if (faces.length !== 1 || faces[0].embedding?.length !== 1024) fail('Hold still for a moment at each prompt. Please start again.');
         const embedding = faces[0].embedding!;
         // Every kept frame must be the same person, so nobody can swap in a photo partway through.
@@ -385,7 +377,6 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
         if (step === photoStep) finalFace = { real: faces[0].real ?? 0, live: faces[0].live ?? 0, score: faces[0].boxScore ?? faces[0].score };
       }
       if (debug) console.debug('[face]', JSON.stringify({ final: finalFace }));
-      problem.current = `real ${finalFace!.real.toFixed(2)} live ${finalFace!.live.toFixed(2)}`;
       const { real, live, score } = finalFace!;
       if (real < MIN_REAL || live < MIN_LIVE) {
         fail('The camera could not confirm a live face. Hold the phone yourself in good light, with nothing covering your face, and try again.');
@@ -456,7 +447,6 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
         </div>
         {roughLocation && <p className="error" role="alert">Your iPhone is sharing only a rough location. In Settings → Privacy &amp; Security → Location Services → Safari Websites, turn on Precise Location.</p>}
         {retry && <p className="error" role="alert">{retry}</p>}
-        {sandbox && details && <p className="muted small">{details}</p>}
         {retry && !running && !busy && <button className="btn primary" disabled={!ready} onClick={() => void begin()}>Try again</button>}
       </div>
     </div>
