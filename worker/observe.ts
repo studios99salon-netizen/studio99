@@ -4,6 +4,7 @@ import { deliverShifts } from './shift-archive';
 import { createMiddleware } from 'hono/factory';
 import { retryRegistrations } from './onboarding-record';
 import { nightlyBackup } from './backup';
+import { signOutSharers } from './codes';
 import { database } from './db';
 import { getPolicy } from './settings';
 import { IDEMPOTENCY_TTL_S } from './idempotency';
@@ -53,6 +54,7 @@ async function cleanUp(env: Env) {
   const now = Math.floor(Date.now() / 1000);
   const { rules } = await getPolicy(env);
   const db = database(env);
+  const sharedCodeSessions = await signOutSharers(env);
   const [sessions, failures, keys, , , missed] = await db.batch([
     db.sessions.deleteMany({ expires_at: { $lt: now } }),
     db.login_failures.deleteMany({ at: { $lt: now - 86_400 } }),
@@ -61,7 +63,7 @@ async function cleanUp(env: Env) {
     db.attendance_liveness.deleteMany({ expires_at: { $lte: Date.now() } }),
     db.attendance.count({ checked_out_at: null, checked_in_at: { $lt: now - rules.maxOpenHours * 3600 } }),
   ]);
-  return { expiredSessions: sessions.changes, oldLoginFailures: failures.changes, oldRetryKeys: keys.changes, missedCheckouts: missed };
+  return { expiredSessions: sessions.changes, oldLoginFailures: failures.changes, oldRetryKeys: keys.changes, missedCheckouts: missed, sharedCodeSessions };
 }
 
 /**

@@ -85,7 +85,8 @@ export interface IdempotencyDoc {
   body: string | null; created_at: number;
 }
 export interface InviteDoc { [k: string]: unknown; _id: string /* email */; email: string; code_hash: string; site_id: number | null; expires_at: number }
-/** An employee's five-digit sign-in code (worker/codes.ts). `user_id` is set once somebody uses it. */
+/** An employee's five-digit sign-in code (worker/codes.ts). `user_id` is set once somebody uses it.
+ *  `sign_ins` is 0 until the code is used, and a used code never works again (codes from before this rule can be above 1). */
 export interface CodeDoc {
   [k: string]: unknown;
   _id: number; code: string; label: string; site_id: number | null; user_id: number | null; created_at: number; created_by: number;

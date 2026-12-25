@@ -128,7 +128,7 @@ export default function Login() {
             <button className="btn primary big" disabled={busy || code.length !== CODE_LENGTH}>{busy ? 'Checking…' : 'Continue'}</button>
           </form>
           <div className="sign-in-foot">
-            <p className="small muted">The salon owner gives you your code.</p>
+            <p className="small muted">The salon owner gives you your code. It works once.</p>
             <button className="link" type="button" disabled={busy} onClick={() => { setError(null); setSignup('demo'); }}>Try the demo</button>
           </div>
         </section>}

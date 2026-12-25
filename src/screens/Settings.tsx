@@ -112,6 +112,7 @@ export default function Settings({ preview = false }: { preview?: boolean }) {
   const { data, error, mutate } = useSWR<{ profile: { phone: string; branch: string | null } }, Error>(preview || accessOf(signedInUser) === 'admin' ? null : '/api/employee/profile');
   const [editing, setEditing] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [notice, setNotice] = useState('');
   const user = preview ? previewUser : signedInUser;
   const access = preview ? 'staff' : accessOf(user);
@@ -124,7 +125,7 @@ export default function Settings({ preview = false }: { preview?: boolean }) {
   const base = preview ? '/preview' : '';
   const signOut = <div className="settings-list">{preview
     ? <Link href="/login" className="danger"><Icon name="logout" size={20} /><span>Go to sign in</span></Link>
-    : <button onClick={logout} className="danger"><Icon name="logout" size={20} /><span>Sign out</span></button>}</div>;
+    : <button type="button" onClick={() => { if (access === 'admin') void logout(); else setLeaving(true); }} className="danger"><Icon name="logout" size={20} /><span>Sign out</span></button>}</div>;
   const devicesRow = <Link href={`${base}/settings/devices`}><Icon name="phone" size={20} /><span>Devices</span>
     {!!deviceCount && <span className="setting-value">{deviceCount} signed in</span>}<Icon name="chevron" size={18} /></Link>;
   const name = <div className="profile-name"><h1>{user?.name}</h1>
@@ -174,5 +175,11 @@ export default function Settings({ preview = false }: { preview?: boolean }) {
       <AppVersion preview={preview} />
     </div>
     {signOut}
+    {/* A code works once (worker/codes.ts), so a stray tap here would lock them out until the owner makes a new one. */}
+    {leaving && <Dialog label="Sign out" onClose={() => setLeaving(false)}><div className="dialog-form">
+      <div className="section-heading"><h2>Sign out?</h2><button type="button" className="icon-button" onClick={() => setLeaving(false)} aria-label="Close"><Icon name="close" /></button></div>
+      <p className="muted">Your code has been used, so you’ll need a new one from the owner to sign in again.</p>
+      <button type="button" className="btn danger" onClick={() => void logout()}>Sign out</button>
+    </div></Dialog>}
   </>;
 }

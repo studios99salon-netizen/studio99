@@ -6,7 +6,7 @@ import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import { admin } from './admin';
 import { attendance } from './attendance';
-import { codesAdmin, signup } from './codes';
+import { codesAdmin, signOutSharers, signup } from './codes';
 import { auth, loginIdentifier } from './auth';
 import { compensation, compensationAdmin } from './compensation';
 import { consent, consentAdmin } from './consent';
@@ -61,6 +61,21 @@ app.use('*', async (c, next) => {
   throw new HTTPException(403, { message: 'The client demo is read-only.' });
 });
 app.use('*', appGate);
+// The first request after a deploy (its own health check) signs out anyone still sharing a code.
+let sharersChecked = false;
+app.use('*', async (c, next) => {
+  if (!sharersChecked && c.env.MONGODB_DB !== DEMO_DATABASE) {
+    sharersChecked = true;
+    try {
+      const devices = await signOutSharers(c.env);
+      if (devices) log('warn', 'codes.sharers_signed_out', { devices });
+    } catch (err) {
+      sharersChecked = false;
+      log('error', 'codes.sharers_failed', { message: String(err).slice(0, 300) });
+    }
+  }
+  return next();
+});
 app.use('*', (c, next) => c.env.MONGODB_DB === DEMO_DATABASE ? next() : idempotency(c, next));
 
 app.route('/auth', auth);

@@ -210,7 +210,11 @@ auth.post('/device', requireAuth, async (c) => {
   const located = where.city || where.country ? where : {};
   const report = deviceReport(body);
   const db = database(c.env);
-  await db.sessions.updateOne({ _id: c.get('tokenHash') }, { $set: { ...report, ...located, last_seen_at: now() } });
+  await db.sessions.updateOne({ _id: c.get('tokenHash') }, { $set: {
+    ...report, ...located, last_seen_at: now(),
+    // An employee's code works only once, so using the app keeps them signed in; 30 days without it signs them out.
+    ...(c.get('user').role === 'staff' && { expires_at: now() + SESSION_DAYS * 86_400 }),
+  } });
   // The owner's list of codes keeps the last device after it signs out.
   if (report.device) await db.employee_codes.updateOne({ user_id: c.get('user').id }, { $set: { last_device: report.device } });
   return c.json({ ok: true });

@@ -36,7 +36,7 @@ const hours = (r: AttendanceRecord, timeZone: string) =>
 const nameOf = (c: EmployeeCode) => c.person?.name || c.label || 'New employee';
 
 function Status({ code, today }: { code: EmployeeCode; today: string }) {
-  if (!code.person) return <span className="tag">Not used yet</span>;
+  if (!code.person || (code.person.active && !code.signIns)) return <span className="tag">Not used yet</span>;
   if (!code.person.active) return <span className="tag bad">Access removed</span>;
   const day = code.attendance.find((r) => r.date === today);
   if (day) return <span className="tag green">{day.checkedOutAt ? 'Clocked out' : 'Clocked in'}</span>;
@@ -49,7 +49,7 @@ const MATCHES: Record<Filter, (c: EmployeeCode, today: string) => boolean> = {
   all: () => true,
   in: (c, today) => !!c.person?.active && inToday(c, today),
   out: (c, today) => !!c.person?.active && !inToday(c, today),
-  unused: (c) => !c.person,
+  unused: (c) => !c.signIns,
 };
 const FEED_START = 8;
 
@@ -104,7 +104,7 @@ export default function Codes({ startNew = false }: { startNew?: boolean }) {
   ];
 
   return <div>
-    <p className="page-intro">Each employee signs in with their own {CODE_LENGTH}-digit code.</p>
+    <p className="page-intro">Each {CODE_LENGTH}-digit code signs in one employee, once. For a new phone or after signing out, replace their code.</p>
     <button type="button" className="btn block" onClick={() => show({ kind: 'new' })}><Icon name="plus" size={20} />New code</button>
     {loadError && <div className="error" role="alert">{loadError.message}<button className="link" onClick={() => void mutate()}>Try again</button></div>}
     {!data && !loadError && <ListSkeleton rows={4} label="Loading codes" />}
@@ -137,7 +137,7 @@ export default function Codes({ startNew = false }: { startNew?: boolean }) {
       <h3>Sign-in activity</h3>
       <ul className="list">{(wholeFeed ? data.activity : data.activity.slice(0, FEED_START)).map((e) => <li key={e.id}>
         <div className="grow"><div>{e.summary}</div><div className="muted small">{[when(e.at, data.timezone), e.device].filter(Boolean).join(' · ')}</div></div>
-        {e.kind === 'wrong' && <span className="tag bad">Wrong code</span>}
+        {e.kind === 'wrong' && <span className="tag bad">Refused</span>}
         {e.kind === 'joined' && <span className="tag green">New profile</span>}
       </li>)}{data.activity.length === 0 && <li className="muted">Sign-ins, new profiles and wrong codes will show here.</li>}</ul>
       {!wholeFeed && data.activity.length > FEED_START && <button type="button" className="text-button" onClick={() => setWholeFeed(true)}>Show more</button>}
@@ -147,7 +147,7 @@ export default function Codes({ startNew = false }: { startNew?: boolean }) {
       <div className="section-heading"><h2>{made ? 'Code ready' : 'New employee code'}</h2><button type="button" className="icon-button" disabled={busy} onClick={close} aria-label="Close"><Icon name="close" /></button></div>
       {made ? <>
         <p className="code-digits large">{made.code}</p>
-        <p className="muted">Give this to {made.name || 'one employee'} only. They type it in the app to sign in, and it stays their code.</p>
+        <p className="muted">Give this to {made.name || 'one employee'} only. It works once, on one phone.</p>
         {copy(made.code)}
         <button type="button" className="btn primary" onClick={close}>Done</button>
       </> : <NewCode sites={sites} people={data?.withoutCode ?? []} busy={busy} error={error} />}
@@ -160,7 +160,7 @@ export default function Codes({ startNew = false }: { startNew?: boolean }) {
       {selected.person ? <>
         <p className="small">{selected.lastUsedAt
           ? `First used ${when(selected.firstUsedAt ?? selected.lastUsedAt, data.timezone)} · Last sign-in ${when(selected.lastUsedAt, data.timezone)} · ${selected.signIns} ${selected.signIns === 1 ? 'sign-in' : 'sign-ins'}`
-          : 'They haven’t signed in with this code yet.'}</p>
+          : 'They haven’t signed in with this code yet.'}{selected.signIns > 0 && ' This code is used up. Replace it to sign them in again.'}</p>
         <h3>Attendance, last 14 days</h3>
         <ul className="list">{selected.attendance.map((r) => <li key={r.id}><div className="grow"><div>{r.date === data.today ? 'Today' : dayName(r.date)}</div><div className="muted small">{hours(r, data.timezone)}</div></div></li>)}
           {selected.attendance.length === 0 && <li className="muted">No clock-ins yet.</li>}</ul>
@@ -176,7 +176,7 @@ export default function Codes({ startNew = false }: { startNew?: boolean }) {
       <div className="section-heading"><h2>{made ? 'New code ready' : open.kind === 'replace' ? 'Replace code?' : 'Remove code?'}</h2><button type="button" className="icon-button" disabled={busy} onClick={close} aria-label="Close"><Icon name="close" /></button></div>
       {made ? <>
         <p className="code-digits large">{made.code}</p>
-        <p className="muted">Give this to {made.name} only. The old code no longer works.</p>
+        <p className="muted">Give this to {made.name} only. It works once, and the old code no longer works.</p>
         {copy(made.code)}
         <button type="button" className="btn primary" onClick={close}>Done</button>
       </> : selected && <>
