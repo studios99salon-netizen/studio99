@@ -1,26 +1,18 @@
 {
-  "version": "1.39",
-  "build": 40,
-  "published": "2026-12-25T05:28:26.729Z",
+  "version": "1.40",
+  "build": 41,
+  "published": "2026-12-25T08:16:13.474Z",
   "notes": [
-    "The big clock is no longer cut off at the bottom on phones with larger text."
+    "Simpler sign-in screen and a steadier face scan"
   ],
   "minBuild": 37,
   "signer": "7c47d69a1ad711322feef797e4b0cbd630946fd8b0c4b60b745b965a26012969",
   "apk": {
-    "file": "studio99-1.39-40.apk",
-    "sha256": "cea21773f375f11ab494739fd782aef9358a7ba54527979bff5abd1ff7298a6b",
-    "size": 23629138
+    "file": "studio99-1.40-41.apk",
+    "sha256": "cddcf858aae477398f562a70cc4ad47d8eb879b93eb9008e7f5fe2c906c3bb33",
+    "size": 23674178
   },
   "releases": [
-    {
-      "version": "1.15",
-      "build": 16,
-      "published": "2026-12-02T18:35:16.847Z",
-      "notes": [
-        "New Studio99 app icon and a cleaner launch screen"
-      ]
-    },
     {
       "version": "1.16",
       "build": 17,
@@ -212,6 +204,14 @@
       "published": "2026-12-25T05:28:26.729Z",
       "notes": [
         "The big clock is no longer cut off at the bottom on phones with larger text."
+      ]
+    },
+    {
+      "version": "1.40",
+      "build": 41,
+      "published": "2026-12-25T08:16:13.474Z",
+      "notes": [
+        "Simpler sign-in screen and a steadier face scan"
       ]
     }
   ]
