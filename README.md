@@ -155,7 +155,7 @@ Studio99 has **one address, `dashboard.salon99.studio`, and one sign-in page, `/
 | Who | Where they sign in | Where they land |
 | --- | --- | --- |
 | Owner, in the Android app | Studio99 | Attendance opens directly, with team tools in Profile. |
-| Owner or staff, on an iPhone | `iphone.salon99.studio`, added to the Home Screen | The same screens as the Android app |
+| Staff, on an iPhone | `iphone.salon99.studio`, added to the Home Screen | The same employee screens as the Android app |
 | Owner, in a browser | `dashboard.salon99.studio` | The dashboard (`/dashboard/`). Opening the home page takes them there too. |
 | Staff, in a browser or the Android app | `dashboard.salon99.studio` or the app | The staff app: clock in and out, hours, tasks, requests |
 | Branch managers, in a browser or the Android app | `dashboard.salon99.studio` or the app | The staff app, where they clock in, with its management screens (requests, tasks, messages, branches) |
@@ -191,7 +191,9 @@ On iPhone, open `https://iphone.salon99.studio` in Safari and follow the steps o
 
 - **One site, one more address.** `iphone.salon99.studio` is served by the same Worker, with the same pages, API and database. In a browser it only shows the install guide; from the Home Screen it is the app. It is a custom domain set on the Worker in Cloudflare, like the others. Do not list it under `routes` in `wrangler.jsonc`: a deploy would then replace the whole list and disconnect the addresses that are not in it.
 - **Install before signing in.** iOS keeps the Home Screen app's storage apart from Safari's, and a code works once. An iPhone's browser therefore shows the install guide ([InstallGuide.tsx](src/screens/InstallGuide.tsx)) instead of the code box. Removing the icon signs the person out, and they need a new code.
-- **It counts as the app.** `iosMode()` in [phone-app.ts](src/phone-app.ts) tells the Home Screen app from a browser. The app passes the “in progress” curtain and opens the phone screens for owners too.
+- **It counts as the app.** `iosMode()` in [phone-app.ts](src/phone-app.ts) tells the Home Screen app from a browser. The app passes the “in progress” curtain.
+- **For employees and branch managers.** It has no **Owner sign in**: the owner uses the Android app or the dashboard.
+- **Temporary sandbox.** `https://iphone.salon99.studio/preview/`, or **Open the sandbox** on the app's sign-in screen, shows the employee screens with sample data and no code. Attendance there uses the real camera and location, checked on the phone; nothing is saved. Set `SANDBOX_OPEN` to `false` in [phone-app.ts](src/phone-app.ts) to close it.
 - **iOS decides when to ask for the camera.** It may ask again each time the app is reopened; a web app cannot change that.
 
 Run `npm run build:android` to build the full Next export and sync it into the Android project. Screens, fonts, animations and face models ship inside the APK. Sign-in and saving records require connectivity. It needs Java 21 and the Android SDK to produce the APK:

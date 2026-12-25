@@ -41,15 +41,20 @@ function geoErrorMessage(err: GeolocationPositionError): string {
   return 'Could not get your location. Make sure location (GPS) is turned on.';
 }
 
-export default function CheckIn({ preview = false, demo }: { preview?: boolean; demo?: DemoProfile & { endDemo: () => void } }) {
-  const demoFace = useRef<number[][]>([]);
+/** The sandbox keeps its scan and times here while the person looks at other screens; a reload forgets them. */
+export interface DemoMemory { face: number[][]; record: AttendanceRecord | null }
+
+export default function CheckIn({ preview = false, demo }: { preview?: boolean; demo?: DemoProfile & { endDemo: () => void; memory?: DemoMemory } }) {
+  const memory = demo?.memory;
+  const demoFace = useRef<number[][]>(memory?.face ?? []);
   const clearDemo = () => {
     for (const pose of demoFace.current) pose.fill(0);
     demoFace.current = [];
   };
-  useEffect(() => clearDemo, []);
+  useEffect(() => { if (!memory) return clearDemo; }, [memory]);
   const { data: liveToday, error: loadError, mutate: updateToday } = useTodayAttendance(!preview && !demo);
-  const [previewRecord, setPreviewRecord] = useState<AttendanceRecord | null>(null);
+  const [previewRecord, setPreviewRecord] = useState<AttendanceRecord | null>(memory?.record ?? null);
+  useEffect(() => { if (memory) Object.assign(memory, { face: demoFace.current, record: previewRecord }); }, [memory, previewRecord]);
   const today = demo ? { date: previewRecord?.date ?? todayLocal(), record: previewRecord } : preview ? { date: '2026-01-26', record: previewRecord } : liveToday;
   const { mutate: refreshCache } = useSWRConfig();
   const load = () => { void updateToday(); };
@@ -257,9 +262,9 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
     <div className="attendance-page">
       <h1 className="sr-only">Attendance</h1>
       <div className="top-row">
-        {demo ? <span className="muted">{demo.name}<br />{clock(demo.start)}–{clock(demo.end)}</span>
-          : <Link className="icon-button" href={preview ? '/preview/history' : '/history'} aria-label="Shift history"><Icon name="history" size={24} /></Link>}
-        {demo ? <button data-android-back className="text-button" onClick={() => { clearDemo(); demo.endDemo(); }}>End demo</button>
+        {demo && !memory ? <span className="muted">{demo.name}<br />{clock(demo.start)}–{clock(demo.end)}</span>
+          : <Link className="icon-button" href={preview || memory ? '/preview/history' : '/history'} aria-label="Shift history"><Icon name="history" size={24} /></Link>}
+        {demo ? <button data-android-back className="text-button" onClick={() => { clearDemo(); demo.endDemo(); }}>{memory ? 'Start again' : 'End demo'}</button>
           : <PillSwitch small label="Clock format" options={[{ value: '12', label: '12h' }, { value: '24', label: '24h' }]} value={hour12 ? '12' : '24'} onChange={(value) => setHour12(value === '12')} />}
       </div>
       {setup ? schedule : <>
@@ -284,7 +289,8 @@ export default function CheckIn({ preview = false, demo }: { preview?: boolean; 
         <DayStatusTags record={record} />
       </>}
       {today && !setup && schedule}
-      {demo && <p className="demo-note muted small">Demo only. Face and GPS checks run on this phone without a branch boundary. End demo to erase your scan and times.</p>}
+      {memory && <p className="demo-note muted small">Real camera and location, checked on this phone only. It works away from the salon.</p>}
+      {demo && !memory && <p className="demo-note muted small">Demo only. Face and GPS checks run on this phone without a branch boundary. End demo to erase your scan and times.</p>}
       {!demo && !preview && accessOf(user) !== 'staff' && <Link className="btn team-link" href="/admin/">Team attendance<Icon name="chevron" size={18} /></Link>}
       {capture && <Dialog label={capture.enroll ? 'Face scan' : capture.action === 'out' ? 'Face check to clock out' : 'Face check to clock in'} className="camera-dialog" onClose={cancel} dismissible={!busy}>
         {basic
