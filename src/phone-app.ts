@@ -17,10 +17,3 @@ export const isWrongDevice = () => typeof document !== 'undefined' && document.d
 
 /** iphone.salon99.studio: the link staff add to an iPhone's Home Screen. In a browser it only shows how to do that. */
 export const isIphoneSite = () => typeof location !== 'undefined' && location.hostname.startsWith('iphone.');
-
-/**
- * Temporary (December 2026): the owner checks the employee screens on an iPhone at iphone.salon99.studio/preview/,
- * without a code. Sample data, but the real camera and location on Attendance. Set to false to close it.
- */
-export const SANDBOX_OPEN: boolean = true;
-export const isSandboxSite = () => SANDBOX_OPEN && isIphoneSite();

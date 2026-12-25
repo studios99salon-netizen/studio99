@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSelectedLayoutSegment } from 'next/navigation';
 import { api, APP_STATUS_EVENT, type AppStatus } from '../api';
 import { useAuth } from '../auth';
-import { iosMode, isIphoneSite, isPhoneApp, isSandboxSite, isWrongDevice } from '../phone-app';
+import { iosMode, isIphoneSite, isPhoneApp, isWrongDevice } from '../phone-app';
 import Wordmark from './Wordmark';
 import { androidBack } from '../back';
 import AppUpdate from './AppUpdate';
@@ -85,8 +85,7 @@ function Banner({ text }: { text: string }) {
 /** The public landing page is not part of the app: it stays up when the app is paused and shows no app banners. */
 export default function AppGate({ children }: { children: ReactNode }) {
   // The route, not the address: the Worker serves this page at / on salon99.studio.
-  const segment = useSelectedLayoutSegment();
-  const landing = segment === 'welcome';
+  const landing = useSelectedLayoutSegment() === 'welcome';
   // The APK carries its own copy of the site, built with NEXT_PUBLIC_BUNDLED. Older versions load the live pages, which
   // are built ahead of time for browsers, so those apps are recognised once the page runs.
   const native = useSyncExternalStore(noChanges, isPhoneApp, () => !!process.env.NEXT_PUBLIC_BUNDLED);
@@ -98,15 +97,10 @@ export default function AppGate({ children }: { children: ReactNode }) {
   // An iPhone keeps the Home Screen app's sign-in apart from Safari's, and a code works once. An employee who used their
   // code in Safari would find the app signed out and the code spent, so they install first. On the main address, someone
   // still signed in to the website in this browser goes on to their own page.
-  const sandbox = useSyncExternalStore(noChanges, isSandboxSite, () => false) && segment === 'preview';
   const wrongDevice = useSyncExternalStore(noChanges, isWrongDevice, () => false);
-  const install = wrongDevice || !native && !sandbox && (iphoneSite || (iosBrowser && signInPage && !ownerSignIn && (UNDER_MAINTENANCE || !user)));
+  const install = wrongDevice || !native && (iphoneSite || (iosBrowser && signInPage && !ownerSignIn && (UNDER_MAINTENANCE || !user)));
   if (landing) return children;
   if (install) return <InstallGuide onOwner={iphoneSite || UNDER_MAINTENANCE ? undefined : () => setOwnerSignIn(true)} />;
-  if (sandbox) return <Gate>
-    <div className="app-banner"><span>Sandbox. Nothing here is saved.</span><a href="/">Exit</a></div>
-    {children}
-  </Gate>;
   return UNDER_MAINTENANCE && !native ? <Curtain /> : <Gate>{children}</Gate>;
 }
 

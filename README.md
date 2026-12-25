@@ -114,6 +114,10 @@ Use `demo@studio99.example` in the normal app and dashboard sign-in forms. The a
 
 Run `npm run seed:demo` to build or refresh the dataset relative to today's date in India. The first run generates and prints a password. Later runs keep it unless you provide a new value through `DEMO_PASSWORD`, which also signs out existing demo sessions. Use the same Atlas cluster as the Worker that will serve the demo.
 
+## Test code
+
+A five-digit code that starts with 0 opens the live app on its own database, `studio99_code_test`, so anyone can try the employee app without touching real staff, attendance or reports ([worker/test-code.ts](worker/test-code.ts)). It works on any number of phones, from anywhere, and never runs out. Each use starts as a new employee, and Attendance says it is a test account. Everything recorded with it is deleted on the first of each month. The code is the `TEST_CODE` secret ([docs/cloud.md](docs/cloud.md)); never write it in this public repository.
+
 ## Employee sandbox
 
 `npm run sandbox` starts an isolated app at [http://localhost:5299](http://localhost:5299). It keeps its records in the `studio99_sandbox` MongoDB database and its R2 photos in `.wrangler/employee-sandbox`. Use the sandbox admin `owner@sandbox.test` or employee `employee@sandbox.test` with the password `studio99-sandbox-123`.
@@ -196,7 +200,6 @@ On iPhone, open `https://iphone.salon99.studio` in Safari and follow the steps o
 - **iPhones only.** On any other device `iphone.salon99.studio` shows only that an iPhone is needed ([theme-script.ts](src/theme-script.ts)), and the API refuses devices that are not Apple's at that address ([iphone-only.ts](worker/iphone-only.ts)). For testing, `iphone.localhost` opens anywhere.
 - **Install steps follow the iOS version** ([install-steps.ts](src/install-steps.ts)): Safari 27 starts from three lines, 26 from three dots, older ones from Share.
 - **SF Pro.** The iPhone version uses Apple's system font instead of Bricolage Grotesque.
-- **Temporary sandbox.** `https://iphone.salon99.studio/preview/`, or **Open the sandbox** on the app's sign-in screen, shows the employee screens with sample data and no code. Attendance there uses the real camera and location, checked on the phone; nothing is saved. Set `SANDBOX_OPEN` to `false` in [phone-app.ts](src/phone-app.ts) to close it.
 - **iOS decides when to ask for the camera.** It may ask again each time the app is reopened; a web app cannot change that.
 
 Run `npm run build:android` to build the full Next export and sync it into the Android project. Screens, fonts, animations and face models ship inside the APK. Sign-in and saving records require connectivity. It needs Java 21 and the Android SDK to produce the APK:

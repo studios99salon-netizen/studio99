@@ -123,7 +123,6 @@ time,.num,dd { font-variant-numeric: tabular-nums; }
 /* ── Shell: one reading column over a dock of circles ── */
 .app,.app-surface { min-height: 100dvh; }
 .content { width: 100%; max-width: 560px; margin-inline: auto; padding: calc(14px + var(--safe-top)) var(--page-end) calc(var(--dock-height, 64px) + 44px + var(--safe-bottom)) var(--page-start); overflow-wrap: anywhere; }
-.demo-content { padding-bottom: calc(28px + var(--safe-bottom)); }
 /* Swipe back owns horizontal drags on screens with a back control; vertical stays native scrolling. */
 .content:has(.page-header .back) { touch-action: pan-y pinch-zoom; }
 .pull-loader { position: fixed; top: calc(8px + var(--safe-top)); left: 50%; z-index: 15; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--ink); opacity: 0; transform: translate3d(-50%, -44px, 0); pointer-events: none; will-change: transform, opacity; }
@@ -445,8 +444,7 @@ details[open] > summary [data-icon=chevronDown] { transform: rotate(180deg); }
 .shift-hours-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: var(--gap-card); padding: 6px 6px 6px 18px;  border-radius: var(--pill); font-size: .9375rem; }
 .shift-hours { margin-top: var(--gap-card); }
 .team-link { margin-top: 10px; }
-.demo-identity,.signup-step { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-bottom: 10px; color: var(--muted); font-size: .875rem; }
-.demo-note { margin-top: 16px; }
+.signup-step { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-bottom: 10px; color: var(--muted); font-size: .875rem; }
 .attendance-page > .error { margin: 12px 0 0; }
 
 /* ── Profile, pay and goals ── */
@@ -754,7 +752,6 @@ button.goal-check:active { transform: scale(.84); }
 .onboard-note { padding: 14px 18px; border-radius: var(--r-sm); background: var(--paper); font-size: .875rem; text-align: left; }
 .onboard-form { display: flex; flex-direction: column; gap: 14px; margin-top: 22px; }
 .onboard-later { align-self: center; }
-.onboard-demo { margin-bottom: 16px; }
 
 /* Employee tour: one page at a time, the words fill it. */
 html:has(.workspace-tour[open]) { overflow: hidden; }

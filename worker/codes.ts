@@ -25,6 +25,7 @@ import { shiftDate } from './rules';
 import { getPolicy } from './settings';
 import type { AppEnv } from './types';
 import { deliverRegistration } from './onboarding-record';
+import { isTest, testCodeRow } from './test-code';
 import { usualHours } from './usual-hours';
 
 // Kept low because there are only 90,000 codes: at 100 wrong tries a day, guessing one takes weeks and shows in Activity.
@@ -50,6 +51,8 @@ async function checkCode(c: Context<AppEnv>, typed: unknown): Promise<CodeDoc> {
   if (c.req.header('Authorization')) throw new HTTPException(400, { message: 'Sign out before using a code.' });
   const code = typeof typed === 'string' ? typed.replace(/\s/g, '') : '';
   if (!/^\d+$/.test(code) || code.length !== CODE_LENGTH) throw new HTTPException(400, { message: `Enter your ${CODE_LENGTH}-digit code` });
+  // Only the right test code gets this far on the test database (index.ts).
+  if (isTest(c.env)) return testCodeRow(c.env, code);
   const control = await getControl(c.env);
   if (control.mode !== 'open') throw new HTTPException(503, { message: closedMessage(control) });
   const db = database(c.env);
@@ -130,7 +133,8 @@ signup.post('/register', sensitiveRateLimit('login'), async (c) => {
   });
   const { session, token, tokenHash } = await createSession(c, id);
   await db.batch([
-    db.employee_codes.updateOne({ _id: row._id, code: row.code, user_id: null }, { $set: { user_id: id, first_used_at: now, last_used_at: now, sign_ins: 1 } }).require(),
+    // The test code is never used up.
+    ...(isTest(c.env) ? [] : [db.employee_codes.updateOne({ _id: row._id, code: row.code, user_id: null }, { $set: { user_id: id, first_used_at: now, last_used_at: now, sign_ins: 1 } }).require()]),
     db.users.insertOne(user),
     session,
     audit(db, null, {

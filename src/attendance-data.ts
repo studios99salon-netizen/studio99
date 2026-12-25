@@ -7,7 +7,7 @@ import type { AttendanceRecord, Rules } from './api';
 export type FaceCheckMode = 'basic' | 'verified';
 /** `timezone` is the salon's, so times read the same on every phone and on the admin screens. */
 /** `faceEnrolled`: the person has a face reference for the active mode (their own face scan in basic mode). */
-export interface TodayAttendance { usualHours?: { start: string; end: string } | null; date: string; timezone?: string; record: AttendanceRecord | null; rules?: Rules; faceCheck?: FaceCheckMode; faceEnrolled?: boolean }
+export interface TodayAttendance { usualHours?: { start: string; end: string } | null; date: string; timezone?: string; record: AttendanceRecord | null; rules?: Rules; faceCheck?: FaceCheckMode; faceEnrolled?: boolean; /** Signed in with the owner's test code. */ test?: boolean }
 export function useTodayAttendance(enabled = true) {
   return useSWR<TodayAttendance, Error>(enabled ? '/api/attendance/today' : null);
 }
