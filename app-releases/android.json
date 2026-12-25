@@ -1,16 +1,16 @@
 {
-  "version": "1.37",
-  "build": 38,
-  "published": "2026-12-25T04:59:38.778Z",
+  "version": "1.38",
+  "build": 39,
+  "published": "2026-12-25T05:20:10.068Z",
   "notes": [
-    "Faster and lighter: the clock-in screen no longer slows the phone down. Each login code now works once, for one person on one phone."
+    "New sign-up: big, clear questions on blue, with smooth steps. The drawings are gone."
   ],
   "minBuild": 37,
   "signer": "7c47d69a1ad711322feef797e4b0cbd630946fd8b0c4b60b745b965a26012969",
   "apk": {
-    "file": "studio99-1.37-38.apk",
-    "sha256": "3c6f0bb6e4f143304ed3a38e09651f939e1565d50ef8791ad771cfec4350f81d",
-    "size": 23737143
+    "file": "studio99-1.38-39.apk",
+    "sha256": "8d91ddb625a5000f64ac65ecf7972f779fdfa942b47be76e51825c93935c461e",
+    "size": 23595954
   },
   "releases": [
     {
@@ -196,6 +196,14 @@
       "published": "2026-12-25T04:59:38.778Z",
       "notes": [
         "Faster and lighter: the clock-in screen no longer slows the phone down. Each login code now works once, for one person on one phone."
+      ]
+    },
+    {
+      "version": "1.38",
+      "build": 39,
+      "published": "2026-12-25T05:20:10.068Z",
+      "notes": [
+        "New sign-up: big, clear questions on blue, with smooth steps. The drawings are gone."
       ]
     }
   ]
