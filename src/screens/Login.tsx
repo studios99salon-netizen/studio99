@@ -10,6 +10,7 @@ import { finishEmployeeTour } from '../employee-tour';
 import { useAuth } from '../auth';
 import { CODE_LENGTH } from '../employee-codes';
 import AttendanceAnimation from '../components/AttendanceAnimation';
+import SessionLoading from '../components/SessionLoading';
 import Wordmark from '../components/Wordmark';
 import { goTo, landingFor } from '../landing';
 import FlashText from '../motion/FlashText';
@@ -22,7 +23,7 @@ const DemoAttendance = dynamic(() => import('./CheckIn'), { ssr: false });
  * After signing in, each person lands where they work (see landing.ts).
  */
 export default function Login() {
-  const { user, login, applyUser } = useAuth();
+  const { user, loading, login, applyUser } = useAuth();
   const router = useRouter();
   const [signup, setSignup] = useState<CodeSetup | 'demo' | null>(null);
   const [owner, setOwner] = useState(false);
@@ -80,6 +81,8 @@ export default function Login() {
     applyUser(r.user);
   }, () => {});
 
+  // Someone already signed in is on their way to their own page: never show them the form.
+  if (loading || user) return <SessionLoading />;
   if (profile) {
     if (allowed === null) return <Onboarding surface="app" demoUser={{ id: 0, role: 'staff', name: profile.name, email: '' }} onDone={setAllowed} onExit={endDemo} />;
     if (!allowed) return <main className="content"><div className="card dialog-form">
