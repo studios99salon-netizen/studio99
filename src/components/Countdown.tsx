@@ -5,10 +5,14 @@ import { useEffect, useState } from 'react';
 const SECOND = 1000;
 const UNITS = [['day', 86400], ['hour', 3600], ['minute', 60], ['second', 1]] as const;
 
-/** One figure. When it changes, the old one drops away and the new one settles in from above, as on an iPhone timer. */
-function Digit({ value }: { value: string }) {
+/**
+ * One figure. When it changes, the old one drops away and the new one settles in from above, as on an iPhone timer.
+ * `plain` just shows the new one: rolling the seconds redraws the scene all the time (80% of a phone's CPU core, 19% without).
+ */
+function Digit({ value, plain }: { value: string; plain?: boolean }) {
   const [roll, setRoll] = useState({ now: value, was: '', turn: 0 });
   if (roll.now !== value) setRoll({ now: value, was: roll.now, turn: roll.turn + 1 });
+  if (plain) return <span className="ct-digit"><span>{value}</span></span>;
   return <span className="ct-digit">
     <span key={`in${roll.turn}`} className={roll.turn ? 'ct-in' : undefined}>{roll.now}</span>
     {roll.turn > 0 && <span key={`out${roll.turn}`} className="ct-out">{roll.was}</span>}
@@ -43,7 +47,7 @@ export default function Countdown({ until, label }: { until: number; label: stri
   return <div className="ct" role="timer" aria-label={left === null ? label : `${label}: ${spoken} left`} data-ready={left !== null || undefined}>
     {parts.map((p) => <span key={p.name} className="ct-part" aria-hidden="true">
       {/* Keyed from the right, so a figure keeps its place when the number of days gets shorter. */}
-      <span className="ct-figure">{[...p.text].map((ch, i) => <Digit key={p.text.length - i} value={ch} />)}</span>
+      <span className="ct-figure">{[...p.text].map((ch, i) => <Digit key={p.text.length - i} plain={p.name === 'second'} value={ch} />)}</span>
       <span className="ct-unit">{p.unit}</span>
     </span>)}
   </div>;

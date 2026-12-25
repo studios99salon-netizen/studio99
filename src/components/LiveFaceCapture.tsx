@@ -70,6 +70,8 @@ const BLINK_REOPEN = 0.12;
  * full-resolution frame was most of the cost on mid-range phones. */
 const TRACK_WIDTH = 360;
 const HOLD_FRAMES = 3;
+/** Between attempts the camera only has to notice a face, so it looks ten times a second instead of at every frame. */
+const IDLE_EVERY_MS = 100;
 const LOST_MS = 1000;
 const STEP_TIMEOUT_MS = 15_000;
 const GPU_SILENT_MS = 2500;
@@ -133,10 +135,12 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
       let gpu: 'untested' | 'works' | 'silent' = 'untested';
       let firstRun = 0;
       let lastFrame = -1;
+      let lastLook = 0;
       const idle = (t: number) => {
         raf = requestAnimationFrame(idle);
         if (run.current || !tracker.current || video.readyState < 2 || !video.videoWidth) return;
-        if (lastFrame === video.currentTime) return;
+        if (lastFrame === video.currentTime || t - lastLook < IDLE_EVERY_MS) return;
+        lastLook = t;
         lastFrame = video.currentTime;
         firstRun ||= t;
         let result;
