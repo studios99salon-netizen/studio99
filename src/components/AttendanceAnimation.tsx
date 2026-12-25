@@ -28,9 +28,8 @@ export default function AttendanceAnimation({ kind, onReady, onFirstFrame, stati
   const [ready, setReady] = useState(false);
 
   const handleReady = useCallback(() => {
-    if (!onFirstFrame) setReady(true);
     onReady?.();
-  }, [onFirstFrame, onReady]);
+  }, [onReady]);
   const handleFirstFrame = useCallback(() => {
     setReady(true);
     onFirstFrame?.();
@@ -69,6 +68,6 @@ export default function AttendanceAnimation({ kind, onReady, onFirstFrame, stati
       visibility: showPlayer && ready ? 'hidden' : 'visible' }}>
       {decorative ? null : kind === 'approved' ? <Icon name="check" size={20} /> : <span className="attendance-animation-placeholder"><i /><i /><i /></span>}
     </span>
-    {showPlayer && <Player asset={asset} kind={kind} fullScreen={fullScreen} onComplete={decorative ? finish : undefined} onReady={handleReady} onFirstFrame={onFirstFrame ? handleFirstFrame : undefined} />}
+    {showPlayer && <Player asset={asset} kind={kind} fullScreen={fullScreen} onComplete={decorative ? finish : undefined} onReady={handleReady} onFirstFrame={handleFirstFrame} />}
   </span>;
 }
