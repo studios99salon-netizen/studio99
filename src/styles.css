@@ -1783,3 +1783,6 @@ html:has(.workspace-tour[open]) { overflow: hidden; }
 }
 @keyframes owner-open { from { opacity: .65; transform: translateY(-6px); } }
 @keyframes owner-select { from { opacity: .7; transform: scale(.97); } }
+/* Keep the changing list and its controls on separate WebView layers. At high
+   density a filter change can otherwise leave a stale tile across both. */
+:root[data-native] :is(.owner-counts, .owner-sections) { transform: translateZ(0); }
