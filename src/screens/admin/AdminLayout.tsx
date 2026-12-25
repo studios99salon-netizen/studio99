@@ -5,11 +5,13 @@ import { usePathname } from 'next/navigation';
 import { accessOf } from '../../api';
 import { useAuth } from '../../auth';
 import Icon, { type IconName } from '../../components/Icon';
+import Link from 'next/link';
+import { OWNER_APP_HOME } from '../../landing';
 import NavLink from '../../components/NavLink';
 import PageHeader from '../../components/PageHeader';
 
 const sections: { path: string; icon: IconName; label: string; title: string; adminOnly?: boolean }[] = [
-  { path: '/admin', icon: 'clock', label: 'Attendance', title: 'Team attendance' },
+  { path: '/admin', icon: 'clock', label: 'Team attendance', title: 'Team attendance' },
   { path: '/admin/codes', icon: 'badge', label: 'Codes', title: 'Employee codes', adminOnly: true },
   { path: '/admin/employees', icon: 'user', label: 'Employees', title: 'Employees', adminOnly: true },
   { path: '/admin/requests', icon: 'calendar', label: 'Team requests', title: 'Review requests' },
@@ -27,7 +29,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const visible = sections.filter((section) => !section.adminOnly || isAdmin);
   const title = visible.find((section) => section.path === pathname)?.title ?? 'Team management';
   return <div className="admin-workspace">
-    <PageHeader title={title} backHref="/settings" />
+    <PageHeader title={title} backHref={isAdmin ? (pathname === OWNER_APP_HOME ? undefined : OWNER_APP_HOME) : '/settings'}
+      action={isAdmin && <Link className="text-button" href="/settings">Account</Link>} />
     <details className="team-menu" key={pathname}>
       <summary><Icon name="folder" />Team tools<Icon name="chevronDown" /></summary>
       <nav aria-label="Team management">

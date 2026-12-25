@@ -3,10 +3,10 @@ import { accessOf, type User } from './api';
 
 export const DASHBOARD_HOME = '/dashboard/';
 
-// Both sign-in and returning sessions open Home on Android, including for owners.
+export const OWNER_APP_HOME = '/admin/employees';
 export function landingFor(user: Pick<User, 'role' | 'access'>): string {
-  if (Capacitor.isNativePlatform()) return '/';
-  return accessOf(user) === 'admin' ? DASHBOARD_HOME : '/';
+  if (accessOf(user) !== 'admin') return '/';
+  return Capacitor.isNativePlatform() ? OWNER_APP_HOME : DASHBOARD_HOME;
 }
 
 /**
