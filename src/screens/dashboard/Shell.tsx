@@ -1,6 +1,5 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, ViewTransition, type ReactNode } from 'react';
@@ -16,9 +15,6 @@ import { Avatar } from './corbel';
 import { BarsIcon, BellIcon, BullhornIcon, CalendarIcon, ChartIcon, DownIcon, GearsIcon, HomeIcon, ReceiptIcon, StaffIcon, UsersIcon, type FaIcon } from './icons';
 
 export const DASHBOARD = '/dashboard/';
-/** While true, every dashboard address shows only the illustrated curtain with its countdown (Curtain.tsx), signed in or not. The attendance app is not affected. */
-const UNDER_MAINTENANCE: boolean = true;
-const Curtain = dynamic(() => import('./Curtain'));
 /** The old dashboard sign-in address, which now forwards to the one sign-in page. */
 const OLD_DASHBOARD_LOGIN = '/dashboard/login/';
 const LOGIN = '/login/';
@@ -90,11 +86,9 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
   const onboarding = useOnboardingGate(user);
 
   useEffect(() => {
-    if (!UNDER_MAINTENANCE && !onLogin && !loading && !user) window.location.replace(LOGIN);
+    if (!onLogin && !loading && !user) window.location.replace(LOGIN);
   }, [onLogin, loading, user]);
 
-  // Before the session check, so the curtain is in the page itself and no loading or sign-in screen comes first.
-  if (UNDER_MAINTENANCE) return <Canvas><Curtain ready={!loading} onSignOut={access === 'admin' ? () => void logout() : undefined} /></Canvas>;
   if (onLogin) return <Canvas>{children}</Canvas>;
   if (loading || !user) return <SessionLoading />;
   if (access !== 'admin') return <Canvas><OwnerOnly name={user.name} manager={access === 'manager'} onSignOut={() => void logout()} /></Canvas>;

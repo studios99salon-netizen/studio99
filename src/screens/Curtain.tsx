@@ -1,10 +1,14 @@
 'use client';
 
-import Brusha from '../../components/ui/brusha-illustration-studio-hero';
-import { GIRL, TYPE_CSS } from '../Landing';
-import Countdown from './Countdown';
+import Brusha from '../components/ui/brusha-illustration-studio-hero';
+import Countdown from '../components/Countdown';
+import { accessOf } from '../api';
+import { useAuth } from '../auth';
+import { GIRL, TYPE_CSS } from './Landing';
+// The page underneath is not drawn, so neither are its styles: the curtain brings its own.
+import '../generated.css';
 
-/** When the dashboard should be finished. Change this one line to move the date and the countdown. */
+/** When the work should be finished. Change this one line to move the date and the countdown. */
 const DONE_BY = '2026-12-28T10:00:00+05:30';
 
 const UNTIL = Date.parse(DONE_BY);
@@ -12,7 +16,8 @@ const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', 
 
 // The landing page's scene with a longer headline and the countdown where its buttons were. Sizes follow the scene's
 // own unit (--u), so the copy stays clear of the artwork. The figures move by transform and opacity only.
-const CURTAIN_CSS = `.s99-curtain .lm-headline { font-size: calc(11.5cqw - 1px); }
+const CURTAIN_CSS = `:root[data-native] .s99-curtain { visibility: hidden; }
+.s99-curtain .lm-headline { font-size: calc(11.5cqw - 1px); }
 .s99-curtain .ct-caption { margin: 24px 0 0; font-size: .9375rem; font-weight: 500; color: var(--color-lm-ink); }
 .ct { display: flex; gap: clamp(14px, 4.6cqw, 26px); margin-top: 10px; color: var(--color-lm-ink); }
 .ct-part { display: grid; justify-items: start; gap: 4px; }
@@ -47,10 +52,12 @@ const CURTAIN_CSS = `.s99-curtain .lm-headline { font-size: calc(11.5cqw - 1px);
 }`;
 
 /**
- * What every dashboard address shows while the dashboard is being worked on. Staff who land here get a way to their app.
- * The owner has no other page in a browser, so they get Sign out. `ready` is false until the session is known.
+ * What every page of the site shows in a browser while Studio99 is being worked on (AppGate). It is in the page's own
+ * HTML, so no loading or sign-in screen comes first. Android apps that load the live site keep it hidden until AppGate
+ * replaces it (`data-native`, set in theme-script.ts).
  */
-export default function Curtain({ ready, onSignOut }: { ready: boolean; onSignOut?: () => void }) {
+export default function Curtain() {
+  const { user, logout } = useAuth();
   const caption = `Estimated completion: ${DAY}`;
   return <main>
     <style>{TYPE_CSS + CURTAIN_CSS}</style>
@@ -60,8 +67,8 @@ export default function Curtain({ ready, onSignOut }: { ready: boolean; onSignOu
       girl={GIRL}
       copy={{
         headline: ['Stay calm, your work', 'is in progress'],
-        description: ['The dashboard is getting a lot of work.', 'Clocking in and the staff app work as usual.'],
-        navCta: !ready ? undefined : onSignOut ? { label: 'Sign out', href: '/login/', onClick: onSignOut } : { label: 'Staff app', href: '/' },
+        description: ['Studio99 is getting a lot of work.', 'Clocking in works as usual in the Android app.'],
+        navCta: accessOf(user) === 'admin' ? { label: 'Sign out', href: '/login/', onClick: () => void logout() } : undefined,
       }}
     >
       <p className="ct-caption">{caption}</p>
