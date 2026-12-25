@@ -1,16 +1,16 @@
 {
-  "version": "1.32",
-  "build": 33,
-  "published": "2026-12-25T02:46:50.308Z",
+  "version": "1.33",
+  "build": 34,
+  "published": "2026-12-25T02:55:08.668Z",
   "notes": [
-    "Owners open Employees and manage the team. Attendance opens directly to the correct shift or hours setup. Tabs and options appear more smoothly."
+    "Owners can filter staff by branch and attendance, review requests, and manage employee records from Team today. The app now uses a white background with light blue controls."
   ],
   "minBuild": 0,
   "signer": "7c47d69a1ad711322feef797e4b0cbd630946fd8b0c4b60b745b965a26012969",
   "apk": {
-    "file": "studio99-1.32-33.apk",
-    "sha256": "29e4c71df753ab21d4758f8aed93315e3316f8cb66e198c5814ab3e11da95916",
-    "size": 23557865
+    "file": "studio99-1.33-34.apk",
+    "sha256": "1f78a53c9ee6bb8e43412ea39987d88eb348a6937a987874e473dc747a9f0bf7",
+    "size": 23583594
   },
   "releases": [
     {
@@ -156,6 +156,14 @@
       "published": "2026-12-25T02:46:50.308Z",
       "notes": [
         "Owners open Employees and manage the team. Attendance opens directly to the correct shift or hours setup. Tabs and options appear more smoothly."
+      ]
+    },
+    {
+      "version": "1.33",
+      "build": 34,
+      "published": "2026-12-25T02:55:08.668Z",
+      "notes": [
+        "Owners can filter staff by branch and attendance, review requests, and manage employee records from Team today. The app now uses a white background with light blue controls."
       ]
     }
   ]
