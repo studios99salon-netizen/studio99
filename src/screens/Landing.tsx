@@ -16,7 +16,7 @@ export const TYPE_CSS = `.s99-landing .lm-card { --font-lm-display: var(--s99-fo
 :root[data-perf="lite"] .s99-landing .lm-piece { filter: none; }
 :root[data-perf="lite"] .s99-landing .lm-grain::after { display: none; }`;
 
-/** The girl on the stone. The dashboard's curtain shows the same scene (dashboard/Curtain.tsx). */
+/** The girl on the stone. The curtain over the site shows the same scene (Curtain.tsx). */
 export const GIRL = { src: '/landing/girl.webp', hoverSrc: '/landing/girl-hover.webp', alt: '', width: 640, height: 721 };
 
 /** The public landing page. The Worker serves it as the home page of salon99.studio (worker/index.ts). */

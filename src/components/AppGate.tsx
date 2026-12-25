@@ -1,6 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Capacitor } from '@capacitor/core';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useRouter, useSelectedLayoutSegment } from 'next/navigation';
 import { api, APP_STATUS_EVENT, type AppStatus } from '../api';
@@ -9,6 +11,13 @@ import Wordmark from './Wordmark';
 import { androidBack } from '../back';
 import AppUpdate from './AppUpdate';
 import Icon from './Icon';
+
+/**
+ * While true, every page opened in a browser shows only the illustrated curtain with its countdown, signed in or not.
+ * The Android app and the public landing page are not affected. The date is in screens/Curtain.tsx.
+ */
+const UNDER_MAINTENANCE: boolean = true;
+const Curtain = dynamic(() => import('../screens/Curtain'));
 
 const CHECK_EVERY_MS = 30_000;
 const STATUS_KEY = 'studio99.app-status';
@@ -74,8 +83,15 @@ function Banner({ text }: { text: string }) {
 /** The public landing page is not part of the app: it stays up when the app is paused and shows no app banners. */
 export default function AppGate({ children }: { children: ReactNode }) {
   // The route, not the address: the Worker serves this page at / on salon99.studio.
-  return useSelectedLayoutSegment() === 'welcome' ? children : <Gate>{children}</Gate>;
+  const landing = useSelectedLayoutSegment() === 'welcome';
+  // The APK carries its own copy of the site, built with NEXT_PUBLIC_BUNDLED. Older versions load the live pages, which
+  // are built ahead of time for browsers, so those apps are recognised once the page runs.
+  const native = useSyncExternalStore(noChanges, () => Capacitor.isNativePlatform(), () => !!process.env.NEXT_PUBLIC_BUNDLED);
+  if (landing) return children;
+  return UNDER_MAINTENANCE && !native ? <Curtain /> : <Gate>{children}</Gate>;
 }
+
+const noChanges = () => () => {};
 
 function Gate({ children }: { children: ReactNode }) {
   const { user } = useAuth();
