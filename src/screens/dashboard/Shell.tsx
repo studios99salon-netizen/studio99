@@ -15,8 +15,6 @@ import { Avatar } from './corbel';
 import { BarsIcon, BellIcon, BullhornIcon, CalendarIcon, ChartIcon, DownIcon, GearsIcon, HomeIcon, ReceiptIcon, StaffIcon, UsersIcon, type FaIcon } from './icons';
 
 export const DASHBOARD = '/dashboard/';
-/** While true, every dashboard address shows only a full-screen maintenance notice, signed in or not. The attendance app is not affected. */
-const UNDER_MAINTENANCE: boolean = true;
 /** The old dashboard sign-in address, which now forwards to the one sign-in page. */
 const OLD_DASHBOARD_LOGIN = '/dashboard/login/';
 const LOGIN = '/login/';
@@ -70,13 +68,6 @@ function OwnerOnly({ name, manager, onSignOut }: { name: string; manager: boolea
   </div></div>;
 }
 
-function Maintenance({ onSignOut }: { onSignOut?: () => void }) {
-  return <main className="dg-maintenance">
-    <h1>This page is under maintenance</h1>
-    {onSignOut && <button type="button" className="btn secondary compact" onClick={onSignOut}>Sign out</button>}
-  </main>;
-}
-
 /** How many leave and other requests are waiting for the owner, as a count on the bell. */
 function PendingRequests() {
   const pending = useAdminRequests('pending').data?.counts.pending ?? 0;
@@ -95,11 +86,9 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
   const onboarding = useOnboardingGate(user);
 
   useEffect(() => {
-    if (!UNDER_MAINTENANCE && !onLogin && !loading && !user) window.location.replace(LOGIN);
+    if (!onLogin && !loading && !user) window.location.replace(LOGIN);
   }, [onLogin, loading, user]);
 
-  // Before the session check, so the notice is in the page itself and no loading or sign-in screen comes first.
-  if (UNDER_MAINTENANCE) return <Canvas><Maintenance onSignOut={user ? () => void logout() : undefined} /></Canvas>;
   if (onLogin) return <Canvas>{children}</Canvas>;
   if (loading || !user) return <SessionLoading />;
   if (access !== 'admin') return <Canvas><OwnerOnly name={user.name} manager={access === 'manager'} onSignOut={() => void logout()} /></Canvas>;
