@@ -1,26 +1,18 @@
 {
-  "version": "1.40",
-  "build": 41,
-  "published": "2026-12-25T08:16:13.474Z",
+  "version": "1.41",
+  "build": 42,
+  "published": "2026-12-26T06:18:30.474Z",
   "notes": [
-    "Simpler sign-in screen and a steadier face scan"
+    "Updated privacy notice: your data is now stored with Neon in Singapore."
   ],
   "minBuild": 37,
   "signer": "7c47d69a1ad711322feef797e4b0cbd630946fd8b0c4b60b745b965a26012969",
   "apk": {
-    "file": "studio99-1.40-41.apk",
-    "sha256": "cddcf858aae477398f562a70cc4ad47d8eb879b93eb9008e7f5fe2c906c3bb33",
-    "size": 23674178
+    "file": "studio99-1.41-42.apk",
+    "sha256": "39dd9ca37aa1c29223d6b630bc682fc7b8a4a44b77b06a6a21defa5893d737cb",
+    "size": 23674218
   },
   "releases": [
-    {
-      "version": "1.16",
-      "build": 17,
-      "published": "2026-12-02T18:36:10.411Z",
-      "notes": [
-        "Automatic updates are switched on"
-      ]
-    },
     {
       "version": "1.17",
       "build": 18,
@@ -212,6 +204,14 @@
       "published": "2026-12-25T08:16:13.474Z",
       "notes": [
         "Simpler sign-in screen and a steadier face scan"
+      ]
+    },
+    {
+      "version": "1.41",
+      "build": 42,
+      "published": "2026-12-26T06:18:30.474Z",
+      "notes": [
+        "Updated privacy notice: your data is now stored with Neon in Singapore."
       ]
     }
   ]
