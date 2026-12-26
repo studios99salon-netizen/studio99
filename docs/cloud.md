@@ -10,7 +10,7 @@ or any fresh clone can do the work. Shipping goes through GitHub: nothing has to
 | Web, dashboard, API, Worker | Merge a pull request into `live` | `.github/workflows/deploy.yml` builds, deploys and checks `/api/health?deep` |
 | Android UI, assets and native changes | Actions → **Release Android** → Run workflow on `live` | `.github/workflows/release-android.yml` signs the APK, uploads it to R2 and commits the version bump to `live` |
 | Undo a bad release | Actions → **Roll back** → Run workflow | `.github/workflows/rollback.yml` puts the previous version back; Deploy also does this itself when its health check fails |
-| Every push and pull request | Automatic | `.github/workflows/ci.yml` runs typecheck and build; pull requests into `live` run the full test suite against an isolated MongoDB replica set on the runner |
+| Every push and pull request | Automatic | `.github/workflows/ci.yml` runs typecheck and build; pull requests into `live` also run the Neon Postgres tests |
 
 From 1.31 onward, Android packages the full frontend. Run Release Android after merging UI, asset or native changes. API-only changes still ship through Deploy.
 
@@ -32,32 +32,33 @@ Set these under Settings → Secrets and variables → Actions:
 | --- | --- | --- |
 | `CLOUDFLARE_API_TOKEN` | deploy, Android release | A Cloudflare API token on the studios99salon account (`6f5e8931…bdfa`). Create it from the **Edit Cloudflare Workers** template and add **Workers R2 Storage: Edit**. |
 | `ANDROID_KEYSTORE_BASE64` | Android release | `android/signing/studio99.keystore`, base64-encoded. Every release must be signed with this key, or installed phones can never update. |
+| `DATABASE_URL_TEST` | CI tests | Pooled `postgresql://` connection string for the isolated `dev` branch of the `studio99` Neon project (never the `main` production branch). |
 | `TEST_CODE` | deploy | The owner's five-digit test code ([worker/test-code.ts](../worker/test-code.ts)). It must start with 0. Change it here and deploy again to stop the old one. |
-| `MONGODB_URI_TEST` | Manual Atlas workflow only | A `mongodb://` connection string for a database user that can only read and write `studio99_test` and `studio99_dev`. |
 
 From the studio's Mac, after `gh auth login`:
 
 ```bash
 base64 -i android/signing/studio99.keystore | gh secret set ANDROID_KEYSTORE_BASE64
 gh secret set CLOUDFLARE_API_TOKEN          # paste the token when asked
-gh secret set MONGODB_URI_TEST              # paste the test-only connection string
+gh secret set DATABASE_URL_TEST             # paste the Neon dev branch pooled connection string
 ```
 
-Live secrets (`MONGODB_URI` for `studio99` and the rest) stay as Worker secrets on Cloudflare
+Live secrets (`DATABASE_URL` for the `main` Neon branch and the rest) stay as Worker secrets on Cloudflare
 (`npx wrangler secret put …`). GitHub never needs them, because a deploy keeps the Worker's existing secrets.
 
-### Atlas: a test-only database user
+### Neon: an isolated `dev` branch for local dev and tests
 
-In Atlas → Database Access, add a user with the built-in role **readWrite** on `studio99_test` and on `studio99_dev`
-only. Use its connection string, in the plain `mongodb://host1,host2,…` form as in production, for `MONGODB_URI_TEST`
-and for the cloud environment below. Then an agent or a test run can never touch the live `studio99` database.
+In Neon (`wispy-voice-24455139`), `main` holds the live `studio99` schema, while the child `dev` branch holds
+`studio99_dev` and `studio99_test`. Use the `dev` branch's pooled connection string for `DATABASE_URL_TEST`, `.dev.vars`
+and cloud environments below. Because `dev` has its own compute and storage branch, an agent or test run can never touch
+the live `studio99` data on `main`.
 
 ### Claude Code cloud environment
 
 At claude.ai/code, create an environment for this repository:
 
-- Network access: **Trusted** (npm, GitHub and Atlas), or Custom with your Atlas hosts added.
-- Environment variables: `MONGODB_URI=<the test-only connection string>`.
+- Network access: **Trusted** (npm, GitHub and Neon), or Custom with `*.neon.tech` added.
+- Environment variables: `DATABASE_URL=<the Neon dev branch pooled connection string>`.
 - Setup: nothing extra. `.claude/settings.json` runs `scripts/cloud-setup.sh` when a cloud session starts. It installs
   the packages and writes `.dev.vars` pointing at `studio99_dev`.
 
@@ -68,8 +69,8 @@ reads `AGENTS.md`.
 
 1. At app.devin.ai, go to Settings → Connections and connect GitHub. Give it access to `studios99salon-netizen/studio99`.
 2. Settings → Environment → Blueprints: add the repository. Devin finds `.devin/blueprint.yaml` on `live`.
-3. In that repository's blueprint editor, open the **Secrets** tab and add `MONGODB_URI` (repository scope) with the
-   test-only connection string.
+3. In that repository's blueprint editor, open the **Secrets** tab and add `DATABASE_URL` (repository scope) with the
+   Neon `dev` branch pooled connection string.
 4. Optional: in the repository's **Advanced** tab, turn on "Run on every commit to default branch", so blueprint
    changes apply on their own. Otherwise press **Sync** after changing the file.
 
@@ -78,8 +79,8 @@ opening a pull request into `live` and merging it.
 
 ### Any other agent
 
-Codex, Cursor, Jules and others read `AGENTS.md`. Give the agent Node 22, set the environment variable `MONGODB_URI`
-to the test-only connection string, and use `bash scripts/cloud-setup.sh --force` as its setup command.
+Codex, Cursor, Jules and others read `AGENTS.md`. Give the agent Node 22, set the environment variable `DATABASE_URL`
+to the Neon `dev` branch pooled connection string, and use `bash scripts/cloud-setup.sh --force` as its setup command.
 
 ### Never give a cloud agent production keys
 
@@ -89,7 +90,7 @@ opening pull requests and merging them. GitHub Actions holds the production keys
 ## What a cloud session can and cannot do
 
 Can:
-- `npm run typecheck`, `npm run build`, `npm test` (with `MONGODB_URI`), `npx vitest run test/<file>.test.ts`.
+- `npm run typecheck`, `npm run build`, `npm test` (with `DATABASE_URL`), `npx vitest run test/<file>.test.ts`.
 - `npm run preview` serves the built site and the local Worker on port 5173. `/preview/` shows the employee screens without signing in.
 - `npm run seed:dev` and `npm run sandbox` against the dev and sandbox databases.
 - Push a branch, open a pull request into `live` and merge it once its checks pass. Merging it deploys.
@@ -115,5 +116,5 @@ These are the owner's standing decisions:
 - Cloudflare: only the studios99salon account (`account_id` in `wrangler.jsonc`).
 - The account is moving to Workers Paid. Add `"limits": { "cpu_ms": 5000 }` to `wrangler.jsonc` only after the owner
   confirms the upgrade, because free accounts reject that setting.
-- Data changes must be additive (MongoDB has no migrations), so the previous Worker keeps working during a deploy.
+- Data changes must be additive (records are JSON, with no migrations), so the previous Worker keeps working during a deploy.
 - Follow the [design principles](../README.md#design-principles) and the quiet-design skill for any UI.

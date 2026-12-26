@@ -101,7 +101,7 @@ Admin: ${adminEmail}
 Employee: ${staffEmail}
 Password for both sandbox accounts: ${password}\n`);
 
-const worker = spawn(wrangler[0], [...wrangler.slice(1), 'dev', '--local', '--persist-to', stateDir, '--var', `MONGODB_DB:${SANDBOX_DB}`,
+const worker = spawn(wrangler[0], [...wrangler.slice(1), 'dev', '--local', '--persist-to', stateDir, '--var', `MONGODB_DB:${SANDBOX_DB}`, '--var', `DATABASE_SCHEMA:${SANDBOX_DB}`,
   ...(values['env-file'] ? ['--env-file', values['env-file']] : []),
   '--ip', '127.0.0.1', '--port', port, '--inspector-port', '0'], { stdio: 'inherit' });
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => worker.kill(signal));

@@ -33,7 +33,7 @@ export function testEnv(env: Env): Env {
     delete: (keys) => env.PHOTOS.delete([keys].flat().map(photo)),
   };
   const limit = (limiter: RateLimit | undefined) => limiter && { limit: ({ key }: RateLimitOptions) => limiter.limit({ key: `test:${key}` }) };
-  return { ...env, MONGODB_DB: TEST_DATABASE, PHOTOS: photos, RL_API: limit(env.RL_API), RL_SENSITIVE: limit(env.RL_SENSITIVE) } as unknown as Env;
+  return { ...env, MONGODB_DB: TEST_DATABASE, DATABASE_SCHEMA: TEST_DATABASE, PHOTOS: photos, RL_API: limit(env.RL_API), RL_SENSITIVE: limit(env.RL_SENSITIVE) } as unknown as Env;
 }
 
 /** What the test code stands for: a new employee at a made-up branch. */

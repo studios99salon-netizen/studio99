@@ -733,16 +733,18 @@ describe('employee codes', () => {
 
   it('stops guessing: per network, then for the whole salon', async () => {
     const { owner, code } = await setUp();
+    // Its own network: the tests before this one count towards the shared address's 10 sign-ins a minute.
+    const here = '203.0.113.77';
     const wrong = code === '10000' ? '10001' : '10000';
-    for (let i = 0; i < 5; i++) expect((await enter(wrong)).status).toBe(401);
-    expect((await enter(code)).status).toBe(429); // even the right code, so a guesser learns nothing
+    for (let i = 0; i < 5; i++) expect((await enter(wrong, here)).status).toBe(401);
+    expect((await enter(code, here)).status).toBe(429); // even the right code, so a guesser learns nothing
     expect((await enter(code, '198.51.100.7')).status).toBe(200);
     const at = Math.floor(Date.now() / 1000) - 3600;
     await db().login_failures.insertMany(Array.from({ length: 95 }, () => ({ email: 'code:all', at })));
     expect((await enter(code, '198.51.100.7')).status).toBe(429);
     expect((await list(owner)).wrongCodes.today).toBe(100);
     expect((await call('/api/admin/codes/resume', { method: 'POST' }, owner)).status).toBe(200);
-    expect((await enter(code)).status).toBe(200);
+    expect((await enter(code, here)).status).toBe(200);
     const log = JSON.stringify(await db().audit_log.find({ action: 'auth.failed' }));
     expect(log).not.toContain(wrong);
   });

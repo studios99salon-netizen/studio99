@@ -231,31 +231,26 @@ const settings = [{
 
 const { client, db } = await connect(DEMO_DATABASE);
 try {
-  const password = await client.withSession((session) => session.withTransaction(async () => {
-    const prior = await db.collection('users').findOne({ _id: owner._id }, { session });
-    if (prior && prior.email !== DEMO_EMAIL) throw new Error('The demo database already contains an unrelated owner account.');
-    const password = process.env.DEMO_PASSWORD || (prior ? null : randomBytes(15).toString('base64url'));
-    if (password && (password.length < 12 || password.length > 128)) throw new Error('DEMO_PASSWORD must be 12–128 characters.');
-    const salt = password ? randomBytes(16) : null;
-    const passwordHash = salt ? pbkdf2Sync(password, salt, 100_000, 32, 'sha256').toString('hex') : prior.password_hash;
-    const users = people.map((user) => ({
-      ...user,
-      password_hash: user === owner ? passwordHash : '',
-      salt: user === owner ? salt?.toString('hex') ?? prior.salt : '',
-    }));
-    for (const [name, docs] of Object.entries({
-      users, sites: branches, settings, attendance, requests, tasks, employee_pay: pay, employee_goals: goals,
-      audit_log: activity, change_log: changes,
-    })) {
-      const collection = db.collection(name);
-      await collection.bulkWrite(docs.map((doc) => ({
-        replaceOne: { filter: { _id: doc._id }, replacement: doc, upsert: true },
-      })), { session });
-      await collection.deleteMany({ _id: { $nin: docs.map((doc) => doc._id) } }, { session });
-    }
-    if (process.env.DEMO_PASSWORD) await db.collection('sessions').deleteMany({ user_id: owner._id }, { session });
-    return password;
+  const prior = await db.collection('users').findOne({ _id: owner._id });
+  if (prior && prior.email !== DEMO_EMAIL) throw new Error('The demo database already contains an unrelated owner account.');
+  const password = process.env.DEMO_PASSWORD || (prior ? null : randomBytes(15).toString('base64url'));
+  if (password && (password.length < 12 || password.length > 128)) throw new Error('DEMO_PASSWORD must be 12–128 characters.');
+  const salt = password ? randomBytes(16) : null;
+  const passwordHash = salt ? pbkdf2Sync(password, salt, 100_000, 32, 'sha256').toString('hex') : prior.password_hash;
+  const users = people.map((user) => ({
+    ...user,
+    password_hash: user === owner ? passwordHash : '',
+    salt: user === owner ? salt?.toString('hex') ?? prior.salt : '',
   }));
+  for (const [name, docs] of Object.entries({
+    users, sites: branches, settings, attendance, requests, tasks, employee_pay: pay, employee_goals: goals,
+    audit_log: activity, change_log: changes,
+  })) {
+    const collection = db.collection(name);
+    for (const doc of docs) await collection.replaceOne({ _id: doc._id }, doc, { upsert: true });
+    await collection.deleteMany({ _id: { $nin: docs.map((doc) => doc._id) } });
+  }
+  if (process.env.DEMO_PASSWORD) await db.collection('sessions').deleteMany({ user_id: owner._id });
   console.log(`Demo ready for ${today} IST: ${people.length} people, ${branches.length} branches, ${attendance.length} attendance records, ${tasks.length} tasks, ${requests.length} requests, ${pay.length} pay summaries and ${goals.length} goals.`);
   console.log(`Email: ${DEMO_EMAIL}\n${password ? `Password: ${password}` : 'The existing demo password still works.'}`);
 } finally {

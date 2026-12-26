@@ -4,6 +4,7 @@ import { EMBEDDING_SIZE, SCAN_POSES } from '../src/face-scan';
 import { TERMS_VERSION } from '../src/consent';
 import { database } from '../worker/db';
 import worker from '../worker/index';
+import { mongo } from '../worker/mongo';
 import { clearTests, testEnv } from '../worker/test-code';
 import { db, insertSite, resetDb } from './db';
 
@@ -32,8 +33,8 @@ const form = (fields: Record<string, string>) => {
   return f;
 };
 
-// The shared Atlas test user may only open studio99_test and studio99_dev; pull requests run on a local MongoDB.
-describe.skipIf(!env.MONGODB_URI.includes('127.0.0.1'))('the test code', () => {
+// Uses the studio99_code_test schema on Neon's dev branch. Testers' own data is on the main branch.
+describe('the test code', () => {
   beforeEach(async () => {
     network++;
     await resetDb();
@@ -80,6 +81,14 @@ describe.skipIf(!env.MONGODB_URI.includes('127.0.0.1'))('the test code', () => {
     expect((await env.PHOTOS.list({ prefix: 'code-test/' })).objects).toEqual([]);
     expect((await call('/api/auth/me', {}, token)).status).toBe(401);
     expect(await db().sites.count({})).toBe(1);
+  });
+
+  it('never opens the live schema, however the database is named', async () => {
+    const live = { ...bindings, DATABASE_SCHEMA: 'studio99', MONGODB_DB: 'studio99' } as unknown as Env;
+    const schemaOf = async (on: Env) => JSON.parse((await mongo(on).dump()).json).database;
+    expect(await schemaOf(testEnv(live))).toBe('studio99_code_test');
+    // Even if only the older name is switched.
+    expect(await schemaOf({ ...live, MONGODB_DB: 'studio99_code_test' } as unknown as Env)).toBe('studio99_code_test');
   });
 
   it('needs the secret, and one that starts with 0', async () => {
