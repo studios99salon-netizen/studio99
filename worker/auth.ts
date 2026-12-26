@@ -6,6 +6,7 @@ import { database, presentConsent, type DevicePlatform, type SessionDoc, type Us
 import { bearer, DEMO_DATABASE, DEMO_EMAIL, DEMO_TOKEN_PREFIX, isDemoToken } from './demo';
 import { hashPassword, newSessionToken, sha256Hex, verifyPassword } from './crypto';
 import { audit } from './audit';
+import { isTest, TEST_TOKEN_PREFIX } from './test-code';
 import { closedMessage, getControl, latestAndroid } from './app-state';
 import { setWriteContext } from './mongo';
 import { jsonBody, sensitiveRateLimit } from './protect';
@@ -64,7 +65,7 @@ export function loginIdentifier(body: { login?: unknown; email?: unknown } | nul
 }
 
 export async function createSession(c: Context<AppEnv>, userId: number, demo = false) {
-  const token = (demo ? DEMO_TOKEN_PREFIX : '') + newSessionToken();
+  const token = (demo ? DEMO_TOKEN_PREFIX : isTest(c.env) ? TEST_TOKEN_PREFIX : '') + newSessionToken();
   const tokenHash = await sha256Hex(token);
   const session = database(c.env).sessions.insertOne({
     _id: tokenHash, user_id: userId, expires_at: now() + (demo ? 1 : SESSION_DAYS) * 86_400,
@@ -210,7 +211,12 @@ auth.post('/device', requireAuth, async (c) => {
   const located = where.city || where.country ? where : {};
   const report = deviceReport(body);
   const db = database(c.env);
-  await db.sessions.updateOne({ _id: c.get('tokenHash') }, { $set: { ...report, ...located, last_seen_at: now() } });
+  await db.sessions.updateOne({ _id: c.get('tokenHash') }, { $set: {
+    ...report, ...located, last_seen_at: now(),
+    // An employee's code works only once, so using the app keeps them signed in; 30 days without it signs them out.
+    // The same goes for the owner in a phone app, but not in a browser, which may be a shared computer.
+    ...((c.get('user').role === 'staff' || report.platform === 'android' || /^(iPhone|iPad) app$/.test(report.device ?? '')) && { expires_at: now() + SESSION_DAYS * 86_400 }),
+  } });
   // The owner's list of codes keeps the last device after it signs out.
   if (report.device) await db.employee_codes.updateOne({ user_id: c.get('user').id }, { $set: { last_device: report.device } });
   return c.json({ ok: true });

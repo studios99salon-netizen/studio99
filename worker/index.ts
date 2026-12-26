@@ -6,7 +6,7 @@ import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import { admin } from './admin';
 import { attendance } from './attendance';
-import { codesAdmin, signup } from './codes';
+import { codesAdmin, signOutSharers, signup } from './codes';
 import { auth, loginIdentifier } from './auth';
 import { compensation, compensationAdmin } from './compensation';
 import { consent, consentAdmin } from './consent';
@@ -19,12 +19,14 @@ import { erase } from './erase';
 import { history } from './history';
 import { Frozen } from './journal';
 import { idempotency } from './idempotency';
+import { refusedDevice } from './iphone-only';
 import { customers } from './customers';
 import { dingg } from './dingg';
 import { invoices } from './invoices';
 import { messages, messagesAdmin } from './messages';
 import { healthReport, log, observe, runMaintenance } from './observe';
 import { apiRateLimit, bodySizeLimit, MAX_JSON_BYTES } from './protect';
+import { clearTests, isTest, isTestCode, isTestToken, testEnv } from './test-code';
 import { work, workAdmin } from './work';
 import type { AppEnv } from './types';
 
@@ -61,6 +63,21 @@ app.use('*', async (c, next) => {
   throw new HTTPException(403, { message: 'The client demo is read-only.' });
 });
 app.use('*', appGate);
+// The first request after a deploy (its own health check) signs out anyone still sharing a code.
+let sharersChecked = false;
+app.use('*', async (c, next) => {
+  if (!sharersChecked && c.env.MONGODB_DB !== DEMO_DATABASE && !isTest(c.env)) {
+    sharersChecked = true;
+    try {
+      const devices = await signOutSharers(c.env);
+      if (devices) log('warn', 'codes.sharers_signed_out', { devices });
+    } catch (err) {
+      sharersChecked = false;
+      log('error', 'codes.sharers_failed', { message: String(err).slice(0, 300) });
+    }
+  }
+  return next();
+});
 app.use('*', (c, next) => c.env.MONGODB_DB === DEMO_DATABASE ? next() : idempotency(c, next));
 
 app.route('/auth', auth);
@@ -132,11 +149,20 @@ apiGateway.post('/api/auth/login',
     return app.fetch(c.req.raw, c.env, c.executionCtx);
   },
 );
+// The owner's test code opens the app on its own database (test-code.ts).
+apiGateway.on('POST', ['/api/signup/code', '/api/signup/register'],
+  bodyLimit({ maxSize: MAX_JSON_BYTES, onError: (c) => c.json({ error: 'That request is too large' }, 413) }),
+  async (c) => {
+    const body = await c.req.raw.clone().json<{ code?: unknown } | null>().catch(() => null);
+    return app.fetch(c.req.raw, isTestCode(c.env, body?.code) ? testEnv(c.env) : c.env, c.executionCtx);
+  },
+);
 function fetchApi(request: Request, env: Env, ctx: ExecutionContext): Response | Promise<Response> {
   if (isDemoToken(request.headers.get('Authorization') ?? undefined)) {
     return env.MONGO.getByName(DEMO_DATABASE).serveDemo(request);
   }
-  if (request.method === 'POST' && new URL(request.url).pathname === '/api/auth/login') {
+  if (isTestToken(request.headers.get('Authorization') ?? undefined)) return app.fetch(request, testEnv(env), ctx);
+  if (request.method === 'POST' && ['/api/auth/login', '/api/signup/code', '/api/signup/register'].includes(new URL(request.url).pathname)) {
     return apiGateway.fetch(request, env, ctx);
   }
   return app.fetch(request, env, ctx);
@@ -147,9 +173,10 @@ export default {
     const url = new URL(request.url);
     // The home page depends on the address: the public landing page on salon99.studio, the staff app elsewhere.
     if (url.pathname === '/') return env.ASSETS.fetch(env.LANDING_HOSTS.split(',').includes(url.hostname) ? new Request(new URL('/welcome/', url), request) : request);
-    return fetchApi(request, env, ctx);
+    return refusedDevice(request) ?? fetchApi(request, env, ctx);
   },
-  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+  async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    if (new Date(controller.scheduledTime).getUTCDate() === 1) ctx.waitUntil(clearTests(env).catch((e) => log('error', 'test_code.clear_failed', { message: String(e) })));
     ctx.waitUntil(withDatabase(env, () => runMaintenance(env)).catch((e) => log('error', 'maintenance.failed', { message: String(e) })));
   },
 } satisfies ExportedHandler<Env>;

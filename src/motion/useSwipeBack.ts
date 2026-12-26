@@ -1,5 +1,6 @@
 'use client';
 
+import { backTo } from '../back';
 import { animate, useMotionValue } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef } from 'react';
@@ -44,7 +45,7 @@ export function useSwipeBack(href: string | undefined) {
       const leave = () => {
         if (!goingBack.current) return; // a late callback after the person took over
         goingBack.current = false;
-        router.push(href);
+        backTo(href, router);
       };
       // Hand over as soon as the column has left the screen, not when the spring's tail rests.
       const stopWatching = x.on('change', (value) => { if (value >= s.width - 1) { stopWatching(); leave(); } });

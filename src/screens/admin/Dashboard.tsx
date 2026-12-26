@@ -15,6 +15,7 @@ import Icon from '../../components/Icon';
 import PhotoMorph from '../../components/PhotoMorph';
 import { ListSkeleton } from '../../components/Skeleton';
 import { formatClock, formatDate, formatDay, formatDuration, formatTime, todayLocal } from '../../format';
+import ShiftHistory from './ShiftHistory';
 
 const attendanceExport = registerPlugin<{ saveCsv(options: { filename: string; csv: string }): Promise<void> }>('AttendanceExport');
 
@@ -115,7 +116,7 @@ export function AddAttendanceDialog({ person, date, timezone, onClose, onSaved }
 export default function Dashboard() {
   const { user: me } = useAuth();
   const [selectedDate, setDate] = useState('');
-  const { data, error, mutate, isValidating } = useSWR<DayData, Error>(
+  const { data, error, mutate } = useSWR<DayData, Error>(
     selectedDate ? `/api/admin/attendance?date=${selectedDate}` : '/api/admin/attendance',
     { keepPreviousData: false, refreshInterval: selectedDate ? 0 : 30_000, revalidateOnFocus: true, revalidateOnReconnect: true },
   );
@@ -124,6 +125,12 @@ export default function Dashboard() {
   const [exportError, setExportError] = useState<string | null>(null);
   const [viewing, setViewing] = useState<{ url: string; label: string; from: HTMLElement } | null>(null);
   const [correcting, setCorrecting] = useState<{ user: Person; record: AttendanceRecord } | null>(null);
+  // Pay comes with the same record, so only the owner can open someone's 30 days.
+  const owner = accessOf(me) === 'admin';
+  const [timesFor, setTimesFor] = useState<Person | null>(null);
+  const name = (person: Person) => (owner
+    ? <button type="button" className="name-link" aria-label={`${person.name}’s last 30 days`} onClick={() => setTimesFor(person)}>{person.name}</button>
+    : person.name);
   const [adding, setAdding] = useState<Person | null>(null);
   // Managers cannot add or correct their own day; the server enforces it, the button is just hidden.
   const canEdit = (p: Person) => canEditAttendance(accessOf(me), me?.id, p.id);
@@ -165,18 +172,14 @@ export default function Dashboard() {
   const s = data?.summary;
   return <div>
     <div className="dash-head"><h2>{date === today ? 'Today' : formatDay(date)}</h2><label><span className="sr-only">Attendance date</span><input type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value === today ? '' : e.target.value)} /></label></div>
-    {!selectedDate && data && !error && <div className="section-heading">
-      <span className="muted small">Updates every 30 seconds</span>
-      <button className="text-button" disabled={isValidating} onClick={() => void mutate()}>{isValidating ? 'Updating…' : 'Refresh'}</button>
-    </div>}
     {error && <div className="error" role="alert">{error.message}<button className="link" onClick={() => void mutate()}>Try again</button></div>}
     {!data && !error && <ListSkeleton rows={4} label="Loading team attendance" />}
     {data && <>
-      <div className="stats four">
-        <div className="stat ok"><b>{s?.present ?? data.present.length}</b><span>Present</span></div>
-        <div className="stat accent"><b>{s?.late ?? 0}</b><span>Late</span></div>
-        <div className="stat bad"><b>{s?.absent ?? data.absent.length}</b><span>Absent</span></div>
-        <div className="stat bad"><b>{s?.missedCheckout ?? 0}</b><span>No check-out</span></div>
+      <div className="stats">
+        <div className="stat"><b>{s?.present ?? data.present.length}</b><span>Present</span></div>
+        <div className="stat"><b>{s?.late ?? 0}</b><span>Late</span></div>
+        <div className="stat"><b>{s?.absent ?? data.absent.length}</b><span>Absent</span></div>
+        <div className="stat"><b>{s?.missedCheckout ?? 0}</b><span>No check-out</span></div>
       </div>
       {data.rules && <p className="muted small rules-line">Shift {formatClock(data.rules.shiftStart)}–{formatClock(data.rules.shiftEnd)} · {data.rules.graceMinutes} min grace</p>}
       <h3>Present · {data.present.length}</h3><ul className="list">{data.present.map(({ user, record }) => <li key={record.id} className="person">
@@ -184,25 +187,26 @@ export default function Dashboard() {
           <AttendanceThumbnail id={record.id} name={user.name} onOpen={(url, from) => setViewing({ url, label: 'Check-in photo', from })} />
           {record.hasCheckoutPhoto && <AttendanceThumbnail id={record.id} name={user.name} checkout onOpen={(url, from) => setViewing({ url, label: 'Check-out photo', from })} />}
         </div>}
-        <div className="grow"><div>{user.name}</div><div className="muted small">In {formatTime(record.checkedInAt, data.timezone)}{record.checkedOutAt ? ` · Out ${formatTime(record.checkedOutAt, data.timezone)} (${formatDuration(record.workMinutes)})` : ' · Still in'} · {record.siteName ?? (record.manual ? 'No branch' : 'Removed location')}{record.manual ? '' : ` · ${record.distanceM} m away`}</div><DayStatusTags record={record} compact /></div>
+        <div className="grow"><div>{name(user)}</div><div className="muted small">In {formatTime(record.checkedInAt, data.timezone)}{record.checkedOutAt ? ` · Out ${formatTime(record.checkedOutAt, data.timezone)} (${formatDuration(record.workMinutes)})` : ' · Still in'} · {record.siteName ?? (record.manual ? 'No branch' : 'Removed location')}{record.manual ? '' : ` · ${record.distanceM} m away`}</div><DayStatusTags record={record} compact /></div>
         {canEdit(user) && <button className="link" onClick={() => setCorrecting({ user, record })} aria-label={`Correct ${user.name}’s attendance`}>Correct</button>}
       </li>)}{data.present.length === 0 && <li className="muted">No check-ins recorded for this date.</li>}</ul>
       <h3>Absent · {data.absent.length}</h3><ul className="list">{data.absent.map((p) => <li key={p.id} className="person">
-        <div className="grow"><div>{p.name}</div><div className="muted small">{signInName(p)}</div></div>
+        <div className="grow"><div>{name(p)}</div><div className="muted small">{signInName(p)}</div></div>
         {canEdit(p) && <button className="link" onClick={() => setAdding(p)} aria-label={`Add ${p.name}’s attendance`}>Add attendance</button>}
       </li>)}{data.absent.length === 0 && <li className="muted">{data.notStarted?.length ? 'Attendance hasn’t started yet.' : data.closed ? `Salon closed: ${data.closed}.` : data.onLeave?.length ? 'Everyone else has checked in.' : 'Everyone has checked in.'}</li>}</ul>
       {!!data.notStarted?.length && <>
         <h3>Not clocked in · {data.notStarted.length}</h3>
         <ul className="list">{data.notStarted.map((person) => <li key={person.id} className="person">
-          <div className="grow">{person.name}<div className="muted small">{signInName(person)}</div></div>
+          <div className="grow"><div>{name(person)}</div><div className="muted small">{signInName(person)}</div></div>
         </li>)}</ul>
       </>}
       {!!data.onLeave?.length && <><h3>On leave · {data.onLeave.length}</h3><ul className="list">{data.onLeave.map((p) => <li key={p.id} className="person">
-        <div className="grow"><div>{p.name}</div><div className="muted small">{signInName(p)}</div></div>
+        <div className="grow"><div>{name(p)}</div><div className="muted small">{signInName(p)}</div></div>
         <span className="pill small-pill neutral">{p.type === 'remote' ? 'Working from home' : 'Approved leave'}</span>
       </li>)}</ul></>}
     </>}
-    <form className="card" onSubmit={exportCsv}><h3>Export attendance</h3><p className="muted small">Download check-in and check-out records, with lateness, overtime and corrections, as a CSV file.</p><div className="row wrap"><label>From<input type="date" required value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></label><label>To<input type="date" required value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} /></label></div>{exportError && <p className="error" role="alert">{exportError}</p>}<button className="btn secondary" disabled={exporting}><Icon name="doc" size={18} />{exporting ? 'Preparing…' : 'Download CSV'}</button></form>
+    {(data || error) && <form className="card" onSubmit={exportCsv}><h3>Download records</h3><div className="row wrap"><label>From<input type="date" required value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></label><label>To<input type="date" required value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} /></label></div>{exportError && <p className="error" role="alert">{exportError}</p>}<button className="btn secondary" disabled={exporting}><Icon name="doc" size={18} />{exporting ? 'Preparing…' : 'Download CSV'}</button></form>}
+    {timesFor && <ShiftHistory person={timesFor} onClose={() => setTimesFor(null)} />}
     {viewing && <PhotoMorph key={viewing.url} url={viewing.url} label={viewing.label} from={viewing.from} onClose={() => setViewing(null)} />}
     {adding && data && <AddAttendanceDialog timezone={data.timezone} person={adding} date={data.date} onClose={() => setAdding(null)} onSaved={() => { setAdding(null); void mutate(); }} />}
     {correcting && data && <CorrectDialog timezone={data.timezone} person={correcting.user} record={correcting.record} onClose={() => setCorrecting(null)} onSaved={() => { setCorrecting(null); void mutate(); }} />}

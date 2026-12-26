@@ -68,7 +68,7 @@ const isPgDuplicate = (err: unknown) => (err as { code?: string } | null)?.code 
 // Schema & table layout.
 
 export const COLLECTIONS = [
-  'counters', 'users', 'sessions', 'login_failures', 'sites', 'settings', 'attendance', 'requests', 'tasks',
+  'shift_delivery', 'counters', 'users', 'sessions', 'login_failures', 'sites', 'settings', 'attendance', 'requests', 'tasks',
   'attendance_faces', 'attendance_liveness', 'audit_log', 'idempotency_keys', 'employee_invites', 'employee_codes', 'employee_pay',
   'employee_goals', 'change_log', 'freezes', 'messages', 'invoices', 'services', 'customers',
 ] as const;
@@ -81,7 +81,7 @@ const NUMERIC_ID_TABLES: ReadonlySet<string> = new Set([
 ]);
 
 const STRING_ID_TABLES: ReadonlySet<string> = new Set([
-  'counters', 'sessions', 'settings', 'idempotency_keys', 'employee_invites', 'employee_pay', 'change_log',
+  'counters', 'sessions', 'settings', 'idempotency_keys', 'employee_invites', 'employee_pay', 'change_log', 'shift_delivery',
 ]);
 
 type IdKind = 'numeric' | 'string' | 'none';
@@ -102,7 +102,10 @@ const fq = (schema: string, table: string) => `${assertIdent(schema, 'schema')}.
 
 function activeSchema(env: Env): string {
   const envRec = env as unknown as Record<string, string | undefined>;
-  if (envRec.MONGODB_DB === DEMO_DATABASE) return DEMO_DATABASE;
+  // The client demo and the owner's test code (test-code.ts) switch database per request with MONGODB_DB. They must win
+  // over the configured schema, or they would read, change and empty the live data.
+  const name = envRec.MONGODB_DB;
+  if (name && (name === DEMO_DATABASE || name.endsWith('_test'))) return name;
   return envRec.DATABASE_SCHEMA || envRec.MONGODB_DB || 'studio99';
 }
 

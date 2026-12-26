@@ -8,11 +8,11 @@ or any fresh clone can do the work. Shipping goes through GitHub: nothing has to
 | Change | How it ships | Where it runs |
 | --- | --- | --- |
 | Web, dashboard, API, Worker | Merge a pull request into `live` | `.github/workflows/deploy.yml` builds, deploys and checks `/api/health?deep` |
-| Native Android (icon, permissions, plugins, launch screen) | Actions → **Release Android** → Run workflow on `live` | `.github/workflows/release-android.yml` signs the APK, uploads it to R2 and commits the version bump to `live` |
+| Android UI, assets and native changes | Actions → **Release Android** → Run workflow on `live` | `.github/workflows/release-android.yml` signs the APK, uploads it to R2 and commits the version bump to `live` |
 | Undo a bad release | Actions → **Roll back** → Run workflow | `.github/workflows/rollback.yml` puts the previous version back; Deploy also does this itself when its health check fails |
 | Every push and pull request | Automatic | `.github/workflows/ci.yml` runs typecheck and build; pull requests into `live` also run the Neon Postgres tests |
 
-Phones load the live site, so a web deploy reaches the Android app on its next open. Only native changes need a release.
+From 1.31 onward, Android packages the full frontend. Run Release Android after merging UI, asset or native changes. API-only changes still ship through Deploy.
 
 Branches:
 - `live` is the default branch and what is deployed. Every push to it deploys, and cloud sessions start from it.
@@ -33,6 +33,7 @@ Set these under Settings → Secrets and variables → Actions:
 | `CLOUDFLARE_API_TOKEN` | deploy, Android release | A Cloudflare API token on the studios99salon account (`6f5e8931…bdfa`). Create it from the **Edit Cloudflare Workers** template and add **Workers R2 Storage: Edit**. |
 | `ANDROID_KEYSTORE_BASE64` | Android release | `android/signing/studio99.keystore`, base64-encoded. Every release must be signed with this key, or installed phones can never update. |
 | `DATABASE_URL_TEST` | CI tests | Pooled `postgresql://` connection string for the isolated `dev` branch of the `studio99` Neon project (never the `main` production branch). |
+| `TEST_CODE` | deploy | The owner's five-digit test code ([worker/test-code.ts](../worker/test-code.ts)). It must start with 0. Change it here and deploy again to stop the old one. |
 
 From the studio's Mac, after `gh auth login`:
 
@@ -106,7 +107,8 @@ These are the owner's standing decisions:
 - Ship at once: merge each feature's pull request into `live` as soon as its checks pass. Don't leave it open for
   the owner.
 - One address and one sign-in: `dashboard.salon99.studio` with `/login/`. Do not add a second address or a second
-  sign-in. Do not redirect `/` on the dashboard host, because the Android app loads `/`. `app.salon99.studio` stays until
+  sign-in. The one exception is `iphone.salon99.studio` (2026-12-25), the same site as the iPhone Home Screen app.
+  Do not redirect `/` on the dashboard host, because the Android app loads `/`. `app.salon99.studio` stays until
   every phone runs 1.25 or later (Team management → App control).
 - Android updates reach phones only through the in-app updater (Release Android). Never plan on a cable or adb, and
   never send APK files. Never change the signing key.

@@ -29,6 +29,7 @@ export interface PrivacyContact { studio: string; name: string; email: string; p
 export function needsOnboarding(user: { consent?: Consent; access?: string; role?: string } | null | undefined): boolean {
   if (!user) return false;
   const c = user.consent ?? NO_CONSENT;
-  const team = (user.access ?? (user.role === 'admin' ? 'admin' : 'staff')) !== 'staff';
-  return c.terms !== TERMS_VERSION || (team && c.team !== TEAM_VERSION) || c.face === null || c.location === null;
+  const access = user.access ?? user.role ?? 'staff';
+  const team = access !== 'staff';
+  return c.terms !== TERMS_VERSION || (team && c.team !== TEAM_VERSION) || (access !== 'admin' && (c.face === null || c.location === null));
 }

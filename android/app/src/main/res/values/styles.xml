@@ -15,6 +15,8 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Shows behind the status and navigation bars. -->
+        <item name="android:windowBackground">@color/systemBarTop</item>
         <!-- Match the app canvas (top) and navigation bar surface (bottom). -->
         <item name="android:statusBarColor">@color/systemBarTop</item>
         <item name="android:navigationBarColor">@color/systemBarBottom</item>
@@ -23,11 +25,15 @@
     </style>
 
 
-    <!-- Launch screen: a plain canvas in the app's own colour, no logo. -->
+    <!-- Launch screen: the name animates in on blue. OpeningScreen.java takes over from its last frame. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="android:background">@color/systemBarTop</item>
-        <item name="windowSplashScreenBackground">@color/systemBarTop</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
+        <item name="windowSplashScreenBackground">@color/opening</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/opening_mark_in</item>
+        <item name="windowSplashScreenAnimationDuration">820</item>
+        <item name="android:statusBarColor">@color/opening</item>
+        <item name="android:navigationBarColor">@color/opening</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 </resources>

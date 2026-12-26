@@ -1,12 +1,12 @@
-import { Capacitor } from '@capacitor/core';
 import { accessOf, type User } from './api';
+import { isPhoneApp } from './phone-app';
 
 export const DASHBOARD_HOME = '/dashboard/';
 
-// Both sign-in and returning sessions open the attendance app on Android, including for owners.
+export const OWNER_APP_HOME = '/admin/overview';
 export function landingFor(user: Pick<User, 'role' | 'access'>): string {
-  if (Capacitor.isNativePlatform()) return '/attendance/';
-  return accessOf(user) === 'admin' ? DASHBOARD_HOME : '/';
+  if (accessOf(user) !== 'admin') return '/';
+  return isPhoneApp() ? OWNER_APP_HOME : DASHBOARD_HOME;
 }
 
 /**

@@ -42,6 +42,8 @@ export interface BrushaCta {
   label: string
   /** Link target */
   href: string
+  /** Makes it a button that runs this instead of a link (navCta only) */
+  onClick?: () => void
 }
 
 export interface BrushaProps {
@@ -56,16 +58,23 @@ export interface BrushaProps {
   girl?: BrushaImage & { hoverSrc: string }
   /** Navigation links; they sit before the call-to-action on desktop and in a menu on phones. Default: none */
   navLinks?: Array< { label: string; href: string } >
-  /** Hero copy: headline lines, description lines (broken where the reference breaks them on desktop) and the three buttons */
+  /** Hero copy: headline lines, description lines (broken where the reference breaks them on desktop) and the three buttons, each optional */
   copy?: {
     headline: string[]
     description: string[]
-    navCta: BrushaCta
-    primaryCta: BrushaCta
-    secondaryCta: BrushaCta
+    navCta?: BrushaCta
+    primaryCta?: BrushaCta
+    secondaryCta?: BrushaCta
   }
+  /** Shown under the description, where the buttons go. Default: none */
+  children?: ReactNode
   /** Forces reduced motion on or off; by default the visitor's prefers-reduced-motion setting is used */
   reducedMotion?: boolean
+  /**
+   * Keeps the plants, waves, sun and bird moving all the time. Default: off, because it is over 100 endless animations:
+   * on a mid-range phone they took two CPU cores and drew only 10 frames a second. Hover still moves each piece
+   */
+  idleMotion?: boolean
   /** Extra classes for the outer wrapper */
   className?: string
 }
@@ -207,7 +216,9 @@ interface BrushaContextValue {
   LOGO: BrushaImage & { letterEdges?: number[] }
   NAV_LINKS: Array< { label: string; href: string } >
   COPY: NonNullable< BrushaProps['copy'] >
+  EXTRA: ReactNode
   REDUCED: boolean | undefined
+  IDLE_MOTION: boolean
 }
 
 const BrushaContext = createContext< BrushaContextValue | null >(null)
@@ -1977,6 +1988,9 @@ const LogoIntro = () => {
 
 
 
+const NAV_CTA =
+  'lm-nav-cta bg-lm-primary flex h-10 items-center gap-2 rounded-full px-4 text-[0.875rem] font-medium text-white sm:gap-2.5 sm:px-[18px] md:h-[max(36px,calc(2.65*var(--u)))] md:px-[max(18px,calc(1.4*var(--u)))] md:text-[max(14px,calc(1.06*var(--u)))]'
+
 /**
  * The wordmark paints in (LogoIntro), then the links and the Get in touch button fade up, each holding its
  * final space from the start so nothing shifts. Below 768px the links move into a small menu that closes on
@@ -2036,15 +2050,18 @@ const HeroNavbar = () => {
         </nav>
 
         {/* The wrapper animates, so the button's own hover lift (CSS transform) stays intact */}
-        <div style={revealStyle({ delay: NAV_INTRO.cta, y: 0, duration: 0.45 })} className='lm-enter'>
-          <a
-            href={COPY.navCta.href}
-            className='lm-nav-cta bg-lm-primary flex h-10 items-center gap-2 rounded-full px-4 text-[0.875rem] font-medium text-white sm:gap-2.5 sm:px-[18px] md:h-[max(36px,calc(2.65*var(--u)))] md:px-[max(18px,calc(1.4*var(--u)))] md:text-[max(14px,calc(1.06*var(--u)))]'
-          >
-            {COPY.navCta.label}
-            <ArrowRight aria-hidden className='lm-nav-arrow size-4' strokeWidth={2} />
-          </a>
-        </div>
+        {COPY.navCta && <div style={revealStyle({ delay: NAV_INTRO.cta, y: 0, duration: 0.45 })} className='lm-enter'>
+          {COPY.navCta.onClick ? (
+            <button type='button' onClick={COPY.navCta.onClick} className={NAV_CTA}>
+              {COPY.navCta.label}
+            </button>
+          ) : (
+            <a href={COPY.navCta.href} className={NAV_CTA}>
+              {COPY.navCta.label}
+              <ArrowRight aria-hidden className='lm-nav-arrow size-4' strokeWidth={2} />
+            </a>
+          )}
+        </div>}
 
         {/* On phones the links live in a small menu */}
         {NAV_LINKS.length > 0 && <button
@@ -2096,7 +2113,7 @@ const HeroNavbar = () => {
 
 
 const HeroContent = () => {
-  const { COPY } = useBrusha()
+  const { COPY, EXTRA } = useBrusha()
 
   return (
     <div className='lm-copy lm-pad-x relative z-10 pt-[max(40px,calc(3*var(--u)))]'>
@@ -2105,7 +2122,7 @@ const HeroContent = () => {
         {COPY.headline.map((line, i) => (
           <span key={line} className='block md:whitespace-nowrap'>
             <HeroReveal as='span' delay={INTRO.headline[i] ?? 0} y={0} className='block'>
-              {line}
+              {line}{' '}
             </HeroReveal>
           </span>
         ))}
@@ -2121,23 +2138,25 @@ const HeroContent = () => {
         </p>
       </HeroReveal>
 
-      <HeroReveal delay={INTRO.cta} y={0}>
+      {EXTRA && <HeroReveal delay={INTRO.cta} y={0}>{EXTRA}</HeroReveal>}
+
+      {(COPY.primaryCta || COPY.secondaryCta) && <HeroReveal delay={INTRO.cta} y={0}>
         <div className='lm-cta-row mt-[max(20px,calc(1.4*var(--u)))] flex flex-wrap items-center gap-3'>
-          <a
+          {COPY.primaryCta && <a
             href={COPY.primaryCta.href}
             className='lm-primary-cta bg-lm-primary flex h-11 items-center gap-3 rounded-full px-6 text-[0.9375rem] font-medium text-white md:h-[max(40px,calc(2.9*var(--u)))] md:px-[max(22px,calc(1.75*var(--u)))] md:text-[max(15px,calc(1.1*var(--u)))]'
           >
             {COPY.primaryCta.label}
             <ArrowRight aria-hidden className='lm-primary-arrow size-4' strokeWidth={2} />
-          </a>
-          <a
+          </a>}
+          {COPY.secondaryCta && <a
             href={COPY.secondaryCta.href}
             className='lm-secondary-cta flex h-11 items-center rounded-full px-6 text-[0.9375rem] font-medium md:h-[max(40px,calc(2.9*var(--u)))] md:px-[max(22px,calc(1.75*var(--u)))] md:text-[max(15px,calc(1.1*var(--u)))]'
           >
             {COPY.secondaryCta.label}
-          </a>
+          </a>}
         </div>
-      </HeroReveal>
+      </HeroReveal>}
     </div>
   )
 }
@@ -2241,8 +2260,9 @@ const HeroIllustration = () => {
 
   // States
 
-  // The idle loops (plants, waves, sun, star, bird) play only while the artwork is on screen and the tab is visible
-  const [loopsRun, setLoopsRun] = useState(true)
+  // The idle loops (plants, waves, sun, star, bird) play only if asked for, while the artwork is on screen and the tab is visible
+  const { IDLE_MOTION } = useBrusha()
+  const [loopsRun, setLoopsRun] = useState(IDLE_MOTION)
 
   // Refs
   const ref = useRef< HTMLDivElement >(null)
@@ -2254,7 +2274,7 @@ const HeroIllustration = () => {
   useEffect(() => {
     const element = ref.current
 
-    if (!element) return
+    if (!element || !IDLE_MOTION) return
 
     let onScreen = true
 
@@ -2272,7 +2292,7 @@ const HeroIllustration = () => {
       observer.disconnect()
       document.removeEventListener('visibilitychange', sync)
     }
-  }, [])
+  }, [IDLE_MOTION])
 
   // Vars
   const { width, height } = ILLUSTRATION_FRAME
@@ -2907,14 +2927,10 @@ const Brusha = ({
   logo,
   girl,
   navLinks = [],
-  copy = {
-    headline: [],
-    description: [],
-    navCta: { label: '', href: '#' },
-    primaryCta: { label: '', href: '#' },
-    secondaryCta: { label: '', href: '#' }
-  },
+  copy = { headline: [], description: [] },
+  children,
   reducedMotion,
+  idleMotion = false,
   className
 }: BrushaProps) => {
   const value: BrushaContextValue = {
@@ -2923,7 +2939,9 @@ const Brusha = ({
     LOGO: logo ?? EMPTY_IMAGE,
     NAV_LINKS: navLinks,
     COPY: copy,
-    REDUCED: reducedMotion
+    EXTRA: children,
+    REDUCED: reducedMotion,
+    IDLE_MOTION: idleMotion
   }
 
   return (

@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import useSWR from 'swr';
 import type { CompensationResponse } from '../compensation';
+import SmoothHeight from './ui/SmoothHeight';
 import { formatDuration } from '../format';
 
-const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
+const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', trailingZeroDisplay: 'stripIfInteger' });
 const quantity = new Intl.NumberFormat('en-IN');
 const rupees = (paise: number) => currency.format(paise / 100);
 
@@ -31,36 +32,38 @@ export default function CompensationCard({ preview }: { preview: boolean }) {
   const selected = preview ? sample : data;
   const record = selected?.compensation;
 
-  return <section className="card compensation-card" aria-labelledby="compensation-heading">
-    <div className="compensation-header">
-      <h2 id="compensation-heading">Pay and targets</h2>
-      <label>Month<input type="month" value={month || selected?.month || ''} disabled={preview} onChange={(e) => setMonth(e.target.value)} /></label>
-    </div>
-    {error ? <p className="error" role="alert">{error.message}<button className="link" onClick={() => void mutate()}>Try again</button></p>
-      : !selected ? <p className="muted" role="status">Loading pay and targets…</p>
-      : !record ? <p className="muted">Your admin hasn’t added pay or targets for this month.</p>
-      : <>
-        <dl className="pay-figures">
-          <div className="pay-total"><dt>Take-home pay</dt><dd>{rupees(record.netPaise)}</dd></div>
-          <div><dt>Base salary</dt><dd>{rupees(record.salaryPaise)}</dd></div>
-          <div><dt>Bonus earned</dt><dd>{rupees(record.earnedBonusPaise)}</dd></div>
-          {record.overtimePaise > 0 && <div><dt>Overtime · {formatDuration(record.overtimeMinutes)}</dt><dd>{rupees(record.overtimePaise)}</dd></div>}
-          <div><dt>Gross total</dt><dd>{rupees(record.grossPaise)}</dd></div>
-          {record.deductionsPaise > 0 && <div><dt>Deductions</dt><dd>−{rupees(record.deductionsPaise)}</dd></div>}
-          {record.absencePaise > 0 && <div><dt>Absent · {record.absentDays === 1 ? '1 day' : `${record.absentDays} days`}</dt><dd>−{rupees(record.absencePaise)}</dd></div>}
-        </dl>
-        {record.deductions.length > 0 && <p className="muted small">Taken off: {record.deductions.map((d) => `${d.label} ${rupees(d.amountPaise)}`).join(' · ')}</p>}
-        <p className="small">{record.paidAt
-          ? <><span className="pill green">Paid</span> {new Date(record.paidAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}{record.paidMethod && ` · ${record.paidMethod}`}</>
-          : <span className="pill accent">Payment pending</span>}</p>
-        {record.targets.length === 0 ? <p className="muted small">No targets set for this month.</p> : <>
-          {record.targets.length > 1 && <p className="small targets-summary">{record.targetsMet} of {record.targets.length} targets met</p>}
-          <ul className="target-list">{record.targets.map((t) => <li key={t.label} className={`target-block ${t.targetMet ? 'is-met' : ''}`}>
-            <div className="target-header"><h3>{t.label}</h3><span className={`pill ${t.targetMet ? 'green' : 'accent'}`}>{t.targetMet ? 'Target met' : 'In progress'}</span></div>
-            <progress aria-label={`${t.label} progress`} value={Math.min(t.completedQuantity, t.targetQuantity)} max={t.targetQuantity} />
-            <p className="muted small">{quantity.format(t.completedQuantity)} of {quantity.format(t.targetQuantity)} completed · {t.targetMet ? `${rupees(t.earnedBonusPaise)} bonus earned` : `${rupees(t.bonusPaise)} bonus at target`}</p>
-          </li>)}</ul>
-        </>}
-      </>}
-  </section>;
+  return <>
+    <section className="card pay-card" aria-labelledby="pay-heading">
+      <div className="pay-head">
+        <h2 id="pay-heading">Take-home pay</h2>
+        <label><span className="sr-only">Month</span><input type="month" value={month || selected?.month || ''} disabled={preview} onChange={(e) => setMonth(e.target.value)} /></label>
+      </div>
+      <SmoothHeight className="stack">{error ? <p className="error" role="alert">{error.message}<button className="link" onClick={() => void mutate()}>Try again</button></p>
+        : !selected ? <p className="muted" role="status">Loading your pay…</p>
+        : !record ? <p className="muted">Your admin hasn’t added pay or targets for this month.</p>
+        : <>
+          <div>
+            <p className="pay-net">{rupees(record.netPaise)}</p>
+            <p className="pay-status">{record.paidAt
+              ? <><span className="pill green">Paid</span>{new Date(record.paidAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}{record.paidMethod && ` · ${record.paidMethod}`}</>
+              : <span className="pill accent">Payment pending</span>}</p>
+          </div>
+          <dl className="pay-lines">
+            <div><dt>Base salary</dt><dd>{rupees(record.salaryPaise)}</dd></div>
+            {record.earnedBonusPaise > 0 && <div><dt>Bonus</dt><dd>+{rupees(record.earnedBonusPaise)}</dd></div>}
+            {record.overtimePaise > 0 && <div><dt>Overtime · {formatDuration(record.overtimeMinutes)}</dt><dd>+{rupees(record.overtimePaise)}</dd></div>}
+            {record.deductions.map((d, i) => <div key={i}><dt>{d.label}</dt><dd>−{rupees(d.amountPaise)}</dd></div>)}
+            {record.absencePaise > 0 && <div><dt>Absent · {record.absentDays === 1 ? '1 day' : `${record.absentDays} days`}</dt><dd>−{rupees(record.absencePaise)}</dd></div>}
+          </dl>
+        </>}</SmoothHeight>
+    </section>
+    {!!record?.targets.length && <section className="card" aria-labelledby="targets-heading">
+      <div className="section-heading"><h2 id="targets-heading">Targets</h2><span className="muted small">{record.targetsMet} of {record.targets.length} met</span></div>
+      <ul className="target-list">{record.targets.map((t) => <li key={t.label} className="target-block">
+        <div className="target-header"><h3>{t.label}</h3><span className="target-figure">{quantity.format(t.completedQuantity)}<span className="muted"> / {quantity.format(t.targetQuantity)}</span></span></div>
+        <progress aria-label={`${t.label} progress`} value={Math.min(t.completedQuantity, t.targetQuantity)} max={t.targetQuantity} />
+        <p className="muted small">{t.targetMet ? `Target met · ${rupees(t.earnedBonusPaise)} bonus earned` : `${rupees(t.bonusPaise)} bonus at target`}</p>
+      </li>)}</ul>
+    </section>}
+  </>;
 }

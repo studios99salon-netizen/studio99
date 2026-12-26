@@ -18,13 +18,12 @@ export default function Messages() {
   }, [unread]);
 
   return <><PageHeader title="Messages" backHref="/" />
-    {error && !data ? <div className="card"><p className="error" role="alert">{error.message}</p><button className="btn secondary" onClick={() => void mutate()}>Try again</button></div>
+    {error && !data ? <div className="card"><p className="error" role="alert">{error.message}</p><button className="btn" onClick={() => void mutate()}>Try again</button></div>
       : !data ? <ListSkeleton rows={3} label="Loading messages" />
       : data.messages.length === 0 ? <div className="empty-card"><strong>No messages yet</strong><p>Updates from the salon owner or your branch manager will appear here.</p></div>
       : <ul className="request-list message-list">{data.messages.map((m) => <li key={m.id} className="request-item">
-          <div className="row between"><strong>{m.from}</strong>{fresh.current?.has(m.id) && <span className="pill accent">New</span>}</div>
-          <p className="item-body message-body">{m.body}</p>
-          <p className="muted small">{sentLabel(m.sentAt)}{m.toEveryone && ' · Sent to everyone'}</p>
+          <div className="item-head"><span className="muted small">{m.from}{m.toEveryone && ' · to everyone'}</span>{fresh.current?.has(m.id) ? <span className="pill red">New</span> : <span className="muted small">{sentLabel(m.sentAt)}</span>}</div>
+          <p className="message-body">{m.body}</p>
         </li>)}</ul>}
   </>;
 }

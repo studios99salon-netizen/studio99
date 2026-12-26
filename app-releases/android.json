@@ -1,26 +1,18 @@
 {
-  "version": "1.28",
-  "build": 29,
-  "published": "2026-12-23T16:11:37.855Z",
+  "version": "1.40",
+  "build": 41,
+  "published": "2026-12-25T08:16:13.474Z",
   "notes": [
-    "Clock in and out with a clearer Attendance screen, review your shifts and explore the new employee tour from Profile. Look for the new blue scissors icon."
+    "Simpler sign-in screen and a steadier face scan"
   ],
-  "minBuild": 0,
+  "minBuild": 37,
   "signer": "7c47d69a1ad711322feef797e4b0cbd630946fd8b0c4b60b745b965a26012969",
   "apk": {
-    "file": "studio99-1.28-29.apk",
-    "sha256": "4ded88078e69c305a68325220ea4dd1e638aa810532de17a84ebb810bcfd8bb0",
-    "size": 3347250
+    "file": "studio99-1.40-41.apk",
+    "sha256": "cddcf858aae477398f562a70cc4ad47d8eb879b93eb9008e7f5fe2c906c3bb33",
+    "size": 23674178
   },
   "releases": [
-    {
-      "version": "1.15",
-      "build": 16,
-      "published": "2026-12-02T18:35:16.847Z",
-      "notes": [
-        "New Studio99 app icon and a cleaner launch screen"
-      ]
-    },
     {
       "version": "1.16",
       "build": 17,
@@ -124,6 +116,102 @@
       "published": "2026-12-23T16:11:37.855Z",
       "notes": [
         "Clock in and out with a clearer Attendance screen, review your shifts and explore the new employee tour from Profile. Look for the new blue scissors icon."
+      ]
+    },
+    {
+      "version": "1.29",
+      "build": 30,
+      "published": "2026-12-24T03:42:16.953Z",
+      "notes": [
+        "Meet Pip on Attendance and employee sign-in. Open Profile and tap Take the tour to explore the five new animations."
+      ]
+    },
+    {
+      "version": "1.30",
+      "build": 31,
+      "published": "2026-12-24T05:00:16.167Z",
+      "notes": [
+        "See your last seven days in Attendance, meet your shift cat and try the new blue navigation."
+      ]
+    },
+    {
+      "version": "1.31",
+      "build": 32,
+      "published": "2026-12-24T05:17:11.753Z",
+      "notes": [
+        "Studio99 now includes screens and animations on your phone. Back returns one step at a time. Connect to sign in and save attendance."
+      ]
+    },
+    {
+      "version": "1.32",
+      "build": 33,
+      "published": "2026-12-25T02:46:50.308Z",
+      "notes": [
+        "Owners open Employees and manage the team. Attendance opens directly to the correct shift or hours setup. Tabs and options appear more smoothly."
+      ]
+    },
+    {
+      "version": "1.33",
+      "build": 34,
+      "published": "2026-12-25T02:55:08.668Z",
+      "notes": [
+        "Owners can filter staff by branch and attendance, review requests, and manage employee records from Team today. The app now uses a white background with light blue controls."
+      ]
+    },
+    {
+      "version": "1.34",
+      "build": 35,
+      "published": "2026-12-25T03:07:37.563Z",
+      "notes": [
+        "Team today opens with live staffing, requests and employee controls. Smoother navigation, light blue controls and better spacing for camera cutouts, compact phones and larger text."
+      ]
+    },
+    {
+      "version": "1.35",
+      "build": 36,
+      "published": "2026-12-25T04:28:31.979Z",
+      "notes": [
+        "A brand new look with bigger text and calmer colours, a smooth new opening, and slide to clock in. Owners can see everyone's check-in and check-out times for the last 30 days."
+      ]
+    },
+    {
+      "version": "1.36",
+      "build": 37,
+      "published": "2026-12-25T04:36:15.229Z",
+      "notes": [
+        "A brand new look with bigger text and calmer colours, a smooth new opening, and slide to clock in. Owners can see everyone's check-in and check-out times for the last 30 days."
+      ]
+    },
+    {
+      "version": "1.37",
+      "build": 38,
+      "published": "2026-12-25T04:59:38.778Z",
+      "notes": [
+        "Faster and lighter: the clock-in screen no longer slows the phone down. Each login code now works once, for one person on one phone."
+      ]
+    },
+    {
+      "version": "1.38",
+      "build": 39,
+      "published": "2026-12-25T05:20:10.068Z",
+      "notes": [
+        "New sign-up: big, clear questions on blue, with smooth steps. The drawings are gone."
+      ]
+    },
+    {
+      "version": "1.39",
+      "build": 40,
+      "published": "2026-12-25T05:28:26.729Z",
+      "notes": [
+        "The big clock is no longer cut off at the bottom on phones with larger text."
+      ]
+    },
+    {
+      "version": "1.40",
+      "build": 41,
+      "published": "2026-12-25T08:16:13.474Z",
+      "notes": [
+        "Simpler sign-in screen and a steadier face scan"
       ]
     }
   ]

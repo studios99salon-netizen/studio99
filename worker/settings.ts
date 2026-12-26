@@ -1,6 +1,7 @@
 import { EMPTY_CALENDAR, rulesOn, validateCalendar, type RulesPeriod, type WorkCalendar } from './calendar';
 import { database } from './db';
 import { DEMO_DATABASE } from './demo';
+import { isTest } from './test-code';
 import { isValidDate, isValidTimezone } from './geo';
 import { DEFAULT_RULES, validateRules, type Rules } from './rules';
 import { DEFAULT_PAY_RULES, validatePayRules, type PayRules } from '../src/pay-rules';
@@ -32,7 +33,7 @@ function parse<T>(raw: string | undefined, check: (v: unknown) => T, fallback: T
 }
 
 export async function getPolicy(env: Env): Promise<Policy> {
-  if (env.MONGODB_DB === DEMO_DATABASE) return { timezone: 'Asia/Kolkata', rules: DEFAULT_RULES, history: [], calendar: EMPTY_CALENDAR, attendanceStart: '2000-01-01', pay: DEFAULT_PAY_RULES };
+  if (env.MONGODB_DB === DEMO_DATABASE || isTest(env)) return { timezone: 'Asia/Kolkata', rules: DEFAULT_RULES, history: [], calendar: EMPTY_CALENDAR, attendanceStart: '2000-01-01', pay: DEFAULT_PAY_RULES };
   if (cached && Date.now() - cached.at < TTL_MS) return cached.policy;
   const results = await database(env).settings.find({ _id: { $in: ['timezone', 'rules', 'rules_history', 'calendar', 'attendance_start', 'pay_rules'] } });
   const map = new Map(results.map((r) => [r._id, r.value]));

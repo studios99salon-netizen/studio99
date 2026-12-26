@@ -23,6 +23,7 @@ export default function Help({ preview = false }: { preview?: boolean }) {
         <summary>{topic.title}<Icon name="chevronDown" /></summary>
         <p>{topic.body}</p>
       </details>)}</div>
+    <Link className="btn block" href={`${base}/?tour`}>Take the tour</Link>
     <p className="device-footnote">Still stuck? Ask your branch manager or the owner.</p>
   </>;
 }

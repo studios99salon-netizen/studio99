@@ -76,10 +76,12 @@ export interface FaceReading {
   blink: number;
   /** Face width as a share of the frame width. */
   size: number;
+  /** Clockwise tilt of the eye line in degrees: about 0 upright, about ±90 when the camera picture lies on its side. */
+  tilt: number;
 }
 
 /** Reads one face from a Face Landmarker result. */
-export function readFace(result: FaceLandmarkerResult, index = 0): FaceReading | null {
+export function readFace(result: FaceLandmarkerResult, index = 0, aspect = 1): FaceReading | null {
   const marks = result.faceLandmarks[index];
   if (!marks?.length) return null;
   let minX = 1;
@@ -90,5 +92,8 @@ export function readFace(result: FaceLandmarkerResult, index = 0): FaceReading |
   const matrix = result.facialTransformationMatrixes[index]?.data;
   // Rotation part of the 4×4 pose matrix. A pure head turn puts ±sin(yaw) in this cell in either storage order.
   const yaw = matrix ? (Math.asin(Math.max(-1, Math.min(1, matrix[8]))) * 180) / Math.PI : 0;
-  return { yaw, blink: (score('eyeBlinkLeft') + score('eyeBlinkRight')) / 2, size: maxX - minX };
+  // Outer eye corners. `aspect` (height ÷ width) turns the 0–1 positions into real distances.
+  const [a, b] = [marks[33], marks[263]];
+  const tilt = a && b ? (Math.atan2((b.y - a.y) * aspect, b.x - a.x) * 180) / Math.PI : 0;
+  return { yaw, blink: (score('eyeBlinkLeft') + score('eyeBlinkRight')) / 2, size: maxX - minX, tilt };
 }

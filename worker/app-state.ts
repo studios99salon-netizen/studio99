@@ -1,6 +1,7 @@
 // The owner's app switch as stored in settings, kept apart from the routes so sign-in can read it without a cycle.
 import { database } from './db';
 import { DEMO_DATABASE } from './demo';
+import { isTest } from './test-code';
 
 export type AppMode = 'open' | 'maintenance' | 'blocked';
 export interface AppControl { mode: AppMode; message: string; banner: string; updatedAt: number | null; updatedBy: string | null }
@@ -18,7 +19,7 @@ const TTL_MS = 10_000;
 let cached: { control: AppControl; at: number } | null = null;
 
 export async function getControl(env: Env): Promise<AppControl> {
-  if (env.MONGODB_DB === DEMO_DATABASE) return OPEN;
+  if (env.MONGODB_DB === DEMO_DATABASE || isTest(env)) return OPEN;
   if (cached && Date.now() - cached.at < TTL_MS) return cached.control;
   const doc = await database(env).settings.findOne({ _id: CONTROL_KEY });
   let control = OPEN;

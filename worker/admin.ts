@@ -1,3 +1,4 @@
+import { scheduleShift, enqueueShift, shiftEvent } from './shift-archive';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { forUsers, oversees, requireCap, teamFilter, teamUserIds } from './access';
@@ -19,7 +20,7 @@ import { attendanceCounts, forgetPolicy, getPolicy, rulesFor } from './settings'
 import { validatePayRules } from '../src/pay-rules';
 import { addDays, closedReason, dayBounds, validateCalendar, withPeriod } from './calendar';
 import { byId, database, newUser, nowSeconds, presentConsent, type Database, type FaceDoc, type UserDoc } from './db';
-import { isDuplicate, type Doc, type Op } from './mongo';
+import { BatchAborted, isDuplicate, type Doc, type Op } from './mongo';
 import type { AppEnv, Role } from './types';
 import { JOB_TITLES, type EmployeeDetails } from '../src/employee-details';
 import { LOCAL_PART_RE, MAX_BULK_LOGINS, MAX_LOCAL_PART, RESERVED_LOCAL_PARTS, freeLocalPart, localPartFor, type BulkLoginInput, type BulkLoginResult } from '../src/company-email';
@@ -562,7 +563,8 @@ admin.get('/attendance', requireCap('team.view'), async (c) => {
   const closed = closedReason(date, policy.calendar);
   // Before attendance starts nobody is absent or off: everyone not in has simply not started.
   const started = attendanceCounts(policy, date);
-  const notIn = users.filter((u) => !presentIds.has(u.id)).map((u) => ({ id: u.id, name: u.name, email: u.email, username: u.username ?? null }));
+  // Owners have no scheduled punch. Keep any actual records in the attendance history.
+  const notIn = users.filter((u) => u.role !== 'admin' && !presentIds.has(u.id)).map((u) => ({ id: u.id, name: u.name, email: u.email, username: u.username ?? null }));
   // On a weekly day off or a holiday nobody is absent: everyone not in is simply off.
   const absent = closed || !started ? [] : notIn.filter((u) => !away.has(u.id));
   const dayOff = closed && started ? notIn.filter((u) => !away.has(u.id)) : [];
@@ -689,10 +691,12 @@ admin.post('/attendance', requireCap('attendance.correct'), async (c) => {
     id: await db.nextId('attendance'), user_id: person.id, date, checked_in_at: inAt, checked_out_at: outAt, photo_key: '', lat: 0, lng: 0,
     accuracy_m: 0, site_id: person.site_id, distance_m: 0, face_score: 0, checkout_photo_key: null, corrected_at: now, source: 'manual',
   };
+  const event = shiftEvent('manual', me.id, record);
   try {
     const { id, ...fields } = record;
     await db.batch([
       db.attendance.insertOne({ _id: id, ...fields }),
+      enqueueShift(db, event),
       audit(db, me, {
         action: 'attendance.add', entity: 'attendance', entityId: id,
         summary: `Added ${person.name}’s ${date} by hand: in ${fmt(inAt)}, out ${fmt(outAt)}`,
@@ -703,6 +707,7 @@ admin.post('/attendance', requireCap('attendance.correct'), async (c) => {
     if (isDuplicate(err)) throw new HTTPException(409, { message: `${person.name} already has attendance for this date. Use Correct to change it.` });
     throw err;
   }
+  scheduleShift(c, event);
   const [row] = await withSiteNames(db, [record]);
   return c.json({ record: presentRecord(row, policy, now) }, 201);
 });
@@ -735,14 +740,20 @@ admin.patch('/attendance/:id', requireCap('attendance.correct'), async (c) => {
 
   const policy = await getPolicy(c.env);
   const fmt = (s: number | null) => (s === null ? 'none' : new Intl.DateTimeFormat('en-US', { timeZone: policy.timezone, hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(s * 1000)));
+  const event = shiftEvent('correction', me.id, { ...row, checked_in_at: inAt, checked_out_at: outAt }, row);
   const [updated] = await db.batch([
-    db.attendance.findOneAndUpdate({ _id: id }, { $set: { checked_in_at: inAt, checked_out_at: outAt, corrected_at: now } }),
+    db.attendance.findOneAndUpdate({ _id: id, checked_in_at: row.checked_in_at, checked_out_at: row.checked_out_at }, { $set: { checked_in_at: inAt, checked_out_at: outAt, corrected_at: now } }).require(),
+    enqueueShift(db, event),
     audit(db, me, {
       action: 'attendance.correct', entity: 'attendance', entityId: id,
       summary: `Corrected ${row.user_name}’s ${row.date}: in ${fmt(row.checked_in_at)} → ${fmt(inAt)}, out ${fmt(row.checked_out_at)} → ${fmt(outAt)}`,
       before: { checkedInAt: row.checked_in_at, checkedOutAt: row.checked_out_at }, after: { checkedInAt: inAt, checkedOutAt: outAt }, reason,
     }),
-  ]);
+  ]).catch(err => {
+    if (err instanceof BatchAborted) throw new HTTPException(409, { message: 'The shift changed. Refresh and try again.' });
+    throw err;
+  });
+  scheduleShift(c, event);
   const [withSite] = await withSiteNames(db, [updated!]);
   return c.json({ record: presentRecord(withSite, policy, now) });
 });

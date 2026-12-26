@@ -4,6 +4,7 @@ import { DEVICE_FACE_MODEL, EMBEDDING_SIZE, SCAN_POSES } from '../src/face-scan'
 import { FRAME_COUNT, type LivenessResult, type LivenessStep } from '../src/liveness';
 import { hashPassword } from '../worker/crypto';
 import { forgetPolicy } from '../worker/settings';
+import { signOutSharers } from '../worker/codes';
 import { app } from '../worker/index';
 import { EMBEDDING, withFaceTicket } from './face-fixture';
 import { db, insertAttendance, insertSite, insertUser, resetDb } from './db';
@@ -154,6 +155,18 @@ describe('devices', () => {
     expect(list[1]).toMatchObject({ current: false, device: 'realme 11 Pro+', platform: 'android', appVersion: '1.16', appBuild: 16 });
     expect(list[1].id).toMatch(/^[0-9a-f]{16}$/);
     expect(list[1].signedInAt).toBeGreaterThan(Date.now() - 60_000);
+  });
+
+  it('keeps the owner signed in while they use a phone app, but not a browser', async () => {
+    const soon = Math.floor(Date.now() / 1000) + 60;
+    for (const [name, platform, renewed] of [['iPhone app', 'web', true], ['realme 11 Pro+', 'android', true], ['Safari on iPhone', 'web', false]] as const) {
+      const token = await login('admin@studio99.test', 'admin-pass-1');
+      const [me] = (await sessions(token)).sessions;
+      const session = async () => (await db().sessions.find({})).find((s) => s._id.startsWith(me.id))!;
+      await db().sessions.updateOne({ _id: (await session())._id }, { $set: { expires_at: soon } });
+      await report(token, { name, platform });
+      expect((await session()).expires_at > soon + 29 * 86_400).toBe(renewed);
+    }
   });
 
   it('ignores malformed reports instead of storing them', async () => {
@@ -397,7 +410,7 @@ describe('admin', () => {
       date: string; present: { user: { email: string }; record: { id: number } }[]; absent: { email: string }[];
     };
     expect(day.present.map((p) => p.user.email)).toEqual(['staff@studio99.test']);
-    expect(day.absent.map((p) => p.email)).toEqual(['admin@studio99.test']);
+    expect(day.absent).toEqual([]); // The owner does not clock in.
 
     const photo = await call(`/api/admin/photo/${day.present[0].record.id}`, {}, admin);
     expect(photo.headers.get('Content-Type')).toBe('image/jpeg');
@@ -602,9 +615,13 @@ describe('fixes', () => {
 });
 
 describe('employee codes', () => {
+  // The edge limiter outlives resetDb. Keep one network per scenario, shared by every call in it.
+  let scenario = 0;
+  let network: string;
+  beforeEach(() => { network = `203.0.113.${++scenario}`; });
   const issue = (token: string, body: object) => call('/api/admin/codes', { method: 'POST', body: JSON.stringify(body) }, token);
-  const enter = (code: string, ip = '203.0.113.9') => call('/api/signup/code', { method: 'POST', headers: { 'CF-Connecting-IP': ip }, body: JSON.stringify({ code }) });
-  const join = (code: string, name = 'Ravi') => call('/api/signup/register', { method: 'POST', headers: { 'CF-Connecting-IP': '203.0.113.9' }, body: JSON.stringify({
+  const enter = (code: string, ip = network) => call('/api/signup/code', { method: 'POST', headers: { 'CF-Connecting-IP': ip }, body: JSON.stringify({ code }) });
+  const join = (code: string, name = 'Ravi') => call('/api/signup/register', { method: 'POST', headers: { 'CF-Connecting-IP': network }, body: JSON.stringify({
     code, name, age: 24, gender: 'male', start: '09:00', end: '18:00', role: 'admin', siteId: 98765, managedSiteIds: [98765],
   }) });
   type Row = { id: number; code: string; person: { name: string } | null; signIns: number; devices: { device: string }[]; attendance: { date: string }[]; lastDevice: string | null };
@@ -632,18 +649,22 @@ describe('employee codes', () => {
     expect(await db().users.findOne({ _id: user.id })).toMatchObject({ gender: 'male', birth_year: new Date().getUTCFullYear() - 24, usual_hours: { start: '09:00', end: '18:00' }, password_hash: '' });
     expect((await join(code, 'Someone else')).status).toBe(409);
 
-    const again = await (await enter(code)).json() as { token: string; user: { id: number } };
-    expect(again.user.id).toBe(user.id);
-    await call('/api/auth/device', { method: 'POST', body: JSON.stringify({ name: 'Galaxy A15', platform: 'android', version: '1.26', build: 27 }) }, again.token);
+    // Used: nobody gets in with it again, not even Ravi, and the phone that used it stays signed in.
+    const again = await enter(code);
+    expect(again.status).toBe(409);
+    expect(await again.json()).not.toHaveProperty('token');
+    await db().sessions.updateMany({ user_id: user.id }, { $set: { expires_at: Math.floor(Date.now() / 1000) + 60 } });
+    await call('/api/auth/device', { method: 'POST', body: JSON.stringify({ name: 'Galaxy A15', platform: 'android', version: '1.26', build: 27 }) }, token);
+    // Using the app keeps an employee signed in, because their code can't sign them back in.
+    expect((await db().sessions.findOne({ user_id: user.id }))!.expires_at).toBeGreaterThan(Math.floor(Date.now() / 1000) + 29 * 86_400);
     await insertAttendance({ userId: user.id, date: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10), checkedInAt: Math.floor(Date.now() / 1000) - 86_400 });
     const [row] = (await list(owner)).codes;
-    expect(row).toMatchObject({ code, person: { name: 'Ravi' }, signIns: 2, lastDevice: 'Galaxy A15' });
-    expect(row.devices).toHaveLength(2);
-    expect(row.devices.map((d) => d.device)).toContain('Galaxy A15');
+    expect(row).toMatchObject({ code, person: { name: 'Ravi' }, signIns: 1, lastDevice: 'Galaxy A15' });
+    expect(row.devices.map((d) => d.device)).toEqual(['Galaxy A15']);
     expect(row.attendance).toHaveLength(1);
     const feed = (await list(owner)).activity;
-    expect(feed.map((e) => e.kind)).toEqual(['sign-in', 'joined', 'code']);
-    expect(feed[0].device).toBe('Galaxy A15');
+    expect(feed.map((e) => e.kind)).toEqual(['wrong', 'joined', 'code']);
+    expect(feed[1].device).toBe('Galaxy A15');
   });
 
   it('replacing a code stops the old one and signs its devices out; only unused codes can be removed', async () => {
@@ -654,10 +675,35 @@ describe('employee codes', () => {
     expect((await call('/api/auth/me', {}, token)).status).toBe(401);
     expect((await enter(code)).status).toBe(401);
     expect((await enter(fresh.code)).status).toBe(200);
+    expect((await enter(fresh.code)).status).toBe(409);
     expect((await call(`/api/admin/codes/${id}`, { method: 'DELETE' }, owner)).status).toBe(409);
     const spare = await (await issue(owner, { siteId })).json() as { id: number; code: string };
     expect((await call(`/api/admin/codes/${spare.id}`, { method: 'DELETE' }, owner)).status).toBe(200);
     expect((await enter(spare.code)).status).toBe(401);
+  });
+
+  it('lets one phone in when several type the same code at once', async () => {
+    const { owner, id, code } = await setUp();
+    const joined = await Promise.all([join(code, 'Ravi'), join(code, 'Asha')]);
+    expect(joined.map((r) => r.status).sort()).toEqual([201, 409]);
+    const { user } = await joined.find((r) => r.status === 201)!.json() as { user: { id: number } };
+    const fresh = await (await call(`/api/admin/codes/${id}/replace`, { method: 'POST' }, owner)).json() as { code: string };
+    const entered = await Promise.all([enter(fresh.code), enter(fresh.code), enter(fresh.code)]);
+    expect(entered.map((r) => r.status).sort()).toEqual([200, 409, 409]);
+    expect(await db().sessions.count({ user_id: user.id })).toBe(1);
+  });
+
+  it('signs out everyone sharing a code except the phone that used it first', async () => {
+    const { owner, code } = await setUp();
+    const { token, user } = await (await join(code)).json() as { token: string; user: { id: number } };
+    const at = Math.floor(Date.now() / 1000);
+    // What the old rule left behind: more phones on the same code.
+    await db().sessions.insertMany([1, 2].map((n) => ({ _id: `shared-${n}`, user_id: user.id, created_at: at + n, expires_at: at + 9999 })));
+    expect(await signOutSharers(env)).toBe(2);
+    expect(await signOutSharers(env)).toBe(0);
+    expect(await db().sessions.count({ user_id: user.id })).toBe(1);
+    expect((await call('/api/auth/me', {}, token)).status).toBe(200);
+    expect((await call('/api/auth/me', {}, owner)).status).toBe(200);
   });
 
   it('moves someone with a password over to a code, and never opens an admin or removed account', async () => {

@@ -1,1 +1,1 @@
-export { default } from '../components/ScreenSkeleton';
+export { default } from '../components/SessionLoading';

@@ -1,9 +1,10 @@
 {
   "appId": "com.studio99.attendance",
-  "appName": "Studio99 Attendance",
-  "webDir": "android/shell",
+  "appName": "Studio99",
+  "webDir": "out",
   "server": {
-    "url": "https://dashboard.salon99.studio",
+    "hostname": "dashboard.salon99.studio",
+    "androidScheme": "https",
     "errorPath": "offline.html"
   },
   "android": {

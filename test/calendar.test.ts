@@ -115,11 +115,11 @@ describe('looking back at any date', () => {
     const tuesday = await day('2026-11-03');
     expect(tuesday.closed).toBe('Weekly day off (Tuesday)');
     expect(tuesday.absent).toEqual([]);
-    expect(tuesday.dayOff.map((p) => p.name).sort()).toEqual(['Asha', 'Boss']);
+    expect(tuesday.dayOff.map((p) => p.name).sort()).toEqual(['Asha']);
     expect((await day('2026-11-08')).closed).toBe('Diwali');
     const monday = await day('2026-11-02');
     expect(monday.closed).toBeNull();
-    expect(monday.absent.map((p) => p.name).sort()).toEqual(['Asha', 'Boss']);
+    expect(monday.absent.map((p) => p.name).sort()).toEqual(['Asha']);
     expect((await settings({ calendar: { weeklyOff: [9] } })).status).toBe(400);
   });
 
@@ -132,10 +132,10 @@ describe('looking back at any date', () => {
     expect((await call(`/api/admin/users/${staffId}`, { method: 'PATCH', body: JSON.stringify({ active: false }) }, admin)).status).toBe(200);
     await db().users.updateOne({ _id: staffId }, { $set: { deactivated_at: at('2026-11-25', '18:00') } });
 
-    expect((await day('2026-11-02')).absent.map((x) => x.name)).toEqual(['Boss']); // Asha joined on the 5th
-    expect((await day('2026-11-10')).absent.map((x) => x.name).sort()).toEqual(['Asha', 'Boss']);
-    expect((await day('2026-11-21')).absent.map((x) => x.name).sort()).toEqual(['Asha', 'Boss', 'Newcomer']);
-    expect((await day('2026-11-26')).absent.map((x) => x.name).sort()).toEqual(['Boss', 'Newcomer']);
+    expect((await day('2026-11-02')).absent.map((x) => x.name)).toEqual([]); // Asha joined on the 5th
+    expect((await day('2026-11-10')).absent.map((x) => x.name).sort()).toEqual(['Asha']);
+    expect((await day('2026-11-21')).absent.map((x) => x.name).sort()).toEqual(['Asha', 'Newcomer']);
+    expect((await day('2026-11-26')).absent.map((x) => x.name).sort()).toEqual(['Newcomer']);
   });
 
   it('shows an employee’s month day by day, with absences and leave', async () => {

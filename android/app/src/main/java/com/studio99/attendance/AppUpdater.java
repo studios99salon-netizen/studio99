@@ -70,7 +70,7 @@ public class AppUpdater extends Plugin {
     public void download(PluginCall call) {
         String url = call.getString("url", "");
         String expected = call.getString("sha256", "").toLowerCase();
-        String server = bridge.getServerUrl();
+        String server = bridge.getLocalUrl();
         Uri target = Uri.parse(url);
         Uri origin = server == null ? null : Uri.parse(server);
         // Only APKs from this app's own server, over HTTPS.

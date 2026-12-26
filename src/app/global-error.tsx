@@ -6,7 +6,7 @@
  * once a fix is out.
  */
 export default function GlobalError() {
-  return <html lang="en"><body style={{ margin: 0, minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#f4f3ef', color: '#1c1b19', font: '400 1rem/1.5 system-ui, sans-serif' }}>
+  return <html lang="en"><body style={{ margin: 0, minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#ffffff', color: '#1c1b19', font: '400 1rem/1.5 system-ui, sans-serif' }}>
     <title>Studio99</title>
     <main style={{ maxWidth: '20rem', padding: '1.5rem' }}>
       <h1 style={{ margin: '0 0 .5rem', fontSize: '1.25rem', fontWeight: 400 }}>Something didn’t load</h1>

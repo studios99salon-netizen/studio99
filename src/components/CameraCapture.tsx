@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
-import { cameraErrorMessage } from '../camera';
+import { cameraErrorMessage, faceCheckFailedMessage } from '../camera';
 import { distrustGpu, loadFaceDetector } from '../face';
 import { CENTER_FRAME, FRAME_COUNT, FRAME_INTERVAL_MS, LIVENESS_MOVES, MAX_FRAME_BYTES, MOVE_FRAME, type LivenessResult, type LivenessStep } from '../liveness';
 import Icon from './Icon';
@@ -19,8 +19,6 @@ interface Props {
   /** Latest location fix, or null while still locating. */
   location: GeoFix | null;
   busy: boolean;
-  saved: boolean;
-  onLoaderReady: () => void;
   onCapture: (photo: Blob, faceScore: number, ticket?: string) => void;
   onCancel: () => void;
 }
@@ -103,7 +101,7 @@ async function snapshot(video: HTMLVideoElement): Promise<Blob> {
   return photo;
 }
 
-export default function CameraCapture({ basic = false, action, shiftId, preview = false, location, busy, saved, onLoaderReady, onCapture, onCancel }: Props) {
+export default function CameraCapture({ basic = false, action, shiftId, preview = false, location, busy, onCapture, onCancel }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [prompt, setPrompt] = useState('');
@@ -136,7 +134,7 @@ export default function CameraCapture({ basic = false, action, shiftId, preview 
 
     const start = async () => {
       if (!navigator.mediaDevices?.getUserMedia) {
-        setError('This browser cannot use the camera. On iPhone, open the app in Safari.');
+        setError('This browser cannot use the camera. On iPhone, open Studio99 from your Home Screen.');
         return;
       }
       try {
@@ -184,7 +182,7 @@ export default function CameraCapture({ basic = false, action, shiftId, preview 
         } catch {
           // A GPU detector can load yet fail on the first frame (WebGL blocked or lost). Retry once on the CPU;
           // if that fails too, say so instead of leaving the person stuck on "Starting face check…".
-          if (onCpu) { cancelAnimationFrame(raf); setError('The face check can’t run on this phone. Update “Android System WebView” from the Play Store, then try again.'); return; }
+          if (onCpu) { cancelAnimationFrame(raf); setError(faceCheckFailedMessage()); return; }
           switchToCpu();
           return;
         }
@@ -277,10 +275,10 @@ export default function CameraCapture({ basic = false, action, shiftId, preview 
       <div className={`camera-frame ${face.kind === 'ok' ? 'good' : ''}`}>
         {preview ? <div className="preview-camera"><Icon name="camera" size={48} /><p>Camera preview</p><span>No camera or location access is used.</span></div> : <video ref={videoRef} playsInline muted autoPlay />}
         {!preview && !busy && <div className="face-guide" aria-hidden />}
-        {busy && <div className="camera-saving" role="status"><AttendanceAnimation kind="loader" onReady={onLoaderReady} /><p>{saved ? 'Attendance saved' : 'Saving attendance…'}</p></div>}
+        {busy && <div className="camera-saving" role="status"><AttendanceAnimation kind="loader" /><p>Saving attendance…</p></div>}
       </div>
       <div className="camera-bottom">
-        {!preview && <p className="camera-instruction" aria-live="polite">{busy ? (saved ? 'Attendance saved' : 'Saving attendance…') : prompt || (basic ? 'Look at the camera, then take your selfie.' : 'Follow four short camera prompts.')}</p>}
+        {!preview && <p className="camera-instruction" aria-live="polite">{busy ? 'Saving attendance…' : prompt || (basic ? 'Look at the camera, then take your selfie.' : 'Follow four short camera prompts.')}</p>}
         <div className="camera-status" aria-live="polite">
           {!(prompt || busy) && <span className={`chip ${face.kind === 'ok' ? 'ok' : ''}`}>{preview ? 'Sample face check ready' : basic && face.kind === 'ok' ? 'Face found' : FACE_MESSAGES[face.kind]}</span>}
           <span className={`chip ${located ? 'ok' : ''}`}><Icon name="pin" size={13} />{!location ? 'Locating…' : located ? `±${Math.round(location.accuracy)} m` : `±${Math.round(location.accuracy)} m · move near a window`}</span>

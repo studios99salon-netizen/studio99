@@ -1,4 +1,4 @@
 import RequireUser from '../../../../components/RequireUser';
-import Codes from '../../../../screens/admin/Codes';
+import Employees from '../../../../screens/admin/Employees';
 
-export default function Page() { return <RequireUser admin><Codes /></RequireUser>; }
+export default function Page() { return <RequireUser admin><Employees section="codes" /></RequireUser>; }

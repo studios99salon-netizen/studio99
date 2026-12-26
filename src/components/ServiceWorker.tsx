@@ -5,6 +5,11 @@ import { useEffect } from 'react';
 export default function ServiceWorker() {
   useEffect(() => {
     if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
+    // Retire the web shell's offline fallback on upgrade. Android serves the complete export locally.
+    if (process.env.NEXT_PUBLIC_BUNDLED === '1') {
+      void navigator.serviceWorker.getRegistration('/').then(reg => reg?.unregister()).catch(() => {});
+      return;
+    }
     let cancelled = false;
     let cancelPending = () => {};
     const register = () => {

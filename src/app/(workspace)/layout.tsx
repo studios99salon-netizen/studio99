@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import RequireUser from '../../components/RequireUser';
-import Layout from '../../components/Layout';
+import Workspace from '../../components/Workspace';
 import '../../generated.css';
 
+export { appViewport as viewport } from '../app-viewport';
+
 export default function WorkspaceLayout({ children }: { children: ReactNode }) {
-  return <RequireUser><Layout>{children}</Layout></RequireUser>;
+  return <Workspace>{children}</Workspace>;
 }

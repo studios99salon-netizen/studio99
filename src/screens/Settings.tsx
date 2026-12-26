@@ -10,7 +10,7 @@ import Dialog from '../components/Dialog';
 import CompensationCard from '../components/CompensationCard';
 import GoalsCard from '../components/GoalsCard';
 import Icon from '../components/Icon';
-import PageHeader from '../components/PageHeader';
+import { initialsOf } from '../components/ui/AvatarStack';
 import { previewBranch, previewUser } from '../reference-data';
 
 const ROLE = { admin: 'Administrator', manager: 'Branch manager', staff: 'Team member' } as const;
@@ -44,7 +44,7 @@ function EditProfile({ name, phone, onClose, onSave }: {
       <label>Phone number (optional)<input type="tel" name="phone" autoComplete="tel" maxLength={32} defaultValue={phone} disabled={busy} /></label>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</button>
-      <button className="btn secondary" type="button" disabled={busy} onClick={onClose}>Cancel</button>
+      <button className="btn" type="button" disabled={busy} onClick={onClose}>Cancel</button>
     </form>
   </Dialog>;
 }
@@ -80,7 +80,7 @@ function ChangePassword({ onClose, onDone }: { onClose: () => void; onDone: () =
       <label>Confirm new password<input type="password" name="confirmPassword" autoComplete="new-password" required minLength={8} maxLength={128} disabled={busy} /></label>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Change password'}</button>
-      <button className="btn secondary" type="button" disabled={busy} onClick={onClose}>Cancel</button>
+      <button className="btn" type="button" disabled={busy} onClick={onClose}>Cancel</button>
     </form>
   </Dialog>;
 }
@@ -109,9 +109,10 @@ function AppVersion({ preview }: { preview: boolean }) {
 
 export default function Settings({ preview = false }: { preview?: boolean }) {
   const { user: signedInUser, logout, updateProfile } = useAuth();
-  const { data, error, mutate } = useSWR<{ profile: { phone: string; branch: string | null } }, Error>(preview ? null : '/api/employee/profile');
+  const { data, error, mutate } = useSWR<{ profile: { phone: string; branch: string | null } }, Error>(preview || accessOf(signedInUser) === 'admin' ? null : '/api/employee/profile');
   const [editing, setEditing] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [notice, setNotice] = useState('');
   const user = preview ? previewUser : signedInUser;
   const access = preview ? 'staff' : accessOf(user);
@@ -122,23 +123,41 @@ export default function Settings({ preview = false }: { preview?: boolean }) {
   const deviceCount = preview ? 3 : devices?.sessions.length;
   const branch = preview ? previewBranch : details ? details.branch ?? 'Not assigned' : '';
   const base = preview ? '/preview' : '';
-  return <>
-    <PageHeader illustration="profile" title="Profile" />
-    {preview && <p className="page-intro">Sample employee profile</p>}
+  const signOut = <div className="settings-list">{preview
+    ? <Link href="/login" className="danger"><Icon name="logout" size={20} /><span>Go to sign in</span></Link>
+    : <button type="button" onClick={() => { if (access === 'admin') void logout(); else setLeaving(true); }} className="danger"><Icon name="logout" size={20} /><span>Sign out</span></button>}</div>;
+  const devicesRow = <Link href={`${base}/settings/devices`}><Icon name="phone" size={20} /><span>Devices</span>
+    {!!deviceCount && <span className="setting-value">{deviceCount} signed in</span>}<Icon name="chevron" size={18} /></Link>;
+  const name = <div className="profile-name"><h1>{user?.name}</h1>
+    <p>{access === 'admin' ? 'Owner' : [ROLE[access], branch].filter(Boolean).join(' · ')}</p></div>;
+  if (access === 'admin') return <>
+    <div className="top-row profile-top"><div className="avatar large">{user && initialsOf(user.name)}</div></div>
+    {name}
     {notice && <p className="notice" role="status">{notice}</p>}
-    <section className="profile-card card">
-      <div className="avatar large">{user?.name.split(' ').map((s) => s[0]).slice(0, 2).join('')}</div>
-      <div className="profile-details">
-        <h2>{user?.name}</h2>{details?.phone && <p>{details.phone}</p>}
-      </div>
-      {!preview && <button className="text-button profile-edit" disabled={!details} onClick={() => { setNotice(''); setEditing(true); }}>Edit profile</button>}
-    </section>
+    <div className="settings-list">
+      {email && <div className="setting-row"><Icon name="mail" size={20} /><span>Email</span><span className="setting-value">{email}</span></div>}
+      {devicesRow}
+      <button type="button" onClick={() => setChangingPassword(true)}><Icon name="lock" size={20} /><span>Change password</span><Icon name="chevron" size={18} /></button>
+      <AppVersion preview={false} />
+    </div>
+    {signOut}
+    {changingPassword && <ChangePassword onClose={() => setChangingPassword(false)} onDone={() => {
+      setChangingPassword(false);
+      setNotice('Password changed. Your other devices have been signed out.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }} />}
+  </>;
+  return <>
+    <div className="top-row profile-top">
+      <div className="avatar large">{user && initialsOf(user.name)}</div>
+      {!preview && <button className="btn" disabled={!details} onClick={() => { setNotice(''); setEditing(true); }}>Edit</button>}
+    </div>
+    {name}
+    {notice && <p className="notice" role="status">{notice}</p>}
     {error && <p className="error" role="alert">{error.message}<button className="link" onClick={() => void mutate()}>Try again</button></p>}
-    <nav className="work-shortcuts" aria-label="Your work">
-      <Link href={`${base}/attendance`}><Icon name="clock" size={24} />Attendance</Link>
-      <Link href={`${base}/history`}><Icon name="calendar" size={24} />Shift history</Link>
-      <Link href={`${base}/requests`}><Icon name="history" size={24} />Requests</Link>
-    </nav>
+    {access !== 'staff' && <div className="settings-list">
+      <Link href="/admin"><Icon name="user" size={20} /><span>My branch</span><Icon name="chevron" size={18} /></Link>
+    </div>}
     <CompensationCard preview={preview} />
     <GoalsCard preview={preview} />
     {editing && user && details && <EditProfile name={user.name} phone={details.phone} onClose={() => setEditing(false)} onSave={async (name, phone) => {
@@ -147,42 +166,20 @@ export default function Settings({ preview = false }: { preview?: boolean }) {
       setEditing(false);
       setNotice('Profile saved.');
     }} />}
-    {access !== 'staff' && <>
-      <p className="group-label">Team</p>
-      <div className="settings-list card">
-        <Link href="/admin"><Icon name="user" size={20} /><span>{access === 'admin' ? 'Manage team' : 'My branch'}</span><Icon name="chevron" size={18} /></Link>
-        {access === 'admin' && <Link href="/admin/codes"><Icon name="badge" size={20} /><span>Employee codes</span><Icon name="chevron" size={18} /></Link>}
-        {access === 'admin' && <Link href="/admin/activity"><Icon name="shield" size={20} /><span>Activity log</span><Icon name="chevron" size={18} /></Link>}
-      </div>
-    </>}
-    <p className="group-label">Account</p>
-    <div className="settings-list card">
+    <h2 className="group-label">Account</h2>
+    <div className="settings-list">
       {email && <div className="setting-row"><Icon name="mail" size={20} /><span>Email</span><span className="setting-value">{email}</span></div>}
-      <div className="setting-row"><Icon name="building" size={20} /><span>Branch</span><span className="setting-value">{branch}</span></div>
-      <div className="setting-row"><Icon name="badge" size={20} /><span>Role</span><span className="setting-value">{ROLE[access]}</span></div>
-      <Link href={`${base}/settings/devices`}><Icon name="phone" size={20} /><span>Devices</span>
-        {!!deviceCount && <span className="setting-value">{deviceCount} signed in</span>}<Icon name="chevron" size={18} /></Link>
-      {access === 'admin' && <button type="button" onClick={() => { setNotice(''); setChangingPassword(true); }}><Icon name="lock" size={20} /><span>Change password</span><Icon name="chevron" size={18} /></button>}
-    </div>
-    {changingPassword && <ChangePassword onClose={() => setChangingPassword(false)} onDone={() => {
-      setChangingPassword(false);
-      setNotice('Password changed. Your other devices have been signed out.');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }} />}
-    <p className="group-label">Guide</p>
-    <div className="settings-list card">
-      <Link href={`${base}/?tour`}><Icon name="help" size={20} /><span>Take the tour</span><span className="setting-value">1 minute</span><Icon name="chevron" size={18} /></Link>
-    </div>
-    <p className="group-label">About</p>
-    <div className="settings-list card">
-      <AppVersion preview={preview} />
-      <Link href={`${base}/settings/help`}><Icon name="help" size={20} /><span>Help</span><Icon name="chevron" size={18} /></Link>
+      {devicesRow}
       <Link href={`${base}/settings/privacy`}><Icon name="shield" size={20} /><span>Privacy</span><Icon name="chevron" size={18} /></Link>
+      <Link href={`${base}/settings/help`}><Icon name="help" size={20} /><span>Help</span><Icon name="chevron" size={18} /></Link>
+      <AppVersion preview={preview} />
     </div>
-    <div className="settings-list card" style={{ marginTop: 32 }}>
-      {preview ? <Link href="/login" className="danger"><Icon name="logout" size={20} /><span>Go to sign in</span></Link>
-        : <button onClick={logout} className="danger"><Icon name="logout" size={20} /><span>Sign out</span></button>}
-    </div>
-    <div className="profile-footnote"><span>Studio 99 Attendance</span></div>
+    {signOut}
+    {/* A code works once (worker/codes.ts), so a stray tap here would lock them out until the owner makes a new one. */}
+    {leaving && <Dialog label="Sign out" onClose={() => setLeaving(false)}><div className="dialog-form">
+      <div className="section-heading"><h2>Sign out?</h2><button type="button" className="icon-button" onClick={() => setLeaving(false)} aria-label="Close"><Icon name="close" /></button></div>
+      <p className="muted">Your code has been used, so you’ll need a new one from the owner to sign in again.</p>
+      <button type="button" className="btn danger" onClick={() => void logout()}>Sign out</button>
+    </div></Dialog>}
   </>;
 }

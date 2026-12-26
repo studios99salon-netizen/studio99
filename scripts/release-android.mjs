@@ -4,8 +4,7 @@
 //   node scripts/release-android.mjs --required --note "Works with ..."    (older versions must update first)
 //   node scripts/release-android.mjs --verify                               (check the live site serves the last release)
 //
-// Web-only changes never need this: `npm run deploy` reaches phones on their next open. Use this for native changes
-// (icon, launch screen, permissions, plugins). It bumps android/app/build.gradle, builds a signed release APK, checks
+// Run for Android UI or native changes. It bumps android/app/build.gradle, builds a signed release APK, checks
 // it is signed with the same key as earlier releases, and uploads it with app-releases/android.json to R2. Phones see
 // it the next time the app opens or comes back to the foreground. No deploy is needed.
 import { execFileSync } from 'node:child_process';
@@ -68,6 +67,14 @@ try {
   run('node', ['scripts/build-android.mjs']);
   run('./gradlew', ['-q', 'assembleRelease'], join(ROOT, 'android'));
   if (!existsSync(apkPath)) throw new Error('no APK');
+  const files = new Set(execFileSync('jar', ['tf', apkPath], { env, encoding: 'utf8' }).split(/\r?\n/));
+  const root = join(ROOT, 'out');
+  for (const file of readdirSync(root, { recursive: true })) {
+    if (statSync(join(root, file)).isFile() && !files.has('assets/public/' + file)) {
+      console.error('Missing APK content:', file);
+      throw new Error('Incomplete Android app');
+    }
+  }
 } catch {
   writeFileSync(GRADLE, gradle);
   fail('the build failed; the version was put back');
