@@ -13,9 +13,9 @@ import AppUpdate from './AppUpdate';
 import Icon from './Icon';
 
 /**
- * While true, every page opened in a browser shows only the illustrated curtain with its countdown, signed in or not.
+ * While true, every page opened in a browser shows only the illustrated curtain, signed in or not.
  * The Android app, the iPhone Home Screen app and the public landing page are not affected, and an iPhone's browser
- * shows how to install the app at /login/, as iphone.salon99.studio does everywhere. The date is in screens/Curtain.tsx.
+ * shows how to install the app at /login/, as iphone.salon99.studio does everywhere. Its words are in screens/Curtain.tsx.
  */
 const UNDER_MAINTENANCE: boolean = true;
 const Curtain = dynamic(() => import('../screens/Curtain'));
