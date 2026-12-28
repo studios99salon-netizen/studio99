@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { FaceLandmarker } from '@mediapipe/tasks-vision';
 import { cameraErrorMessage, faceCheckFailedMessage } from '../camera';
 import { distrustGpu, landmarkerInfo, loadFaceLandmarker } from '../face';
-import { analyzeFace, loadFaceEngine, readFace, type FaceReading } from '../face-engine';
+import { analyzeFace, engineInfo, FaceFilesError, loadFaceEngine, readFace, type FaceReading } from '../face-engine';
 import { faceSimilarity, MIN_LIVE, MIN_POSE_MATCH, MIN_REAL } from '../face-scan';
+import { traceFace } from '../face-trace';
 import type { GeoFix } from './CameraCapture';
 import { iosMode } from '../phone-app';
 import AttendanceAnimation from './AttendanceAnimation';
@@ -87,7 +88,9 @@ const SIDEWAYS_LOOKS = 4;
 const PHOTO_MAX_SIDE = 720;
 const EMBEDDING_DECIMALS = 1e5;
 
-type Phase = { kind: 'loading' } | { kind: 'ready' } | { kind: 'running'; step: number } | { kind: 'checking' };
+type Phase = { kind: 'loading' } | { kind: 'ready' } | { kind: 'running'; step: number } | { kind: 'checking'; downloading?: boolean };
+
+const LOAD_FAILED = 'Could not load the face check. Check your connection and try again.';
 
 /** Draws the frame upright, `turn` degrees clockwise from how the camera delivered it. */
 const drawUpright = (canvas: HTMLCanvasElement, video: HTMLVideoElement, turn: number) => {
@@ -115,6 +118,7 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
   const [hint, setHint] = useState('');
   const [retry, setRetry] = useState('');
   const run = useRef<{ cancel: boolean } | null>(null);
+  const trace = useRef<ReturnType<typeof traceFace> | null>(null);
   const trackCanvas = useRef<HTMLCanvasElement | null>(null);
   const enroll = purpose === 'enroll';
   /** Clockwise degrees that bring the camera picture upright. Zero except on iPhones that deliver it sideways. */
@@ -139,6 +143,7 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
     let raf = 0;
     loadFaceEngine().catch(() => {}); // Human is only needed at the end; fetch it while the person follows the prompts
     const start = async () => {
+      trace.current = traceFace(purpose);
       if (!navigator.mediaDevices?.getUserMedia) return setError('This browser cannot use the camera. On iPhone, open Studio99 from your Home Screen.');
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 960 } }, audio: false });
@@ -152,10 +157,11 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
       try {
         tracker.current = await loadFaceLandmarker();
       } catch {
-        return setError('Could not load the face check. Check your connection and try again.');
+        return setError(LOAD_FAILED);
       }
       if (cancelled) return;
       setPhase((p) => (p.kind === 'loading' ? { kind: 'ready' } : p));
+      trace.current?.at('ready');
       let onCpu = false;
       let gpu: 'untested' | 'works' | 'silent' = 'untested';
       let firstRun = 0;
@@ -176,7 +182,7 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
           if (onCpu) { cancelAnimationFrame(raf); setError(faceCheckFailedMessage()); return; }
           onCpu = true;
           tracker.current = null;
-          loadFaceLandmarker(true).then((cpu) => { if (!cancelled) tracker.current = cpu; }).catch(() => setError('Could not load the face check. Check your connection and try again.'));
+          loadFaceLandmarker(true).then((cpu) => { if (!cancelled) tracker.current = cpu; }).catch(() => setError(LOAD_FAILED));
           return;
         }
         const count = result.faceLandmarks.length;
@@ -188,7 +194,7 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
           gpu = 'silent';
           onCpu = true;
           tracker.current = null;
-          loadFaceLandmarker(true).then((cpu) => { if (!cancelled) tracker.current = cpu; }).catch(() => setError('Could not load the face check. Check your connection and try again.'));
+          loadFaceLandmarker(true).then((cpu) => { if (!cancelled) tracker.current = cpu; }).catch(() => setError(LOAD_FAILED));
           return;
         }
         const canvas = trackCanvas.current!;
@@ -221,6 +227,7 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
       if (run.current) run.current.cancel = true;
       cancelAnimationFrame(raf);
       stream?.getTracks().forEach((t) => t.stop());
+      trace.current?.closed();
     };
   }, []);
 
@@ -253,7 +260,7 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
     // The first face match on an iPhone stops the page for seconds while Safari prepares the models. In the middle of the
     // prompts that looks stuck and can lose the face, so there it runs after the last prompt.
     const matchAtEnd = !!iosMode();
-    let engineFailed = false;
+    let engineFailed: unknown;
     const results: Partial<Record<Step, () => ReturnType<typeof analyzeFace>>> = {};
     let photoReady: Promise<Blob | null> | undefined;
     let baseYaw = 0;
@@ -267,6 +274,7 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
       for (let index = 0; index < sequence.length; index++) {
         const step = sequence[index];
         setPhase({ kind: 'running', step: index });
+        trace.current?.at(step);
         setHint('');
         meter(0);
         let started = performance.now();
@@ -348,7 +356,7 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
             const frame = grab(video);
             const front = step === photoStep;
             if (front) photoReady = new Promise((resolve) => frame.toBlob(resolve, 'image/jpeg', 0.85));
-            const match = () => analyzeFace(frame, front, token).catch(() => { engineFailed = true; return []; });
+            const match = () => analyzeFace(frame, front, token).catch((err: unknown) => { engineFailed = err ?? true; return []; });
             const early = matchAtEnd ? null : match();
             results[step] = early ? () => early : match;
           }
@@ -358,7 +366,9 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
       }
 
       // Compare in reference order even though the side poses started first.
-      setPhase({ kind: 'checking' });
+      // The matching files may still be arriving on a slow connection; say so instead of looking stuck.
+      setPhase({ kind: 'checking', downloading: !engineInfo.ready });
+      trace.current?.at('checking');
       if (matchAtEnd) { await nextFrame(); await nextFrame(); } // show “Checking your face…” before the page is busy
       const embeddings: number[][] = [];
       let finalFace: { real: number; live: number; score: number } | null = null;
@@ -366,7 +376,8 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
         if (token.cancel) return;
         const faces = await results[step]!();
         if (token.cancel) return;
-        if (engineFailed) fail(faceCheckFailedMessage());
+        if (engineFailed) fail(engineFailed instanceof FaceFilesError ? LOAD_FAILED : faceCheckFailedMessage());
+        setPhase({ kind: 'checking' });
         if (faces.length !== 1 || faces[0].embedding?.length !== 1024) fail('Hold still for a moment at each prompt. Please start again.');
         const embedding = faces[0].embedding!;
         // Every kept frame must be the same person, so nobody can swap in a photo partway through.
@@ -384,9 +395,11 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
       const photo = await photoReady;
       if (token.cancel) return;
       if (!photo || photo.type !== 'image/jpeg') fail('Could not take the photo. Try again.');
+      trace.current?.done();
       onCapture({ photo: photo!, faceScore: Math.min(1, score), real, live, embeddings });
     } catch (err) {
-      if (!token.cancel) setRetry(err instanceof Error ? err.message : 'The face check did not finish. Please try again.');
+      const message = err instanceof Error ? err.message : 'The face check did not finish. Please try again.';
+      if (!token.cancel) { setRetry(message); trace.current?.failed(message); }
     } finally {
       if (run.current === token) run.current = null;
       if (!token.cancel) setPhase({ kind: 'ready' });
@@ -415,7 +428,7 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
   const title = enroll ? 'Face scan' : purpose === 'out' ? 'Clock out' : 'Clock in';
   const instruction = busy ? 'Saving attendance…'
     : phase.kind === 'loading' ? 'Starting the camera…'
-    : phase.kind === 'checking' ? 'Checking your face…'
+    : phase.kind === 'checking' ? (phase.downloading ? 'Getting the face check ready. Keep the app open…' : 'Checking your face…')
     : current ? (enroll ? INSTRUCTIONS[current] : 'Hold still…')
     : enroll ? 'Look at the camera to begin.'
     : 'Look at the camera to begin.';

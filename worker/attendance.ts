@@ -11,6 +11,7 @@ import { getPolicy, rulesFor, type Policy } from './settings';
 import { audit } from './audit';
 import { basicFaceCheck } from './face-verifier';
 import { requireConsent } from './consent';
+import { faceTrace } from './face-trace';
 import { activeFaceModel, readScan, requireMatch } from './face-scan';
 import { consumeLiveness, startLiveness, submitLivenessStep } from './liveness';
 import { byId, database, type Database } from './db';
@@ -239,6 +240,8 @@ async function verifyCapture(c: Context<AppEnv>, capture: Awaited<ReturnType<typ
   requireMatch(capture.form, face.embedding);
   return score;
 }
+
+attendance.post('/face-trace', faceTrace);
 
 /**
  * The employee's one-time face scan (basic mode). It can be saved once; replacing it needs an admin to reset it, so

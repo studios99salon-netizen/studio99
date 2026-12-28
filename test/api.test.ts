@@ -312,6 +312,26 @@ describe('check-in', () => {
   const clockForm = (frames: number[][], over: Record<string, string> = {}) =>
     checkInForm({ faceScore: '0.9', embeddings: JSON.stringify(frames), ...live, ...over });
 
+  it('writes an iPhone face check trace to the logs with only the listed fields', async () => {
+    const token = await login('staff@studio99.test', 'staff-pass-1');
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, 'warn').mockImplementation((line: string) => { lines.push(line); });
+    const res = await call('/api/attendance/face-trace', {
+      method: 'POST',
+      headers: { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1' },
+      body: JSON.stringify({
+        id: 'abc123', purpose: 'enroll', state: 'slow', step: 'checking', ms: 15000.4, steps: { ready: 900, 'bad key!': 1 }, embeddings: [0.1], photo: 'data',
+        engine: { ready: true, backend: 'webgl', restarts: 1, loadMs: 800, filesReady: 10, filesTotal: 10, problem: 'graphics connection lost' },
+      }),
+    }, token);
+    spy.mockRestore();
+    expect(res.status).toBe(200);
+    const trace = lines.map((line) => JSON.parse(line)).find((line) => line.event === 'face_trace');
+    expect(trace).toMatchObject({ ios: '27.2', purpose: 'enroll', state: 'slow', step: 'checking', ms: 15000, steps: { ready: 900 }, backend: 'webgl', restarts: 1, files: '10/10', problem: 'graphics connection lost' });
+    expect(JSON.stringify(trace)).not.toMatch(/embeddings|photo|bad key/);
+    expect((await call('/api/attendance/face-trace', { method: 'POST', body: '{}' })).status).toBe(401);
+  });
+
   it('basic mode: an employee scans their face once, and only an admin can reset it', async () => {
     const { post, today, admin } = await basicMode();
     expect(await today()).toMatchObject({ faceCheck: 'basic', faceEnrolled: false });

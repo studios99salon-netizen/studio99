@@ -22,7 +22,8 @@ self.addEventListener('fetch', (event) => {
       const cached = await cache.match(event.request);
       if (cached) return cached;
       const response = await fetch(event.request);
-      if (response.ok) await cache.put(event.request, response.clone());
+      // Hand the file over at once. Saving a copy must not hold it up, or lose it when the phone's storage is full.
+      if (response.ok) event.waitUntil(cache.put(event.request, response.clone()).catch(() => {}));
       return response;
     }));
   } else if (event.request.mode === 'navigate') {
