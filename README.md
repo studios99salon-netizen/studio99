@@ -195,7 +195,7 @@ On iPhone, open `https://iphone.salon99.studio` in Safari and follow the steps o
 
 - **One site, one more address.** `iphone.salon99.studio` is served by the same Worker, with the same pages, API and database. In a browser it only shows the install guide; from the Home Screen it is the app. It is a custom domain set on the Worker in Cloudflare, like the others. Do not list it under `routes` in `wrangler.jsonc`: a deploy would then replace the whole list and disconnect the addresses that are not in it.
 - **Install before signing in.** iOS keeps the Home Screen app's storage apart from Safari's, and a code works once. An iPhone's browser therefore shows the install guide ([InstallGuide.tsx](src/screens/InstallGuide.tsx)) instead of the code box. Removing the icon signs the person out, and they need a new code.
-- **It counts as the app.** `iosMode()` in [phone-app.ts](src/phone-app.ts) tells the Home Screen app from a browser. The app passes the “in progress” curtain.
+- **It counts as the app.** `iosMode()` in [phone-app.ts](src/phone-app.ts) tells the Home Screen app from a browser.
 - **For employees and branch managers.** It has no **Owner sign in**: the owner uses the Android app or the dashboard.
 - **iPhones only.** On any other device `iphone.salon99.studio` shows only that an iPhone is needed ([theme-script.ts](src/theme-script.ts)), and the API refuses devices that are not Apple's at that address ([iphone-only.ts](worker/iphone-only.ts)). For testing, `iphone.localhost` opens anywhere.
 - **Install steps follow the iOS version** ([install-steps.ts](src/install-steps.ts)): Safari 27 starts from three lines, 26 from three dots, older ones from Share.
