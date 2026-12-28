@@ -187,9 +187,23 @@ time,.num,dd { font-variant-numeric: tabular-nums; }
 .avatar.large { width: 72px; height: 72px; border-radius: 23px; font-size: 1.5rem; }
 a.avatar:active { transform: scale(.92); }
 /* Overlapping tiles, like photos on a table: whoever is at work in white, on top. */
-.avatar-stack { display: flex; }
-.avatar-stack .avatar { background: #d0d0d0; color: var(--muted); box-shadow: 0 0 0 2.5px var(--bg); }
-.avatar-stack .avatar + .avatar { margin-left: -14px; }
+.avatar-stack { display: flex; flex: 1; min-width: 0; align-items: flex-start; }
+.avatar-stack .avatar { border-radius: 50%; background: #d0d0d0; color: var(--muted); box-shadow: 0 0 0 2.5px var(--bg); }
+.roster-toggle,.roster-person { border: 0; padding: 0; background: transparent; }
+.roster-toggle { display: flex; align-items: center; justify-content: center; min-height: var(--hit); }
+.roster-preview + .roster-preview { margin-left: -14px; }
+.avatar-stack[data-open] { gap: 4px; }
+.avatar-stack[data-open] .roster-toggle { order: 1; flex: 0 0 var(--hit); border-radius: 50%; margin-top: 4px; }
+.roster-rail:not([hidden]) { display: flex; flex: 1; min-width: 0; gap: 4px; overflow-x: auto; overscroll-behavior-x: contain; padding: 3px; margin: -3px; scrollbar-width: none; }
+.roster-rail::-webkit-scrollbar { display: none; }
+.roster-person { flex: 0 0 72px; min-width: 0; display: grid; align-content: start; gap: 4px; text-align: left; }
+.roster-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8125rem; line-height: 1.15rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .roster-person { animation: roster-spread 240ms var(--ease) var(--delay) backwards; }
+  .roster-name { animation: roster-label 160ms var(--ease) 80ms backwards; }
+}
+@keyframes roster-spread { from { transform: translateX(var(--start)); } }
+@keyframes roster-label { from { opacity: 0; } }
 .avatar-stack .avatar.is-more { background: #d0d0d0; color: var(--ink); font-size: .8125rem; }
 
 /* A grey track with one blue capsule that slides to the choice (ui/PillSwitch.tsx). */
@@ -597,7 +611,7 @@ button.goal-check:active { transform: scale(.84); }
 .face-scan-photo :is(img,.skeleton) { width: 132px; height: 176px; border-radius: 34px; object-fit: cover; }
 
 /* ── Owner and team ── */
-.owner-top { margin-bottom: var(--gap-head); }
+.owner-top { align-items: flex-start; min-height: calc(56px + 1.15rem); margin-bottom: var(--gap-head); }
 .owner-title { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: var(--gap-head); }
 .owner-title time { padding-bottom: 4px; font-size: .9375rem; line-height: 1.18; text-align: right; }
 .owner-filters { display: grid; gap: var(--gap-card); margin-bottom: var(--gap-block); }
@@ -892,10 +906,6 @@ html:has(.workspace-tour[open]) { overflow: hidden; }
   .workspace-tour .guide-body { animation: title-in 560ms var(--ease) backwards; }
   .guide-tip button + p { animation: title-in 360ms var(--ease) backwards; }
   .sign-in-form { animation: title-in 560ms 120ms var(--ease) backwards; }
-  .avatar-stack .avatar { animation: pop 460ms var(--spring) backwards; }
-  .avatar-stack .avatar:nth-child(2) { animation-delay: 50ms; }
-  .avatar-stack .avatar:nth-child(3) { animation-delay: 100ms; }
-  .avatar-stack .avatar:nth-child(n+4) { animation-delay: 150ms; }
   .more-grid > * { animation: rise 460ms var(--ease) backwards; }
 }
 /* The native opening sheet still covers the page (components/Opening.tsx): hold every entrance until it lifts. */
