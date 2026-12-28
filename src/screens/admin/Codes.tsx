@@ -10,6 +10,7 @@ import { formatLastActive, type DeviceSession, type LatestRelease } from '../../
 import { CODE_LENGTH } from '../../employee-codes';
 import { formatDuration, formatTime } from '../../format';
 import { DeviceRow } from '../Devices';
+import PersonAccess from './PersonAccess';
 
 /** One employee code (worker/codes.ts). `person` is null until somebody sets up a profile with it. */
 interface EmployeeCode {
@@ -36,8 +37,7 @@ const hours = (r: AttendanceRecord, timeZone: string) =>
 const nameOf = (c: EmployeeCode) => c.person?.name || c.label || 'New employee';
 
 function Status({ code, today }: { code: EmployeeCode; today: string }) {
-  if (!code.person || (code.person.active && !code.signIns)) return <span className="tag">Not used yet</span>;
-  if (!code.person.active) return <span className="tag bad">Access removed</span>;
+  if (!code.person || !code.signIns) return <span className="tag">Not used yet</span>;
   const day = code.attendance.find((r) => r.date === today);
   if (day) return <span className="tag green">{day.checkedOutAt ? 'Clocked out' : 'Clocked in'}</span>;
   return <span className="tag">Not in today</span>;
@@ -53,7 +53,7 @@ const MATCHES: Record<Filter, (c: EmployeeCode, today: string) => boolean> = {
 };
 const FEED_START = 8;
 
-type Open = { kind: 'new' } | { kind: 'details' | 'replace' | 'remove'; id: number };
+type Open = { kind: 'new' } | { kind: 'details' | 'replace' | 'remove' | 'access'; id: number };
 
 /** The Login codes part of Employees. `startNew` opens the new-code form straight away. */
 export default function Codes({ startNew = false }: { startNew?: boolean }) {
@@ -66,10 +66,11 @@ export default function Codes({ startNew = false }: { startNew?: boolean }) {
   const [wholeFeed, setWholeFeed] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
 
-  const show = (next: Open) => { setCopied(false); setError(''); setMade(null); setOpen(next); };
+  const show = (next: Open) => { setCopied(false); setError(''); setNotice(''); setMade(null); setOpen(next); };
   const close = () => { setOpen(null); setMade(null); setError(''); };
   const run = async (work: () => Promise<void>) => {
     if (pending.current) return;
@@ -104,6 +105,7 @@ export default function Codes({ startNew = false }: { startNew?: boolean }) {
   ];
 
   return <div>
+    {notice && <p className="notice" role="status">{notice}</p>}
     <p className="page-intro">Each {CODE_LENGTH}-digit code signs in one employee, once. For a new phone or after signing out, replace their code.</p>
     <button type="button" className="btn block" onClick={() => show({ kind: 'new' })}><Icon name="plus" size={20} />New code</button>
     {loadError && <div className="error" role="alert">{loadError.message}<button className="link" onClick={() => void mutate()}>Try again</button></div>}
@@ -133,7 +135,7 @@ export default function Codes({ startNew = false }: { startNew?: boolean }) {
         </li>;
       })}{data.codes.length === 0 && <li className="muted">No codes yet. Make one for each employee.</li>}
         {data.codes.length > 0 && rows.length === 0 && <li className="muted">{q ? 'No codes match your search.' : 'Nobody here right now.'}</li>}</ul>
-      {data.withoutCode.length > 0 && <p className="muted small">Still using a password: {data.withoutCode.map((p) => p.name).join(', ')}. Make a code for each of them.</p>}
+      {data.withoutCode.length > 0 && <p className="muted small">No code yet: {data.withoutCode.map((p) => p.name).join(', ')}. Make one for each of them.</p>}
       <h3>Sign-in activity</h3>
       <ul className="list">{(wholeFeed ? data.activity : data.activity.slice(0, FEED_START)).map((e) => <li key={e.id}>
         <div className="grow"><div>{e.summary}</div><div className="muted small">{[when(e.at, data.timezone), e.device].filter(Boolean).join(' · ')}</div></div>
@@ -169,8 +171,11 @@ export default function Codes({ startNew = false }: { startNew?: boolean }) {
           : <p className="muted small">None right now.{selected.lastDevice && ` Last used on ${selected.lastDevice}.`}</p>}
       </> : <p className="muted">Nobody has used this code yet. Made {when(selected.createdAt, data.timezone)}.</p>}
       {!selected.person?.admin && <button type="button" className="text-button" onClick={() => show({ kind: 'replace', id: selected.id })}>Replace code</button>}
+      {selected.person && !selected.person.admin && <button type="button" className="link danger" onClick={() => show({ kind: 'access', id: selected.id })}>Remove access</button>}
       {!selected.person && <button type="button" className="link danger" onClick={() => show({ kind: 'remove', id: selected.id })}>Remove code</button>}
     </div></Dialog>}
+
+    {open?.kind === 'access' && selected?.person && <PersonAccess person={selected.person} onClose={close} onDone={(message) => { close(); setNotice(message); void mutate(); }} />}
 
     {(open?.kind === 'replace' || open?.kind === 'remove') && (selected || made) && <Dialog label={open.kind === 'replace' ? 'Replace code' : 'Remove code'} onClose={close} dismissible={!busy}><div className="dialog-form">
       <div className="section-heading"><h2>{made ? 'New code ready' : open.kind === 'replace' ? 'Replace code?' : 'Remove code?'}</h2><button type="button" className="icon-button" disabled={busy} onClick={close} aria-label="Close"><Icon name="close" /></button></div>
