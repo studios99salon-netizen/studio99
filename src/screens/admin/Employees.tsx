@@ -18,6 +18,7 @@ import { DetailsDialog } from './EmployeeDetailsDialog';
 import EmployeeFace from './EmployeeFace';
 import ShiftHistory from './ShiftHistory';
 import EmployeeGoals from './EmployeeGoals';
+import PersonAccess from './PersonAccess';
 
 const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 const quantity = new Intl.NumberFormat('en-IN');
@@ -46,8 +47,8 @@ function sortBy(list: Person[], sort: Sort) {
     || a.user.name.localeCompare(b.user.name, undefined, { sensitivity: 'base' }));
 }
 
-type UserAction = { kind: 'password' | 'role' | 'active' | 'branch'; user: AdminUser };
-const TITLES: Record<UserAction['kind'], string> = { password: 'Reset password', role: 'Change role', active: 'Change account access', branch: 'Branch and manager access' };
+type UserAction = { kind: 'password' | 'role' | 'branch'; user: AdminUser };
+const TITLES: Record<UserAction['kind'], string> = { password: 'Reset password', role: 'Change role', branch: 'Branch and manager access' };
 
 export type TeamSection = 'people' | 'codes';
 
@@ -87,6 +88,7 @@ function People({ onAddEmployee }: { onAddEmployee: () => void }) {
   const [timesFor, setTimesFor] = useState<AdminUser | null>(null);
   const [goalsFor, setGoalsFor] = useState<AdminUser | null>(null);
   const [faceFor, setFaceFor] = useState<AdminUser | null>(null);
+  const [accessFor, setAccessFor] = useState<AdminUser | null>(null);
   const [password, setPassword] = useState('');
   const [home, setHome] = useState('');
   const [managed, setManaged] = useState<number[]>([]);
@@ -127,14 +129,12 @@ function People({ onAddEmployee }: { onAddEmployee: () => void }) {
     const { user, kind } = action;
     const change = kind === 'password' ? { password }
       : kind === 'role' ? { role: user.role === 'admin' ? 'staff' : 'admin' }
-      : kind === 'branch' ? { siteId: home ? Number(home) : null, ...(user.role === 'admin' ? {} : { managedSiteIds: managed }) }
-      : { active: !user.active };
+      : { siteId: home ? Number(home) : null, ...(user.role === 'admin' ? {} : { managedSiteIds: managed }) };
     try {
       await api(`/api/admin/users/${user.id}`, { method: 'PATCH', body: JSON.stringify(change) });
       setNotice(kind === 'password' ? `Password changed for ${user.name}. They have been signed out.`
         : kind === 'role' ? `${user.name} is now ${user.role === 'admin' ? 'a team member' : 'an administrator'}.`
-        : kind === 'branch' ? `${user.name}’s branch access is updated.`
-        : `${user.name} ${user.active ? 'deactivated' : 'reactivated'}.`);
+        : `${user.name}’s branch access is updated.`);
       setAction(null); setPassword('');
       await refresh();
     } catch (err) { setError((err as ApiError).message); }
@@ -161,7 +161,7 @@ function People({ onAddEmployee }: { onAddEmployee: () => void }) {
     <div className="employee-tools">
       <input type="search" aria-label="Search employees" placeholder="Search name, phone or branch" value={query} onChange={(e) => setQuery(e.target.value)} />
       <select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>{SORTS.map((s) => <option key={s.value} value={s.value}>Sort: {s.label}</option>)}</select>
-      {inactive > 0 && <label className="check"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />Show deactivated ({inactive})</label>}
+      {inactive > 0 && <label className="check"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />Show people without access ({inactive})</label>}
     </div>
 
     {!users.data && !users.error && <ListSkeleton rows={5} label="Loading employees" />}
@@ -170,7 +170,7 @@ function People({ onAddEmployee }: { onAddEmployee: () => void }) {
       return <details key={user.id} className="tile person-tile" name="person">
         <summary>
           <TileRow lead={<span className="tile-icon" aria-hidden="true">{initialsOf(user.name)}</span>} title={user.name}
-            eyebrow={[!user.active && 'Deactivated', user.role === 'admin' && 'Admin', user.managedSiteIds.length > 0 ? `Manages ${user.managedSiteIds.map(siteName).filter(Boolean).join(', ')}` : p?.branch ?? siteName(user.siteId) ?? (user.role !== 'admin' && 'No branch')].filter(Boolean).join(' · ')}
+            eyebrow={[!user.active && 'Access removed', user.role === 'admin' && 'Admin', user.managedSiteIds.length > 0 ? `Manages ${user.managedSiteIds.map(siteName).filter(Boolean).join(', ')}` : p?.branch ?? siteName(user.siteId) ?? (user.role !== 'admin' && 'No branch')].filter(Boolean).join(' · ')}
             figure={<span className="tile-word">{comp ? rupees(comp.salaryPaise) : user.role === 'admin' || !pay.data ? '' : 'No pay set'}</span>} />
         </summary>
         <div className="person-more">
@@ -196,7 +196,7 @@ function People({ onAddEmployee }: { onAddEmployee: () => void }) {
               : <p className="muted">No face scan yet</p>)}
             {user.hasPassword !== false && <button disabled={busy} onClick={() => openAction({ kind: 'password', user })}>Reset password</button>}
             {user.id !== me?.id && <>{user.hasPassword !== false && <button disabled={busy} onClick={() => openAction({ kind: 'role', user })}>{user.role === 'admin' ? 'Make staff' : 'Make admin'}</button>}
-              <button className={user.active ? 'danger' : undefined} disabled={busy} onClick={() => openAction({ kind: 'active', user })}>{user.active ? 'Deactivate' : 'Reactivate'}</button></>}
+              <button className={user.active ? 'danger' : undefined} disabled={busy} onClick={() => { setNotice(null); setAccessFor(user); }} aria-label={`${user.active ? 'Remove' : 'Restore'} access for ${user.name}`}>{user.active ? 'Remove access' : 'Restore access'}</button></>}
           </div>
         </div>
       </details>;
@@ -211,6 +211,11 @@ function People({ onAddEmployee }: { onAddEmployee: () => void }) {
       setNotice(enrolled ? `Face verification set up for ${faceFor.name}.`
         : faceCheck === 'basic' ? `Face scan reset. ${faceFor.name} will scan their face again before their next clock-in.` : `Face reference removed for ${faceFor.name}.`);
       setFaceFor(null);
+      void refresh();
+    }} />}
+    {accessFor && <PersonAccess person={{ ...accessFor, admin: accessFor.role === 'admin' }} onChanged={() => void refresh()} onClose={() => setAccessFor(null)} onDone={(message) => {
+      setNotice(message);
+      setAccessFor(null);
       void refresh();
     }} />}
     {payFor && <EmployeeCompensation person={payFor.pay ?? payFor.user} onClose={() => setPayFor(null)} onSaved={() => {
@@ -236,7 +241,7 @@ function People({ onAddEmployee }: { onAddEmployee: () => void }) {
       <button className="btn primary" disabled={busy}>{busy && !action ? 'Creating…' : 'Create account'}</button>
     </form></Dialog>}
     {action && <Dialog label={TITLES[action.kind]} onClose={close} dismissible={!busy}><form onSubmit={applyAction} className="dialog-form">
-      <div className="section-heading"><h2>{action.kind === 'active' ? (action.user.active ? 'Deactivate account' : 'Reactivate account') : TITLES[action.kind]}</h2><button type="button" className="icon-button" disabled={busy} onClick={close} aria-label="Cancel account change"><Icon name="close" /></button></div>
+      <div className="section-heading"><h2>{TITLES[action.kind]}</h2><button type="button" className="icon-button" disabled={busy} onClick={close} aria-label="Cancel account change"><Icon name="close" /></button></div>
       <p>{action.user.name}</p>
       {action.kind === 'password' ? <label>New password<input autoFocus type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} /><span className="small">{action.user.id === me?.id ? 'At least 8 characters. You will be signed out everywhere, including here, and need to sign in again.' : 'At least 8 characters. Existing sessions will end.'}</span></label>
         : action.kind === 'branch' ? <>
@@ -244,7 +249,7 @@ function People({ onAddEmployee }: { onAddEmployee: () => void }) {
           {action.user.role === 'admin' ? <p className="muted small">Administrators already manage every branch.</p>
             : <fieldset className="check-list"><legend>Manages</legend>{sites.length === 0 && <p className="muted small">Add a work location first.</p>}{sites.map((s) => <label key={s.id} className="check"><input type="checkbox" checked={managed.includes(s.id)} onChange={(e) => setManaged((m) => (e.target.checked ? [...m, s.id] : m.filter((id) => id !== s.id)))} />{s.name}</label>)}<span className="small">A manager can review requests, assign tasks, correct attendance and export for these branches.</span></fieldset>}
         </>
-        : <p className="muted">{action.kind === 'role' ? `Make this person ${action.user.role === 'admin' ? 'a team member' : 'an administrator'}?` : action.user.active ? 'This person will no longer be able to sign in.' : 'This person will be able to sign in again.'}</p>}
+        : <p className="muted">Make this person {action.user.role === 'admin' ? 'a team member' : 'an administrator'}?</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Confirm change'}</button>
     </form></Dialog>}

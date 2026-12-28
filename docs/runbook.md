@@ -14,7 +14,8 @@ Everything here works from anywhere with a browser. Nothing needs the studio's M
 | Tell everyone something | App control → Banner | Within a minute |
 | Sign everyone out | App control → **Sign out everyone** | Their next request |
 | An employee lost their phone or shared their code | Codes → the person → **Replace code** | Their next request |
-| Sign one person out, reset an admin's password, or change or remove their access | People → the person | Their next request |
+| Someone left the salon | Login codes or People → the person → **Remove access**. Signs them out everywhere and deletes their code; attendance and pay stay. **Restore access** in People gives them a new code | Their next request |
+| Sign one person out, reset an admin's password, or change their access | People → the person | Their next request |
 | Push a new Android app, or force it | Actions → **Release Android** (tick *required* to block older versions) | Next time the app opens |
 
 How a broken release is contained:

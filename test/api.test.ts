@@ -725,6 +725,48 @@ describe('employee codes', () => {
     expect((await enter(code)).status).toBe(401);
   });
 
+  it('removing access signs the person out, deletes their code and keeps their records; coming back needs a new code', async () => {
+    const { owner, id, code } = await setUp();
+    const { token, user } = await (await join(code)).json() as { token: string; user: { id: number } };
+    await insertAttendance({ userId: user.id, date: '2026-12-01', checkedInAt: Math.floor(Date.now() / 1000) - 86_400 });
+    const access = (active: boolean, who = owner) => call(`/api/admin/users/${user.id}`, { method: 'PATCH', body: JSON.stringify({ active }) }, who);
+    // A new code they have not typed yet must stop working too.
+    const { code: unused } = await (await call(`/api/admin/codes/${id}/replace`, { method: 'POST' }, owner)).json() as { code: string };
+    expect((await enter(unused)).status).toBe(200);
+    const phone = (await db().sessions.findOne({ user_id: user.id }))!;
+    expect(phone).toBeTruthy();
+    expect((await access(false, await login('staff@studio99.test', 'staff-pass-1'))).status).toBe(403);
+
+    expect((await access(false)).status).toBe(200);
+    expect(await db().sessions.count({ user_id: user.id })).toBe(0);
+    expect((await call('/api/auth/me', {}, token)).status).toBe(401);
+    expect(await db().employee_codes.count({ user_id: user.id })).toBe(0);
+    expect((await enter(unused)).status).toBe(401);
+    expect((await issue(owner, { userId: user.id })).status).toBe(400);
+    const gone = await list(owner);
+    expect(gone.codes).toEqual([]);
+    expect(gone.withoutCode.map((p) => p.id)).not.toContain(user.id);
+    expect(await db().attendance.count({ user_id: user.id })).toBe(1);
+
+    expect((await access(true)).status).toBe(200);
+    expect((await enter(unused)).status).toBe(401);
+    const back = await (await issue(owner, { userId: user.id })).json() as { code: string };
+    expect(((await (await enter(back.code)).json()) as { user: { id: number } }).user.id).toBe(user.id);
+  });
+
+  it('hides a code left by someone removed earlier, and clears it when they come back', async () => {
+    const { owner, id, code } = await setUp();
+    const { user } = await (await join(code)).json() as { user: { id: number } };
+    await db().users.updateOne({ _id: user.id }, { $set: { active: false } });
+    expect((await list(owner)).codes).toEqual([]);
+    expect((await call(`/api/admin/codes/${id}/replace`, { method: 'POST' }, owner)).status).toBe(409);
+    expect((await call(`/api/admin/users/${user.id}`, { method: 'PATCH', body: JSON.stringify({ active: true }) }, owner)).status).toBe(200);
+    expect((await issue(owner, { userId: user.id })).status).toBe(201);
+    // Saving someone who already has access leaves their code alone.
+    await call(`/api/admin/users/${user.id}`, { method: 'PATCH', body: JSON.stringify({ active: true }) }, owner);
+    expect(await db().employee_codes.count({ user_id: user.id })).toBe(1);
+  });
+
   it('will not make someone without a password an admin', async () => {
     const { owner, code } = await setUp();
     const { user } = await (await join(code)).json() as { user: { id: number } };

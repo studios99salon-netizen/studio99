@@ -200,11 +200,14 @@ codesAdmin.get('/codes', requireCap('users.manage'), async (c) => {
   const policy = await getPolicy(c.env);
   const now = nowSeconds();
   const today = shiftDate(new Date(), policy.rules, policy.timezone);
-  const [codes, users, sites] = await db.batch([
+  const [allCodes, users, sites] = await db.batch([
     db.employee_codes.find({}, { sort: { created_at: -1 } }),
     db.users.find({}, { sort: { name: 1 }, nocase: true }),
     db.sites.find({}),
   ]);
+  // People whose access was removed are in People, not here. Codes from before removal deleted them can still exist.
+  const left = new Set(users.filter((u) => !u.active).map((u) => u.id));
+  const codes = allCodes.filter((x) => x.user_id === null || !left.has(x.user_id));
   const ids = codes.map((x) => x.user_id).filter((x): x is number => x !== null);
   const [sessions, days, latest, events, wrongToday] = await Promise.all([
     ids.length ? db.sessions.find({ user_id: { $in: ids }, expires_at: { $gt: now } }) : [],
@@ -304,6 +307,7 @@ codesAdmin.post('/codes/:id/replace', requireCap('users.manage'), async (c) => {
   const row = await db.employee_codes.findOne({ _id: id });
   if (!row) throw new HTTPException(404, { message: 'That code was removed.' });
   const person = row.user_id === null ? null : (await byId(db.users, [row.user_id])).get(row.user_id);
+  if (person && !person.active) throw new HTTPException(409, { message: `${person.name}’s access was removed. Restore it in People first.` });
   const code = await withFreeCode(async (fresh) => {
     await db.batch([
       db.employee_codes.updateOne({ _id: id }, { $set: { code: fresh, first_used_at: null, last_used_at: null, sign_ins: 0 } }).require(),
@@ -329,7 +333,7 @@ codesAdmin.delete('/codes/:id', requireCap('users.manage'), async (c) => {
       audit(db, c.get('user'), { action: 'code.delete', entity: 'settings', summary: 'Removed an unused employee code' }),
     ]);
   } catch (err) {
-    if (err instanceof BatchAborted) throw new HTTPException(409, { message: 'Someone is using this code. Replace it, or remove their access in People.' });
+    if (err instanceof BatchAborted) throw new HTTPException(409, { message: 'Someone is using this code. Replace it, or remove their access.' });
     throw err;
   }
   return c.json({ ok: true });

@@ -359,7 +359,9 @@ admin.patch('/users/:id', requireCap('users.manage'), async (c) => {
     if (!b.active && before.user.active) set.deactivated_at = nowSeconds();
     if (b.active) set.deactivated_at = null;
     if (!b.active) extra.push(db.sessions.deleteMany({ user_id: id }));
-    changes.push(b.active ? 'reactivated' : 'deactivated'); after.active = !!b.active;
+    // Their sign-in code goes with their access, so an old code never lets anyone back in. Coming back needs a new one.
+    if (!b.active || !before.user.active) extra.push(db.employee_codes.deleteMany({ user_id: id }));
+    changes.push(b.active ? 'access restored' : 'access removed'); after.active = !!b.active;
   }
   if (b.password !== undefined) {
     const { hash, salt } = await hashPassword(password(b.password));

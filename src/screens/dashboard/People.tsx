@@ -182,7 +182,7 @@ export function ConfirmDialog({ confirm, isMe, onClose, onDone }: { confirm: Con
       onDone(kind === 'password' ? (noPassword ? `${user.name} can now sign in with this password. Tell them in person.` : `Password reset for ${user.name}. They were signed out on every device.`)
         : kind === 'username' ? (username.trim() ? `${user.name} now signs in as “${username.trim().toLowerCase()}”.` : `${user.name} now signs in with their email.`)
         : kind === 'signout' ? `${user.name} was signed out on every device.`
-        : user.active ? `${user.name} can no longer sign in. Their attendance and pay history is kept.` : `${user.name} can sign in again.`);
+        : user.active ? `${user.name} can no longer sign in. Their attendance and pay history is kept.` : noPassword ? `${user.name}’s access is restored. Make them a new sign-in code in the app.` : `${user.name} can sign in again.`);
     } catch (err) { setError((err as ApiError).message); setBusy(false); }
   };
   return <Dialog label={`${title}: ${user.name}`} onClose={onClose} dismissible={!busy}>
@@ -196,7 +196,7 @@ export function ConfirmDialog({ confirm, isMe, onClose, onDone }: { confirm: Con
       </label>}
       {kind === 'signout' && <p className="muted small">Ends every session, for example after a lost or shared phone. Their password stays the same.</p>}
       {kind === 'active' && <>
-        <p className="muted small">{user.active ? 'They are signed out at once and cannot sign in. Attendance, pay and activity history stay, and you can restore access at any time.' : 'They can sign in again with their existing password.'}</p>
+        <p className="muted small">{user.active ? 'They are signed out on every device at once, and their password or sign-in code stops working. Attendance, pay and activity history stay, and you can restore access at any time.' : noPassword ? 'Then make them a new sign-in code in the app, under Login codes. Their old code stays deleted.' : 'They can sign in again with their existing password.'}</p>
         <label>Reason (optional)<input maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={user.active ? 'e.g. Left the salon' : 'e.g. Rejoined'} /><span className="small">Saved to the activity log.</span></label>
       </>}
       {error && <p className="error" role="alert">{error}</p>}
