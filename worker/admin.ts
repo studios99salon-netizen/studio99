@@ -238,14 +238,15 @@ admin.get('/mail', requireCap('users.manage'), (c) => c.json(mailInfo(c.env)));
 /**
  * Creates up to MAX_BULK_LOGINS staff logins in one go, all or none. Each person signs in with their company address
  * and the starting password the dashboard generated; mail to the address is forwarded once the logins are saved.
- * Each person may also bring a role, their own home branch and this month's salary (the spreadsheet import).
+ * Each person may also bring a role, their own home branch and a salary for `month`, or this month (the staff file import).
  * Passwords arrive in the request and are never sent back, so they are not kept anywhere in readable form. A person
  * sent without one gets no password: they can't sign in until the owner sets one in People & access.
  */
 admin.post('/users/bulk', requireCap('users.manage'), async (c) => {
   const domain = mailDomain(c.env);
   if (!domain) throw new HTTPException(409, { message: 'No company email domain is set up for this app.' });
-  const b = await jsonBody<{ people: unknown; siteId: number | null }>(c);
+  const b = await jsonBody<{ people: unknown; siteId: number | null; month: string }>(c);
+  if (b.month !== undefined && (typeof b.month !== 'string' || !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(b.month))) bad('Choose a valid month');
   if (!Array.isArray(b.people) || !b.people.length) bad('Add at least one person');
   if (b.people.length > MAX_BULK_LOGINS) bad(`Add up to ${MAX_BULK_LOGINS} people at a time`);
   const seen = new Set<string>();
@@ -256,7 +257,7 @@ admin.post('/users/bulk', requireCap('users.manage'), async (c) => {
     if (RESERVED_LOCAL_PARTS.has(local)) bad(`${local}@${domain} is reserved. Choose another address for ${name}.`);
     if (seen.has(local)) bad(`${local}@${domain} is listed twice. Give each person their own address.`);
     seen.add(local);
-    const details = parseDetails({ jobTitle: p?.jobTitle, phone: p?.phone, gender: p?.gender, birthYear: p?.birthYear });
+    const details = parseDetails({ jobTitle: p?.jobTitle, phone: p?.phone, gender: p?.gender, birthYear: p?.birthYear, dateOfBirth: p?.dateOfBirth, joinedOn: p?.joinedOn });
     const salaryPaise = p?.salaryPaise === undefined || p.salaryPaise === null ? null : wholeNumber(p.salaryPaise, 0, 999_999_999, `${name}’s salary`);
     // undefined: the batch's branch; null: no branch.
     const ownSite = p?.siteId === undefined ? undefined : p.siteId === null ? null : positiveId(p.siteId) ?? bad(`Choose a branch from the list for ${name}`);
@@ -268,7 +269,7 @@ admin.post('/users/bulk', requireCap('users.manage'), async (c) => {
   const db = database(c.env);
   const siteId = b.siteId === undefined || b.siteId === null ? null : (await validSiteIds(db, [b.siteId]))[0];
   await validSiteIds(db, people.flatMap((p) => (p.ownSite ? [p.ownSite] : [])));
-  const month = dateInTimezone(new Date(), (await getPolicy(c.env)).timezone).slice(0, 7);
+  const month = b.month ?? dateInTimezone(new Date(), (await getPolicy(c.env)).timezone).slice(0, 7);
   const usernames = people.flatMap((p) => (p.username ? [p.username] : []));
   const inUse = await db.users.findOne({ $or: [{ email: { $in: people.map((p) => p.email) } }, { username: { $in: usernames } }] });
   if (inUse) {

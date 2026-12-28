@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import useSWR from 'swr';
 import { ApiError, api, type Site } from '../../api';
 import {
@@ -9,9 +9,7 @@ import {
 } from '../../company-email';
 import Dialog from '../../components/Dialog';
 import Icon from '../../components/Icon';
-import { PHONE_RE } from '../../employee-details';
-import { readSpreadsheet } from '../../spreadsheet';
-import { peopleIn, type ImportedPerson } from '../../staff-import';
+import type { ImportedPerson } from '../../staff-import';
 import { generatePassword } from './People';
 import { rupees } from './parts';
 
@@ -48,8 +46,11 @@ async function copy(text: string) {
  * a starting password made here in the browser; the passwords are shown once on the last step and are not kept
  * anywhere readable.
  */
-export default function AddEmployeesDialog({ takenEmails, takenUsernames: takenNames, existingNames, onClose, onCreated }: {
-  takenEmails: string[]; takenUsernames: string[]; existingNames: string[]; onClose: () => void; onCreated: (count: number) => void;
+export default function AddEmployeesDialog({ takenEmails, takenUsernames: takenNames, existingNames, imported, onClose, onCreated }: {
+  takenEmails: string[]; takenUsernames: string[]; existingNames: string[];
+  /** People from a staff file (ImportStaff.tsx) who aren't on the team yet: starts at checking their usernames. */
+  imported?: { people: ImportedPerson[]; month: string };
+  onClose: () => void; onCreated: (count: number) => void;
 }) {
   const { data: mail, error: mailError } = useSWR<MailInfo, Error>('/api/admin/mail');
   const { data: siteData } = useSWR<{ sites: Site[] }, Error>('/api/admin/sites');
@@ -92,17 +93,15 @@ export default function AddEmployeesDialog({ takenEmails, takenUsernames: takenN
     });
   };
 
-  const importFile = async (file: File | undefined) => {
-    if (!file) return;
-    setError(null);
-    try {
-      const people = peopleIn(await readSpreadsheet(file));
-      if (!people.length) { setError('No one found in that file. Put the names in a column headed “Name”.'); return; }
-      setSheetSites(Object.fromEntries([...new Set(people.map((p) => p.sheet))].map((sheet) => [sheet, branchFor(sheet, sites)])));
-      setRows(toRows(people.map((from) => ({ name: from.name, from }))));
-      setWithPasswords(false);
-    } catch (err) { setError(err instanceof Error ? err.message : 'That file could not be read.'); }
-  };
+  // Once the domain and branches are known, go straight to checking the people from the file.
+  const started = useRef(false);
+  useEffect(() => {
+    if (!imported || started.current || !mail?.domain || !siteData) return;
+    started.current = true;
+    setSheetSites(Object.fromEntries([...new Set(imported.people.filter((p) => !p.siteId).map((p) => p.sheet))].map((sheet) => [sheet, branchFor(sheet, siteData.sites)])));
+    setRows(toRows(imported.people.map((from) => ({ name: from.name, from }))));
+    setWithPasswords(false);
+  });
 
   const create = async (e: FormEvent) => {
     e.preventDefault();
@@ -117,8 +116,9 @@ export default function AddEmployeesDialog({ takenEmails, takenUsernames: takenN
       const password = withPasswords ? r.password : null;
       if (!f) return { name: r.name, local: r.local, password };
       return {
-        name: r.name, local: r.local, password, siteId: sheetSites[f.sheet] ? Number(sheetSites[f.sheet]) : null,
-        jobTitle: f.jobTitle, salaryPaise: f.salaryPaise, phone: PHONE_RE.test(f.phone) ? f.phone : '', gender: f.gender, birthYear: f.age ? year - f.age : null,
+        name: r.name, local: r.local, password, siteId: f.siteId ?? (sheetSites[f.sheet] ? Number(sheetSites[f.sheet]) : null),
+        jobTitle: f.jobTitle, salaryPaise: f.salaryPaise, phone: f.phone, gender: f.gender,
+        birthYear: f.age && !f.dateOfBirth ? year - f.age : null, dateOfBirth: f.dateOfBirth, joinedOn: f.joinedOn,
       };
     });
     // The server makes at most MAX_BULK_LOGINS at once, each batch all or none.
@@ -126,7 +126,7 @@ export default function AddEmployeesDialog({ takenEmails, takenUsernames: takenN
     try {
       for (let i = 0; i < people.length; i += MAX_BULK_LOGINS) {
         const batch = people.slice(i, i + MAX_BULK_LOGINS);
-        const { users } = await api<{ users: BulkLoginResult[] }>('/api/admin/users/bulk', { method: 'POST', body: JSON.stringify({ people: batch, siteId: siteId ? Number(siteId) : null }) });
+        const { users } = await api<{ users: BulkLoginResult[] }>('/api/admin/users/bulk', { method: 'POST', body: JSON.stringify({ people: batch, siteId: siteId ? Number(siteId) : null, month: imported?.month }) });
         done.push(...users.map((u, j) => ({ ...u, password: batch[j].password ?? null })));
       }
     } catch (err) {
@@ -202,7 +202,7 @@ export default function AddEmployeesDialog({ takenEmails, takenUsernames: takenN
         const n = rows.filter((r) => r.include).length;
         return <button className="btn primary" disabled={busy || !n}>{busy ? 'Adding…' : n === 1 ? 'Add 1 person' : `Add ${n} people`}</button>;
       })()}
-      <button type="button" className="btn secondary" disabled={busy} onClick={() => { setRows(null); setSheetSites({}); setError(null); }}>Back</button>
+      {!imported && <button type="button" className="btn secondary" disabled={busy} onClick={() => { setRows(null); setError(null); }}>Back</button>}
     </form>
   </Dialog>;
 
@@ -210,16 +210,11 @@ export default function AddEmployeesDialog({ takenEmails, takenUsernames: takenN
     <form className="dialog-form db-dialog-wide" onSubmit={review}>
       <div className="section-heading"><h2>Add several employees</h2>{close}</div>
       {mailError ? <p className="error" role="alert">{mailError.message}</p>
-        : !mail ? <p className="muted" role="status">Loading…</p>
+        : !mail || (imported && mail.domain) ? <p className="muted" role="status">Loading…</p>
         : !mail.domain ? <p className="muted">This app has no company email domain set up, so add people one at a time with their own email.</p>
         : <>
           <p className="muted small">Each person gets a username, a matching address at @{mail.domain} and a starting password.
             {mail.forwarding ? ` Mail sent to their address is forwarded to ${mail.forwardTo}.` : ' Mail forwarding is not connected yet, so the addresses work for signing in only.'}</p>
-          <label className="db-import-file">Import a spreadsheet
-            <input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" onChange={(e) => { void importFile(e.target.files?.[0]); e.target.value = ''; }} />
-            <span className="small">An Excel (.xlsx) or CSV file with a “Name” column, and any of Salary, Role (or Profile), Phone, Gender and Age. Each sheet’s name is matched to a branch. Salaries are set for this month.</span>
-          </label>
-          <p className="db-or muted small">or type the names</p>
           <label>Names, one per line<textarea rows={7} value={names} placeholder={'Asha Verma\nRavi Kumar'} onChange={(e) => setNames(e.target.value)} />
             <span className="small">{list.length ? `${list.length} ${list.length === 1 ? 'person' : 'people'}` : `Up to ${MAX_BULK_LOGINS} at a time`}</span></label>
           <label>Home branch for all of them<select value={siteId} onChange={(e) => setSiteId(e.target.value)}><option value="">Not set</option>{sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>

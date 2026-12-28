@@ -356,6 +356,41 @@ describe('payroll', () => {
     expect((await call(`/api/admin/compensation/carry-forward?month=${next}`, { method: 'POST' }, staff)).status).toBe(403);
   });
 
+  const importFile = (people: unknown, m = month, token = admin) => call(`/api/admin/employees/import?month=${m}`, { method: 'POST', body: JSON.stringify({ people }) }, token);
+
+  it('updates people from a staff file, keeping targets, deductions and the paid mark', async () => {
+    const other = await insertSite('Devanahalli', 13.24, 77.71);
+    expect((await pay({ ...base, deductions: [{ label: 'Salary advance', amountPaise: 500_000 }] })).status).toBe(200);
+    expect((await markPaid({ paid: true, method: 'UPI' })).status).toBe(200);
+    const res = await importFile([{ id: staffId, salaryPaise: 2_500_000, jobTitle: 'Beautician', phone: '98450 11111', joinedOn: '2024-03-05', siteId: other }]);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ month, updated: 1 });
+    expect((await read(month)).compensation).toMatchObject({ salaryPaise: 2_500_000, deductionsPaise: 500_000, paidMethod: 'UPI', targets: [{ label: 'Haircuts', completedQuantity: 55 }] });
+    expect(await db().users.findOne({ _id: staffId })).toMatchObject({ name: 'Asha Verma', job_title: 'Beautician', phone: '98450 11111', joined_on: '2024-03-05', site_id: other });
+
+    // A month with no pay yet starts from the earlier month's targets, not its deductions or paid mark.
+    expect((await importFile([{ id: staffId, salaryPaise: 3_000_000 }], next)).status).toBe(200);
+    expect((await read(next)).compensation).toMatchObject({ salaryPaise: 3_000_000, deductions: [], paidAt: null, targets: [{ label: 'Haircuts', completedQuantity: 0 }] });
+
+    // The same file again changes nothing and logs nothing.
+    const logged = await db().audit_log.count({});
+    expect(await (await importFile([{ id: staffId, salaryPaise: 3_000_000, jobTitle: 'Beautician' }], next)).json()).toMatchObject({ updated: 0 });
+    expect(await db().audit_log.count({})).toBe(logged);
+    expect(await db().audit_log.count({ action: 'compensation.import' })).toBe(2);
+    expect(await db().audit_log.count({ action: 'user.import' })).toBe(1);
+  });
+
+  it('saves nothing from a staff file when one change is wrong', async () => {
+    const good = { id: staffId, salaryPaise: 2_500_000 };
+    const boss = (await db().users.findOne({ email: 'boss@studio99.test' }))!.id;
+    for (const bad of [{ id: boss, phone: 'call me' }, { id: boss, salaryPaise: -1 }, { id: boss, siteId: 99_999 }, { id: 'x' }, good]) expect((await importFile([good, bad])).status).toBe(400);
+    expect((await importFile([good, { id: 99_999, jobTitle: 'Helper' }])).status).toBe(404);
+    expect((await importFile([])).status).toBe(400);
+    expect((await importFile([good], '2026-13')).status).toBe(400);
+    expect((await importFile([good], month, staff)).status).toBe(403);
+    expect((await read(month)).compensation).toBeNull();
+  });
+
   it('exports the month’s payroll as a spreadsheet', async () => {
     await call(`/api/admin/users/${staffId}`, { method: 'PATCH', body: JSON.stringify({ jobTitle: 'Stylist' }) }, admin);
     expect((await pay({ ...base, deductions: [{ label: 'Salary advance', amountPaise: 500_000 }] })).status).toBe(200);

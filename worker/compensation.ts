@@ -6,7 +6,9 @@ import { idParam } from './attendance';
 import { audit } from './audit';
 import { requireAuth } from './auth';
 import { dateInTimezone } from './geo';
-import { csvCell, jsonBody, text } from './protect';
+import { parseDetails } from './employee-details';
+import { isDuplicate, type Op } from './mongo';
+import { csvCell, jsonBody, positiveId, text } from './protect';
 import { getPolicy, getTimezone } from './settings';
 import { monthDays } from './calendar';
 import { awayDays, countsFrom } from './calendar-data';
@@ -16,6 +18,7 @@ import type { Policy } from './settings';
 import { DEMO_DATABASE } from './demo';
 import { database, nowSeconds, type Database, type PayDoc, type TargetDoc, type UserDoc } from './db';
 import { ageOf, type Gender } from '../src/employee-details';
+import { MAX_STAFF_UPDATES, type StaffUpdate } from '../src/staff-import';
 import type { AppEnv } from './types';
 
 const payId = (userId: number, month: string) => `${userId}:${month}`;
@@ -229,6 +232,82 @@ compensationAdmin.post('/compensation/carry-forward', requireAuth, requireCap('c
   }
   c.header('Cache-Control', 'no-store');
   return c.json({ month, copied: copies.length, skipped: missing.length - copies.length });
+});
+
+/**
+ * Saves what an imported staff file changes for people already on the team: their details, home branch and the
+ * month's salary, all or none. Only the fields sent are touched. A month that already has pay keeps its targets,
+ * deductions and paid mark; a new month also brings the person's earlier targets, with progress back at zero.
+ */
+compensationAdmin.post('/employees/import', requireAuth, requireCap('compensation.manage'), requireCap('users.manage'), async (c) => {
+  const month = await selectedMonth(c);
+  const body = await jsonBody<{ people: unknown }>(c);
+  if (!Array.isArray(body.people) || !body.people.length) throw new HTTPException(400, { message: 'Choose at least one change to save' });
+  if (body.people.length > MAX_STAFF_UPDATES) throw new HTTPException(400, { message: `Update up to ${MAX_STAFF_UPDATES} people at a time` });
+  const updates = body.people.map((p: Partial<Record<keyof StaffUpdate, unknown>> | null) => {
+    const id = positiveId(p?.id);
+    if (!p || id === null) throw new HTTPException(400, { message: 'Choose people from the team' });
+    const siteId = p.siteId === undefined ? undefined : positiveId(p.siteId);
+    if (siteId === null) throw new HTTPException(400, { message: 'Choose branches from the list' });
+    return { id, siteId, sent: p, salaryPaise: p.salaryPaise === undefined ? undefined : wholeNumber(p.salaryPaise, 0, 999_999_999, 'Salary') };
+  });
+  const ids = updates.map((u) => u.id);
+  if (new Set(ids).size !== ids.length) throw new HTTPException(400, { message: 'Someone is listed twice' });
+
+  const db = database(c.env);
+  const [people, pays, sites] = await db.batch([
+    db.users.find({ _id: { $in: ids } }), db.employee_pay.find({ month, user_id: { $in: ids } }), db.sites.find({}),
+  ]);
+  const personBy = new Map(people.map((u) => [u.id, u]));
+  const payBy = new Map(pays.map((p) => [p.user_id, p]));
+  const siteName = new Map(sites.map((s) => [s.id, s.name]));
+  const earlier = new Map(await Promise.all(updates.filter((u) => u.salaryPaise !== undefined && !payBy.has(u.id)).map(async (u) => [u.id, await previousPay(db, u.id, month)] as const)));
+
+  const ops: Op<unknown>[] = [];
+  const changed = new Set<number>();
+  for (const u of updates) {
+    const person = personBy.get(u.id);
+    if (!person) throw new HTTPException(404, { message: 'One of those people is no longer on the team. Import the file again.' });
+    const { jobTitle, phone, gender, birthYear, dateOfBirth, joinedOn } = u.sent;
+    const details = parseDetails({ jobTitle, phone, gender, birthYear, dateOfBirth, joinedOn }, person);
+    const set: Partial<UserDoc> = { ...details.set };
+    const after: Record<string, unknown> = { ...details.after };
+    const words = [...details.changed];
+    if (u.siteId !== undefined && u.siteId !== person.site_id) {
+      if (!siteName.has(u.siteId)) throw new HTTPException(400, { message: 'One of those branches no longer exists' });
+      set.site_id = u.siteId; after.siteId = u.siteId; words.push('home branch');
+    }
+    if (words.length) {
+      const old = person as unknown as Record<string, unknown>;
+      ops.push(db.users.updateOne({ _id: u.id }, { $set: set }).require(), audit(db, c.get('user'), {
+        action: 'user.import', entity: 'user', entityId: u.id, summary: `${person.name}: updated ${words.join(', ')} from a file`,
+        before: Object.fromEntries(Object.keys(set).map((k) => [k, old[k] ?? null])), after,
+      }));
+      changed.add(u.id);
+    }
+    const pay = payBy.get(u.id);
+    if (u.salaryPaise !== undefined && u.salaryPaise !== pay?.salary_paise) {
+      const last = earlier.get(u.id);
+      ops.push(pay
+        ? db.employee_pay.updateOne({ _id: payId(u.id, month) }, { $set: { salary_paise: u.salaryPaise } }).require()
+        : db.employee_pay.insertOne({
+          _id: payId(u.id, month), ...(last ? carried(last, month) : { user_id: u.id, month, targets: [], deductions: [] }),
+          salary_paise: u.salaryPaise, paid_at: null, paid_method: null, paid_by: null,
+        }), audit(db, c.get('user'), {
+        action: 'compensation.import', entity: 'compensation', entityId: u.id, summary: `Set ${person.name}’s ${month} salary from a file`,
+        before: { month, salaryPaise: pay?.salary_paise ?? null }, after: { month, salaryPaise: u.salaryPaise },
+      }));
+      changed.add(u.id);
+    }
+  }
+  try {
+    if (ops.length) await db.batch(ops);
+  } catch (err) {
+    if (isDuplicate(err)) throw new HTTPException(409, { message: 'Someone’s pay was just saved by someone else. Try again.' });
+    throw err;
+  }
+  c.header('Cache-Control', 'no-store');
+  return c.json({ month, updated: changed.size });
 });
 
 /** The month's payroll as a spreadsheet: one row per active employee, with salary, bonus, deductions and net pay. */

@@ -42,6 +42,6 @@ export interface BulkLoginInput {
   /** Left out (or '') for someone who gets no password yet: they can't sign in until the owner sets one. */
   name: string; local: string; password?: string | null;
   /** From the spreadsheet import: their details, their own home branch (instead of the batch's) and this month's salary. */
-  jobTitle?: string; phone?: string; gender?: string; birthYear?: number | null; siteId?: number | null; salaryPaise?: number | null;
+  jobTitle?: string; phone?: string; gender?: string; birthYear?: number | null; dateOfBirth?: string | null; joinedOn?: string | null; siteId?: number | null; salaryPaise?: number | null;
 }
 export interface BulkLoginResult { id: number; name: string; email: string; username: string | null; mailbox: MailboxState; mailError: string | null }
