@@ -17,7 +17,7 @@ export const JOURNALED: ReadonlySet<string> = new Set([
  */
 export const SECRET_FIELDS: Readonly<Record<string, readonly string[]>> = {
   users: ['password_hash', 'salt'],
-  attendance_faces: ['embedding'],
+  attendance_faces: ['embedding', 'recent'],
   employee_invites: ['code_hash'],
 };
 

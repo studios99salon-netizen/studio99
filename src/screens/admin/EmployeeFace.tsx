@@ -69,7 +69,7 @@ export default function EmployeeFace({ person, basic = false, onClose, onSaved }
         <div className="section-heading"><h2>Face scan</h2><button className="icon-button" type="button" disabled={busy} onClick={onClose} aria-label="Close face scan"><Icon name="close" /></button></div>
         <p>{person.name}</p>
         <ScanPhoto person={person} />
-        <p className="muted small">{person.name} scanned their own face in the app. Every clock-in must match this scan, with a blink and head turns.</p>
+        <p className="muted small">{person.name} scanned their own face in the app. Every clock-in must match this scan, with a blink to show it is not a picture.</p>
         {remove && <p className="muted">Reset this face scan? {person.name} will scan their face again before they can clock in or out.</p>}
         {error && <p className="error" role="alert">{error}</p>}
         <button className={remove ? 'btn primary' : 'btn secondary'} disabled={busy}>{busy ? 'Resetting…' : remove ? 'Reset face scan' : 'Reset face scan…'}</button>

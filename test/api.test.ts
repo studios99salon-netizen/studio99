@@ -1,6 +1,7 @@
 import { createExecutionContext, env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEVICE_FACE_MODEL, EMBEDDING_SIZE, SCAN_POSES } from '../src/face-scan';
+import { DEVICE_FACE_MODEL, EMBEDDING_SIZE, faceClarity, faceSimilarity, LEARNED_ENOUGH, MIN_LEARN, SCAN_POSES } from '../src/face-scan';
+import { AVERAGE_FACE } from '../src/face-average';
 import { FRAME_COUNT, type LivenessResult, type LivenessStep } from '../src/liveness';
 import { hashPassword } from '../worker/crypto';
 import { forgetPolicy } from '../worker/settings';
@@ -40,13 +41,16 @@ function checkInForm(over: Partial<Record<string, string>> = {}, photo: Uint8Arr
   return f;
 }
 
-/** A stand-in 1024-number face embedding; each seed is a different person. */
+/** A stand-in 1024-number face embedding: the part every face shares plus noise. Each seed is a different person. */
 function faceVector(seed: number): number[] {
   let x = seed * 2654435761 % 4294967296;
-  return Array.from({ length: EMBEDDING_SIZE }, () => {
+  const own = Array.from({ length: EMBEDDING_SIZE }, () => {
     x = (x * 1664525 + 1013904223) % 4294967296;
     return (x / 4294967296 - 0.5) * 2;
   });
+  const shared = faceClarity(AVERAGE_FACE);
+  const scale = Math.sqrt(1 - shared ** 2) / faceClarity(own);
+  return own.map((v, i) => 11 * (AVERAGE_FACE[i] + v * scale));
 }
 /** The same person in another frame: tiny differences only. */
 const nudge = (v: number[], seed: number) => v.map((n, i) => n + (((i * 31 + seed * 17) % 7) - 3) * 0.004);
@@ -390,6 +394,39 @@ describe('check-in', () => {
     expect(await dashboard.json()).toMatchObject({
       present: [{ record: { id: record.id, checkedInAt: expect.any(Number), checkedOutAt: expect.any(Number) } }],
     });
+  });
+
+  it('basic mode: a blurry picture never matches, and a changed look is learned from confident clock-ins only', async () => {
+    const { post } = await basicMode();
+    const saved = async () => (await db().attendance_faces.findOne({}))!;
+    /** The same person looking different: the higher the share, the bigger the change. */
+    const changed = (share: number, seed = 9) => { const other = faceVector(seed); return me.map((n, i) => n * (1 - share) + other[i] * share); };
+    const faint = (v: number[]) => v.map((n) => n * 0.2);
+    expect((await post('/api/attendance/face', scanForm(SCAN_POSES.map(() => faint(me)), live))).status).toBe(422);
+    expect((await post('/api/attendance/face', scanForm(SCAN_POSES.map(() => me), live))).status).toBe(201);
+
+    const blurry = await post('/api/attendance/check-in', clockForm([faint(me)]));
+    expect(blurry.status).toBe(422);
+    expect(await blurry.json()).toMatchObject({ error: expect.stringContaining('too blurry') });
+
+    const grown = changed(0.6);
+    expect(faceSimilarity(me, grown)).toBeGreaterThan(MIN_LEARN);
+    expect(faceSimilarity(me, grown)).toBeLessThan(LEARNED_ENOUGH);
+    const arrival = await post('/api/attendance/check-in', clockForm([grown]));
+    expect(arrival.status).toBe(201);
+    await vi.waitFor(async () => expect(JSON.parse((await saved()).recent!)).toHaveLength(1), { timeout: 10_000, interval: 300 });
+    expect(JSON.parse((await saved()).embedding)).toHaveLength(SCAN_POSES.length);
+
+    // Close to the learned look but too far from the one-time scan: it still counts today, and teaches nothing new.
+    const further = changed(0.66);
+    expect(faceSimilarity(me, further)).toBeLessThan(MIN_LEARN);
+    const { record } = await arrival.json() as { record: { id: number } };
+    expect((await post('/api/attendance/check-out', clockForm([someoneElse], { shiftId: String(record.id) }))).status).toBe(422);
+    expect((await post('/api/attendance/check-out', clockForm([further], { shiftId: String(record.id) }))).status).toBe(200);
+    expect(JSON.parse((await saved()).recent!)).toHaveLength(1);
+    const history = await db().change_log.find({ c: 'attendance_faces' });
+    expect(history.length).toBeGreaterThan(0);
+    expect(JSON.stringify(history)).not.toContain(JSON.stringify(grown.slice(0, 2).map((n) => Math.round(n * 1e4) / 1e4)).slice(1, -1));
   });
 
   it('a server face reference does not count as a phone face scan', async () => {

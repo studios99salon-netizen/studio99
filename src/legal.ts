@@ -55,7 +55,7 @@ export function legalText(doc: LegalDoc, ctx: LegalContext): LegalText {
         { heading: 'What is kept, and why', body: [
           'Your account: name, email, phone if you add one, date of birth if an admin adds it, branch and role. To run your employment and sign you in.',
           'Each clock-in and clock-out: the time, a selfie, and your phone’s location with its accuracy. To record your working hours and check you were at your branch.',
-          'Your face scan: a face template (a list of numbers) and the photo from your scan, only if you allow face check. To confirm it is you at each clock-in, so no one can clock in for you.',
+          'Your face scan: a face template (a list of numbers, refreshed from your clock-ins) and the photo from your scan, only if you allow face check. To confirm it is you at each clock-in, so no one can clock in for you.',
           'Pay, targets, goals, leave requests and tasks. To pay your salary and incentives and plan work.',
           'Your devices and sign-ins: device name, app version and the approximate city of the network. The network address itself is not kept. To keep your account safe.',
           'A history of changes: every change to your records, with what it was before, what it became, who made it and when. So mistakes can be checked and undone. Passwords and face templates are never copied into it.',

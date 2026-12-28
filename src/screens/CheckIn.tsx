@@ -111,7 +111,11 @@ export default function CheckIn({ preview = false }: { preview?: boolean }) {
     if (!basic || !dayOpen) return;
     const idle = window.requestIdleCallback ?? ((fn: () => void) => window.setTimeout(fn, 1500));
     const cancel = window.cancelIdleCallback ?? window.clearTimeout;
-    const handle = idle(() => { void import('../face-engine').then((m) => m.loadFaceEngine()).catch(() => {}); }, { timeout: 4000 });
+    const handle = idle(() => { 
+      void import('../face-engine').then((m) => m.loadFaceEngine()).catch(() => {});
+      // The live tracker too, so the camera is ready sooner. Not on iPhones, which are short of memory for a second model.
+      if (!iosMode()) loadFaceLandmarker().catch(() => {});
+    }, { timeout: 4000 });
     return () => cancel(handle);
   }, [basic, dayOpen]);
 
