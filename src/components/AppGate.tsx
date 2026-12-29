@@ -12,6 +12,13 @@ import { androidBack } from '../back';
 import AppUpdate from './AppUpdate';
 import Icon from './Icon';
 
+/**
+ * While true, every page opened in a browser shows only the illustrated curtain, signed in or not.
+ * The Android app, the iPhone Home Screen app and the public landing page are not affected, and an iPhone's browser
+ * shows how to install the app at /login/, as iphone.salon99.studio does everywhere. Its words are in screens/Curtain.tsx.
+ */
+const UNDER_MAINTENANCE: boolean = true;
+const Curtain = dynamic(() => import('../screens/Curtain'));
 const InstallGuide = dynamic(() => import('../screens/InstallGuide'));
 
 const CHECK_EVERY_MS = 30_000;
@@ -91,10 +98,10 @@ export default function AppGate({ children }: { children: ReactNode }) {
   // code in Safari would find the app signed out and the code spent, so they install first. On the main address, someone
   // still signed in to the website in this browser goes on to their own page.
   const wrongDevice = useSyncExternalStore(noChanges, isWrongDevice, () => false);
-  const install = wrongDevice || !native && (iphoneSite || (iosBrowser && signInPage && !ownerSignIn && !user));
+  const install = wrongDevice || !native && (iphoneSite || (iosBrowser && signInPage && !ownerSignIn && (UNDER_MAINTENANCE || !user)));
   if (landing) return children;
-  if (install) return <InstallGuide onOwner={iphoneSite ? undefined : () => setOwnerSignIn(true)} />;
-  return <Gate>{children}</Gate>;
+  if (install) return <InstallGuide onOwner={iphoneSite || UNDER_MAINTENANCE ? undefined : () => setOwnerSignIn(true)} />;
+  return UNDER_MAINTENANCE && !native ? <Curtain /> : <Gate>{children}</Gate>;
 }
 
 const noChanges = () => () => {};
