@@ -9,6 +9,10 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 44
         versionName "1.43"
+        // Emulator tests only: -PupdatesOrigin=http://10.0.2.2:5199 takes updates from this Mac. Never set in a release.
+        def updatesOrigin = project.findProperty('updatesOrigin') ?: 'https://dashboard.salon99.studio'
+        buildConfigField 'String', 'UPDATES_ORIGIN', "\"${updatesOrigin}\""
+        manifestPlaceholders = [cleartext: updatesOrigin.startsWith('http://')]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,6 +20,7 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    buildFeatures { buildConfig = true }
     // Installed phones only accept updates signed with this key (originally this Mac's debug key). Back it up.
     signingConfigs {
         studio99 {

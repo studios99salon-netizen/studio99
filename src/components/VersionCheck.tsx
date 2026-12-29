@@ -1,10 +1,14 @@
 'use client';
 
 import { useEffect } from 'react';
+import { hasUpdater, updater } from '../device';
+import { OPENED_KEY } from '../launch';
 import { CURRENT_BUILD as CURRENT, RELOADED_KEY, RUNNING_FLAG } from '../recovery-script';
 
 const CHECK_EVERY_MS = 5 * 60_000;
 const MIN_GAP_MS = 15_000;
+/** New Android screens that run this long without crashing are kept; until then the app can undo them. */
+const PROVEN_MS = 4000;
 
 /** Reloading now would lose something: the camera is on, a dialog or the tour is open, or someone is typing. */
 function busy() {
@@ -26,6 +30,24 @@ export default function VersionCheck() {
     const flags = window as unknown as Record<string, unknown>;
     flags[RUNNING_FLAG] = true;
     return () => { delete flags[RUNNING_FLAG]; };
+  }, []);
+  // The Android app downloads new screens in the background. Coming back to it after a while moves to them; Android
+  // decides whether it has been long enough. Opening it afresh does so without asking.
+  useEffect(() => {
+    if (!hasUpdater()) return;
+    const proven = window.setTimeout(() => void updater.screensReady().catch(() => {}), PROVEN_MS);
+    const onVisible = async () => {
+      if (document.visibilityState !== 'visible' || busy()) return;
+      try {
+        // The page loads again behind the opening sheet, so it opens like the first time.
+        const opened = sessionStorage.getItem(OPENED_KEY);
+        sessionStorage.removeItem(OPENED_KEY);
+        const { applied } = await updater.applyScreens().catch(() => ({ applied: false }));
+        if (!applied && opened) sessionStorage.setItem(OPENED_KEY, opened);
+      } catch { /* storage unavailable: the next fresh start moves to them */ }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { window.clearTimeout(proven); document.removeEventListener('visibilitychange', onVisible); };
   }, []);
   useEffect(() => {
     if (process.env.NODE_ENV !== 'production' || !CURRENT || CURRENT === 'unknown') return;

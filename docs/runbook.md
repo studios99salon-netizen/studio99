@@ -154,10 +154,10 @@ curl "https://dashboard.salon99.studio/api/health?deep"
 
 ### Android app updates
 
-Web changes reach phones with `npm run deploy` on their next open. Native changes (icon, launch screen, permissions, plugins) need a new APK. Publish it from GitHub (Actions → **Release Android** on `live`, see [cloud.md](cloud.md)) or from this Mac:
+Web changes reach phones on 1.44 or later by themselves after a deploy (see [cloud.md](cloud.md)); a deploy from this Mac needs the signing key below to publish them. Native changes (icon, launch screen, permissions, plugins) need a new APK. Publish it from GitHub (Actions → **Release Android** on `live`, see [cloud.md](cloud.md)) or from this Mac:
 
 ```sh
-npm run release:android -- --note "What changed"            # phones show an Update prompt on next open
+npm run release:android -- --note "What changed"            # installs by itself on Android 12+, else an Update prompt
 npm run release:android -- --required --note "..."          # older versions are blocked until they update
 ```
 

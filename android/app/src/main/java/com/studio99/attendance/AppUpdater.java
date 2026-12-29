@@ -15,12 +15,6 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.security.MessageDigest;
 
 /**
  * Lets the app update itself: reports the installed build, downloads a newer APK from the app's own server,
@@ -60,6 +54,10 @@ public class AppUpdater extends Plugin {
             result.put("version", info.versionName);
             result.put("canInstall", canInstall());
             result.put("device", deviceName());
+            result.put("screens", Screens.get(getContext()).current());
+            // Whether a new APK installs by itself, and the newest build that turned out to need a tap.
+            result.put("silent", SilentInstall.allowed(getContext()));
+            result.put("needsTap", SilentInstall.needsTap(getContext()));
             call.resolve(result);
         } catch (PackageManager.NameNotFoundException e) {
             call.reject("Could not read the app version.");
@@ -80,48 +78,45 @@ public class AppUpdater extends Plugin {
             return;
         }
         execute(() -> {
-            File file = apkFile();
-            file.getParentFile().mkdirs();
-            HttpURLConnection connection = null;
+            int[] last = { -1 };
             try {
-                connection = (HttpURLConnection) new URL(url).openConnection();
-                connection.setConnectTimeout(15000);
-                connection.setReadTimeout(30000);
-                if (connection.getResponseCode() != 200) throw new Exception("HTTP " + connection.getResponseCode());
-                long total = connection.getContentLengthLong();
-                MessageDigest sha = MessageDigest.getInstance("SHA-256");
-                long received = 0;
-                int lastPercent = -1;
-                try (InputStream in = connection.getInputStream(); OutputStream out = new FileOutputStream(file)) {
-                    byte[] buffer = new byte[64 * 1024];
-                    int read;
-                    while ((read = in.read(buffer)) != -1) {
-                        out.write(buffer, 0, read);
-                        sha.update(buffer, 0, read);
-                        received += read;
-                        int percent = total > 0 ? (int) (received * 100 / total) : -1;
-                        if (percent != lastPercent) {
-                            lastPercent = percent;
-                            JSObject progress = new JSObject();
-                            progress.put("percent", percent);
-                            notifyListeners("progress", progress);
-                        }
-                    }
-                }
-                StringBuilder hex = new StringBuilder();
-                for (byte b : sha.digest()) hex.append(String.format("%02x", b));
-                if (!hex.toString().equals(expected)) {
-                    file.delete();
-                    call.reject("The download was damaged. Please try again.");
-                    return;
-                }
-                call.resolve();
+                boolean intact = Net.file(url, expected, apkFile(), (received, total) -> {
+                    int percent = total > 0 ? (int) (received * 100 / total) : -1;
+                    if (percent == last[0]) return;
+                    last[0] = percent;
+                    JSObject progress = new JSObject();
+                    progress.put("percent", percent);
+                    notifyListeners("progress", progress);
+                });
+                if (intact) call.resolve();
+                else call.reject("The download was damaged. Please try again.");
             } catch (Exception e) {
-                file.delete();
                 call.reject("Could not download the update. Check your internet and try again.");
-            } finally {
-                if (connection != null) connection.disconnect();
             }
+        });
+    }
+
+    /** The page is up and has not crashed (components/VersionCheck.tsx). */
+    @PluginMethod
+    public void screensReady(PluginCall call) {
+        Screens.get(getContext()).confirm();
+        call.resolve();
+    }
+
+    /** The page crashed. Screens that had not proved themselves yet are undone. */
+    @PluginMethod
+    public void screensFailed(PluginCall call) {
+        getActivity().runOnUiThread(((MainActivity) getActivity())::undoScreens);
+        call.resolve();
+    }
+
+    /** Moves to downloaded screens, when the person was away long enough not to notice. The page loads again if so. */
+    @PluginMethod
+    public void applyScreens(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            JSObject result = new JSObject();
+            result.put("applied", ((MainActivity) getActivity()).applyScreens());
+            call.resolve(result);
         });
     }
 

@@ -7,12 +7,23 @@ or any fresh clone can do the work. Shipping goes through GitHub: nothing has to
 
 | Change | How it ships | Where it runs |
 | --- | --- | --- |
-| Web, dashboard, API, Worker | Merge a pull request into `live` | `.github/workflows/deploy.yml` builds, deploys and checks `/api/health?deep` |
-| Android UI, assets and native changes | Actions → **Release Android** → Run workflow on `live` | `.github/workflows/release-android.yml` signs the APK, uploads it to R2 and commits the version bump to `live` |
+| Web, dashboard, API, Worker and the Android app's screens | Merge a pull request into `live` | `.github/workflows/deploy.yml` builds, deploys and checks `/api/health?deep` |
+| Native Android changes (icon, permissions, `android/`) | Actions → **Release Android** → Run workflow on `live` | `.github/workflows/release-android.yml` signs the APK, uploads it to R2 and commits the version bump to `live` |
 | Undo a bad release | Actions → **Roll back** → Run workflow | `.github/workflows/rollback.yml` puts the previous version back; Deploy also does this itself when its health check fails |
 | Every push and pull request | Automatic | `.github/workflows/ci.yml` runs typecheck and build; pull requests into `live` also run the Neon Postgres tests |
 
-From 1.31 onward, Android packages the full frontend. Run Release Android after merging UI, asset or native changes. API-only changes still ship through Deploy.
+The Android app packages the full frontend and, from 1.44 (build 45), updates it by itself:
+
+- **Screens.** Every deploy also publishes the app's screens, signed with the app's key, at `/app-screens/`
+  (`scripts/build-screens.mjs`). Phones download the files that changed and show them the next time the app opens, or when
+  someone returns to it after five minutes. Screens that crash or stay blank on opening are undone on that phone and never
+  tried again; a fix goes out with the next deploy. Rolling back the site rolls the screens back too. A mistake that does
+  not crash the app is not caught, so check a change before merging it.
+- **APKs.** Android 12 and later install a release by themselves while the app is closed, on Wi-Fi first and on any network
+  after a day. Phones that cannot, or that still ask, show the Update card.
+- Screens that call something new in `android/` crash or misbehave on older APKs. Release the APK first and raise `minBuild` in
+  `app-releases/screens.json` to its build number in the same pull request; older phones then keep their screens until they have it.
+- Phones on 1.43 or older need Release Android and a tap on Update once.
 
 Branches:
 - `live` is the default branch and what is deployed. Every push to it deploys, and cloud sessions start from it.

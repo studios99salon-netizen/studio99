@@ -7,9 +7,13 @@ import { iosMode } from './phone-app';
 /** Native side: android/app/src/main/java/com/studio99/attendance/AppUpdater.java */
 export const updater = registerPlugin<{
   /** `device` is missing from builds released before it was added. */
-  info(): Promise<{ build: number; version: string; canInstall: boolean; device?: string }>;
+  info(): Promise<{ build: number; version: string; canInstall: boolean; device?: string; screens?: string; silent?: boolean; needsTap?: number }>;
   download(options: { url: string; sha256: string }): Promise<void>;
   install(): Promise<void>;
+  /** From 1.44 on, the app downloads new screens by itself (Screens.java). Older builds reject these three. */
+  screensReady(): Promise<void>;
+  screensFailed(): Promise<void>;
+  applyScreens(): Promise<{ applied: boolean }>;
   addListener(event: 'progress', listener: (e: { percent: number }) => void): Promise<PluginListenerHandle>;
 }>('AppUpdater');
 

@@ -1,11 +1,16 @@
 'use client';
 
+import { useEffect } from 'react';
+import { hasUpdater, updater } from '../device';
+
 /**
  * Shown when the app itself crashes, outside any one screen. It replaces the whole page, styles included, so it brings
  * its own. Reloading fetches the live version; the script in <head> (src/recovery-script.ts) also does so on its own
  * once a fix is out.
  */
 export default function GlobalError() {
+  // Android: new screens that crash on opening are undone.
+  useEffect(() => { if (hasUpdater()) void updater.screensFailed().catch(() => {}); }, []);
   return <html lang="en"><body style={{ margin: 0, minHeight: '100dvh', display: 'grid', placeItems: 'center', background: '#ffffff', color: '#1c1b19', font: '400 1rem/1.5 system-ui, sans-serif' }}>
     <title>Studio99</title>
     <main style={{ maxWidth: '20rem', padding: '1.5rem' }}>
