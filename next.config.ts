@@ -13,6 +13,8 @@ const BUILD_ID = (() => {
 const config: NextConfig = {
   // Prerender each App Router route, keeping the existing Worker API and native bundle.
   output: 'export',
+  // Not random, so the same commit always builds the same files and phones download only what changed.
+  generateBuildId: () => BUILD_ID,
   trailingSlash: true,
   images: { unoptimized: true },
   env: { NEXT_PUBLIC_BUILD_ID: BUILD_ID },

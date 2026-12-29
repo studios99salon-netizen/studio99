@@ -7,12 +7,24 @@ or any fresh clone can do the work. Shipping goes through GitHub: nothing has to
 
 | Change | How it ships | Where it runs |
 | --- | --- | --- |
-| Web, dashboard, API, Worker | Merge a pull request into `live` | `.github/workflows/deploy.yml` builds, deploys and checks `/api/health?deep` |
-| Android UI, assets and native changes | Actions → **Release Android** → Run workflow on `live` | `.github/workflows/release-android.yml` signs the APK, uploads it to R2 and commits the version bump to `live` |
+| Web, dashboard, API, Worker and the Android app's screens | Merge a pull request into `live` | `.github/workflows/deploy.yml` builds, deploys and checks `/api/health?deep` |
+| Native Android changes (icon, permissions, `android/`) | Actions → **Release Android** → Run workflow on `live` | `.github/workflows/release-android.yml` signs the APK, uploads it to R2 and commits the version bump to `live` |
 | Undo a bad release | Actions → **Roll back** → Run workflow | `.github/workflows/rollback.yml` puts the previous version back; Deploy also does this itself when its health check fails |
 | Every push and pull request | Automatic | `.github/workflows/ci.yml` runs typecheck, build and the quick tests; pull requests into `live` also run the Neon Postgres tests, each in schemas of its own. Those are skipped when only screens, styles or docs changed ([needs-db-tests.mjs](../scripts/needs-db-tests.mjs)) |
 
-From 1.31 onward, Android packages the full frontend. Run Release Android after merging UI, asset or native changes. API-only changes still ship through Deploy.
+The Android app packages the full frontend and, from 1.45 (build 46), updates it by itself:
+
+- **Screens.** Every deploy also publishes the app's screens, signed with the app's key, at `/app-screens/`
+  (`scripts/build-screens.mjs`). Phones download the files that changed and show them the next time the app opens, or when
+  someone returns to it after five minutes. Screens that crash or stay blank on opening are undone on that phone and never
+  tried again; a fix goes out with the next deploy. Rolling back the site rolls the screens back too. A mistake that does
+  not crash the app is not caught, so check a change before merging it.
+- **APKs.** The app cannot install apps, itself included, and must stay that way: Google Play Protect blocked a build that could
+  as harmful (2026-12-29), and releases are refused if the permission returns. The Update card opens the new APK in the
+  browser and Android installs it with a tap. Keep APK releases rare; ship what you can as screens.
+- Screens that call something new in `android/` crash or misbehave on older APKs. Release the APK first and raise `minBuild` in
+  `app-releases/screens.json` to its build number in the same pull request; older phones then keep their screens until they have it.
+- Phones on 1.44 or older need Release Android and a tap on Update once.
 
 Branches:
 - `live` is the default branch and what is deployed. Every push to it deploys, and cloud sessions start from it.
@@ -31,7 +43,9 @@ Set these under Settings → Secrets and variables → Actions:
 | Secret | Used by | What it is |
 | --- | --- | --- |
 | `CLOUDFLARE_API_TOKEN` | deploy, Android release | A Cloudflare API token on the studios99salon account (`6f5e8931…bdfa`). Create it from the **Edit Cloudflare Workers** template and add **Workers R2 Storage: Edit**. |
-| `ANDROID_KEYSTORE_BASE64` | Android release | `android/signing/studio99.keystore`, base64-encoded. Every release must be signed with this key, or installed phones can never update. |
+| `ANDROID_KEYSTORE_BASE64` | Android release | `android/signing/studio99.keystore`, base64-encoded: the original key. It signs every release and the app's screens. |
+| `ANDROID_RELEASE_KEY_BASE64` | Android release | `android/signing/studio99-release.p12`, base64-encoded: Studio99's own key, from 1.45. Without both keys installed phones can never update. |
+| `ANDROID_RELEASE_KEY_PASSWORD` | Android release | The contents of `android/signing/studio99-release.password`. |
 | `DATABASE_URL_TEST` | CI tests | Pooled `postgresql://` connection string for the isolated `dev` branch of the `studio99` Neon project (never the `main` production branch). |
 | `TEST_CODE` | deploy | The owner's five-digit test code ([worker/test-code.ts](../worker/test-code.ts)). It must start with 0. Change it here and deploy again to stop the old one. |
 
@@ -39,6 +53,8 @@ From the studio's Mac, after `gh auth login`:
 
 ```bash
 base64 -i android/signing/studio99.keystore | gh secret set ANDROID_KEYSTORE_BASE64
+base64 -i android/signing/studio99-release.p12 | gh secret set ANDROID_RELEASE_KEY_BASE64
+gh secret set ANDROID_RELEASE_KEY_PASSWORD < android/signing/studio99-release.password
 gh secret set CLOUDFLARE_API_TOKEN          # paste the token when asked
 gh secret set DATABASE_URL_TEST             # paste the Neon dev branch pooled connection string
 ```
@@ -111,7 +127,8 @@ These are the owner's standing decisions:
   Do not redirect `/` on the dashboard host, because the Android app loads `/`. `app.salon99.studio` stays until
   every phone runs 1.25 or later (Team management → App control).
 - Android updates reach phones only through the in-app updater (Release Android). Never plan on a cable or adb, and
-  never send APK files. Never change the signing key.
+  never send APK files. Never change the signing keys. The owner approved one move, on 2026-12-29: from Android's debug
+  certificate to Studio99's own key, from 1.45. Both keys sign every release (`scripts/sign-android.mjs`).
 - `FACE_CHECK_MODE` stays `"basic"`. Do not switch it to `"verified"` or deploy the face verifier unless the owner asks.
 - Cloudflare: only the studios99salon account (`account_id` in `wrangler.jsonc`).
 - The account is moving to Workers Paid. Add `"limits": { "cpu_ms": 5000 }` to `wrangler.jsonc` only after the owner

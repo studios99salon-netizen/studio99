@@ -13,7 +13,7 @@
     "test:parallel": "node scripts/test-parallel.mjs",
     "typegen": "wrangler types worker/worker-configuration.d.ts",
     "create-admin": "node --disable-warning=ExperimentalWarning --experimental-strip-types scripts/create-admin.mjs",
-    "deploy": "npm run build && wrangler deploy --config wrangler.jsonc",
+    "deploy": "node scripts/build-screens.mjs && wrangler deploy --config wrangler.jsonc",
     "build:android": "node scripts/build-android.mjs",
     "seed:dev": "node --disable-warning=ExperimentalWarning --experimental-strip-types scripts/seed-dev.mjs",
     "seed:demo": "node --disable-warning=ExperimentalWarning --experimental-strip-types scripts/seed-demo.mjs",

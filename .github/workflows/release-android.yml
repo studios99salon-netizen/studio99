@@ -48,16 +48,21 @@ jobs:
           packages: platform-tools
       - run: npm ci --no-audit --no-fund
 
-      # Every release must be signed with the key the installed app was signed with, or phones refuse the update.
-      - name: Restore the signing key
+      # Every release is signed with both the original key and Studio99's own, or phones refuse the update.
+      - name: Restore the signing keys
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_RELEASE_KEY_BASE64: ${{ secrets.ANDROID_RELEASE_KEY_BASE64 }}
+          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
         run: |
-          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "::error::ANDROID_KEYSTORE_BASE64 is not set. See docs/cloud.md."; exit 1
-          fi
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_RELEASE_KEY_BASE64 ANDROID_RELEASE_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then echo "::error::$name is not set. See docs/cloud.md."; exit 1; fi
+          done
+          umask 077
           mkdir -p android/signing
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/signing/studio99.keystore
+          echo "$ANDROID_RELEASE_KEY_BASE64" | base64 -d > android/signing/studio99-release.p12
+          printf %s "$ANDROID_RELEASE_KEY_PASSWORD" > android/signing/studio99-release.password
 
       - name: Build, sign and publish
         env:
@@ -89,6 +94,6 @@ jobs:
           path: app-releases/*.apk
           retention-days: 7
 
-      - name: Remove the signing key
+      - name: Remove the signing keys
         if: always()
-        run: rm -f android/signing/studio99.keystore
+        run: rm -rf android/signing

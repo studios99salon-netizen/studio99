@@ -8,10 +8,12 @@ import Wordmark from './Wordmark';
 type Release = { build: number; version?: string; notes?: string[]; minBuild?: number; apk?: { file: string; sha256: string; size: number } };
 type Phase = { step: 'idle' } | { step: 'downloading'; percent: number } | { step: 'installing' } | { step: 'error'; message: string };
 
-/** Checks for a newer Android release whenever the app opens or comes back, and installs it on request. */
+/** Checks for a newer Android release whenever the app opens or comes back. The browser downloads it and Android installs it;
+ * up to 1.44 the app did both itself. */
 export default function AppUpdate() {
   const [installed, setInstalled] = useState<number | null>(null);
   const [release, setRelease] = useState<Release | null>(null);
+  const [byBrowser, setByBrowser] = useState(false);
   const [skipped, setSkipped] = useState<number | null>(null);
   const [phase, setPhase] = useState<Phase>({ step: 'idle' });
 
@@ -19,6 +21,7 @@ export default function AppUpdate() {
     try {
       const [info, latest] = await Promise.all([updater.info(), api<Release>('/api/app/android')]);
       setInstalled(info.build);
+      setByBrowser(info.canInstall === undefined);
       setRelease(latest);
     } catch { /* offline: try again next time */ }
   }, []);
@@ -35,11 +38,17 @@ export default function AppUpdate() {
   const update = useCallback(async () => {
     if (!release?.apk || running.current) return;
     running.current = true;
+    const url = `${API_BASE || window.location.origin}/api/app/android/${release.apk.file}`;
+    if (byBrowser) {
+      try { await updater.openDownload({ url }); setPhase({ step: 'idle' }); }
+      catch (e) { setPhase({ step: 'error', message: (e as Error).message || 'Could not open the download. Please try again.' }); }
+      finally { running.current = false; }
+      return;
+    }
     const listener = await updater.addListener('progress', ({ percent }) => setPhase({ step: 'downloading', percent }));
     try {
       setPhase({ step: 'downloading', percent: 0 });
-      const origin = API_BASE || window.location.origin;
-      await updater.download({ url: `${origin}/api/app/android/${release.apk.file}`, sha256: release.apk.sha256 });
+      await updater.download({ url, sha256: release.apk.sha256 });
       setPhase({ step: 'installing' });
       await updater.install();
       // Android's installer is now on screen; if they cancel it, the prompt is still here to try again.
@@ -53,7 +62,7 @@ export default function AppUpdate() {
       running.current = false;
       void listener.remove();
     }
-  }, [release]);
+  }, [release, byBrowser]);
 
   // Profile → App version can start the update, which also brings the banner back after "Later".
   useEffect(() => {
