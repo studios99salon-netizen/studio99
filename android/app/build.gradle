@@ -21,7 +21,7 @@ android {
         }
     }
     buildFeatures { buildConfig = true }
-    // Installed phones only accept updates signed with this key (originally this Mac's debug key). Back it up.
+    // The original key (this Mac's debug key). scripts/sign-android.mjs adds Studio99's own to every release. Back both up.
     signingConfigs {
         studio99 {
             storeFile file('../signing/studio99.keystore')

@@ -161,6 +161,6 @@ npm run release:android -- --note "What changed"            # installs by itself
 npm run release:android -- --required --note "..."          # older versions are blocked until they update
 ```
 
-The APK and `android.json` go to R2 (`studio99-selfies/app-releases/`) and are served at `/api/app/android`; no deploy is needed. Every release must be signed with `android/signing/studio99.keystore` (git-ignored): keep a backup of it, because without it installed phones can never update again.
+The APK and `android.json` go to R2 (`studio99-selfies/app-releases/`) and are served at `/api/app/android`; no deploy is needed. Every release is signed with both keys in `android/signing/` (git-ignored; `scripts/sign-android.mjs`): keep a backup of the whole folder, password file included, because without it installed phones can never update again. `--build-only` makes the APK without publishing it.
 
 Records are stored as JSON, so new fields are added by the code that writes them. Missing tables and indexes are created on the Worker's first query. Keep changes additive so the previous Worker version keeps working until the new one is live. Roll back with the **Roll back** workflow (see Remote control) or `npx wrangler rollback`.

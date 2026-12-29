@@ -2,16 +2,18 @@
 //
 //   node scripts/release-android.mjs --note "New app icon"                 (optional update)
 //   node scripts/release-android.mjs --required --note "Works with ..."    (older versions must update first)
+//   node scripts/release-android.mjs --build-only --note "..."             (make the APK to try out; publishes nothing)
 //   node scripts/release-android.mjs --verify                               (check the live site serves the last release)
 //
 // Run for Android UI or native changes. It bumps android/app/build.gradle, builds a signed release APK, checks
-// it is signed with the same key as earlier releases, and uploads it with app-releases/android.json to R2. Phones see
+// signs it (scripts/sign-android.mjs), and uploads it with app-releases/android.json to R2. Phones see
 // it the next time the app opens or comes back to the foreground. No deploy is needed.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { missingKey, OLD_SIGNER, signApk, SIGNER } from './sign-android.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const GRADLE = join(ROOT, 'android/app/build.gradle');
@@ -48,6 +50,8 @@ if (flag('--verify')) {
   process.exit(0);
 }
 
+const problem = missingKey();
+if (problem) fail(problem);
 const notes = values('--note').map((n) => n.trim()).filter(Boolean);
 if (!notes.length) fail('describe the release with at least one --note "…" (staff see it in the update prompt)');
 
@@ -81,25 +85,25 @@ try {
 }
 
 // Phones only accept an update signed with the key of the installed app.
-const buildTools = readdirSync(join(sdk, 'build-tools')).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).at(-1);
-const certs = execFileSync(join(sdk, 'build-tools', buildTools, 'apksigner'), ['verify', '--print-certs', apkPath], { encoding: 'utf8', env });
-const signer = certs.match(/certificate SHA-256 digest:\s*([0-9a-f]+)/i)?.[1];
-if (!signer) { writeFileSync(GRADLE, gradle); fail('could not read the APK signature'); }
-if (previous?.signer && previous.signer !== signer) {
-  writeFileSync(GRADLE, gradle);
-  fail('this build is signed with a different key than the last release, so phones would refuse it. Restore android/signing/studio99.keystore.');
-}
+try { signApk(apkPath); } catch (error) { writeFileSync(GRADLE, gradle); fail(error.message); }
 
 mkdirSync(OUT, { recursive: true });
 const file = `studio99-${version}-${build}.apk`;
 copyFileSync(apkPath, join(OUT, file));
 for (const old of readdirSync(OUT).filter((f) => f.endsWith('.apk') && f !== file)) rmSync(join(OUT, old));
 const bytes = readFileSync(join(OUT, file));
+if (flag('--build-only')) {
+  writeFileSync(GRADLE, gradle);
+  console.log(`Not published: app-releases/${file} (${(bytes.length / 1048576).toFixed(1)} MB)`);
+  process.exit(0);
+}
 const published = new Date().toISOString();
 const manifest = {
   version, build, published, notes,
   minBuild: flag('--required') ? build : (previous?.minBuild ?? 0),
-  signer,
+  // Android 12 and earlier check the first, later versions the second.
+  signer: OLD_SIGNER,
+  currentSigner: SIGNER,
   apk: { file, sha256: createHash('sha256').update(bytes).digest('hex'), size: statSync(join(OUT, file)).size },
   releases: [...(previous?.releases ?? []), { version, build, published, notes }].slice(-25),
 };

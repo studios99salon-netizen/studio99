@@ -10,6 +10,7 @@ import { createHash, createPrivateKey, createPublicKey, sign, X509Certificate } 
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { extname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { OLD_SIGNER } from './sign-android.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OUT = join(ROOT, 'out');
@@ -42,7 +43,7 @@ export function publishScreens(from, to, { minBuild, key }) {
   return { id, count: Object.keys(files).length };
 }
 
-/** The app's signing key, checked against the certificate of the last release. */
+/** The app's original signing key. Every Android version still trusts it, on phones that go by the new key too. */
 function signingKey() {
   const read = (...args) => {
     const command = ['pkcs12', '-in', KEYSTORE, '-passin', 'pass:android', '-nodes', ...args];
@@ -51,8 +52,7 @@ function signingKey() {
   };
   const key = createPrivateKey(read('-nocerts'));
   const certificate = new X509Certificate(read('-nokeys'));
-  const { signer } = JSON.parse(readFileSync(join(ROOT, 'app-releases/android.json'), 'utf8'));
-  const matches = createPublicKey(key).equals(certificate.publicKey) && sha256(certificate.raw) === signer;
+  const matches = createPublicKey(key).equals(certificate.publicKey) && sha256(certificate.raw) === OLD_SIGNER;
   if (!matches) throw new Error('android/signing/studio99.keystore is not the key the installed app is signed with.');
   return key;
 }

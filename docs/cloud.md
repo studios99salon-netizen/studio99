@@ -42,7 +42,9 @@ Set these under Settings → Secrets and variables → Actions:
 | Secret | Used by | What it is |
 | --- | --- | --- |
 | `CLOUDFLARE_API_TOKEN` | deploy, Android release | A Cloudflare API token on the studios99salon account (`6f5e8931…bdfa`). Create it from the **Edit Cloudflare Workers** template and add **Workers R2 Storage: Edit**. |
-| `ANDROID_KEYSTORE_BASE64` | Android release | `android/signing/studio99.keystore`, base64-encoded. Every release must be signed with this key, or installed phones can never update. |
+| `ANDROID_KEYSTORE_BASE64` | Android release | `android/signing/studio99.keystore`, base64-encoded: the original key. It signs every release and the app's screens. |
+| `ANDROID_RELEASE_KEY_BASE64` | Android release | `android/signing/studio99-release.p12`, base64-encoded: Studio99's own key, from 1.44. Without both keys installed phones can never update. |
+| `ANDROID_RELEASE_KEY_PASSWORD` | Android release | The contents of `android/signing/studio99-release.password`. |
 | `DATABASE_URL_TEST` | CI tests | Pooled `postgresql://` connection string for the isolated `dev` branch of the `studio99` Neon project (never the `main` production branch). |
 | `TEST_CODE` | deploy | The owner's five-digit test code ([worker/test-code.ts](../worker/test-code.ts)). It must start with 0. Change it here and deploy again to stop the old one. |
 
@@ -50,6 +52,8 @@ From the studio's Mac, after `gh auth login`:
 
 ```bash
 base64 -i android/signing/studio99.keystore | gh secret set ANDROID_KEYSTORE_BASE64
+base64 -i android/signing/studio99-release.p12 | gh secret set ANDROID_RELEASE_KEY_BASE64
+gh secret set ANDROID_RELEASE_KEY_PASSWORD < android/signing/studio99-release.password
 gh secret set CLOUDFLARE_API_TOKEN          # paste the token when asked
 gh secret set DATABASE_URL_TEST             # paste the Neon dev branch pooled connection string
 ```
@@ -122,7 +126,8 @@ These are the owner's standing decisions:
   Do not redirect `/` on the dashboard host, because the Android app loads `/`. `app.salon99.studio` stays until
   every phone runs 1.25 or later (Team management → App control).
 - Android updates reach phones only through the in-app updater (Release Android). Never plan on a cable or adb, and
-  never send APK files. Never change the signing key.
+  never send APK files. Never change the signing keys. The owner approved one move, on 2026-12-29: from Android's debug
+  certificate to Studio99's own key, from 1.44. Both keys sign every release (`scripts/sign-android.mjs`).
 - `FACE_CHECK_MODE` stays `"basic"`. Do not switch it to `"verified"` or deploy the face verifier unless the owner asks.
 - Cloudflare: only the studios99salon account (`account_id` in `wrangler.jsonc`).
 - The account is moving to Workers Paid. Add `"limits": { "cpu_ms": 5000 }` to `wrangler.jsonc` only after the owner
