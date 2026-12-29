@@ -5,4 +5,4 @@
 /manifest.webmanifest
   Cache-Control: public, max-age=0, must-revalidate
 /app-screens/*
-  Cache-Control: no-cache
+  Cache-Control: no-cache, no-transform
