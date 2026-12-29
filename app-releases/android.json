@@ -1,26 +1,19 @@
 {
-  "version": "1.44",
-  "build": 45,
-  "published": "2026-12-29T03:50:18.272Z",
+  "version": "1.45",
+  "build": 46,
+  "published": "2026-12-29T05:16:04.860Z",
   "notes": [
-    "Tap the employee stack on the owner overview to browse the whole team and open employee details."
+    "Studio99 now keeps its screens up to date by itself."
   ],
   "minBuild": 37,
   "signer": "7c47d69a1ad711322feef797e4b0cbd630946fd8b0c4b60b745b965a26012969",
+  "currentSigner": "800e31031fd39d7930999dbed085b33fef58564aca73c0aa01a1ebd119777e22",
   "apk": {
-    "file": "studio99-1.44-45.apk",
-    "sha256": "a64d0349a715ba53898fcd52c4d5ff03bc2aa80eb07ca5879651ab3164d2afed",
-    "size": 23680630
+    "file": "studio99-1.45-46.apk",
+    "sha256": "3e3674d22887c96251edbc329ed9943a1d818922efadd15d57c78af6f009957f",
+    "size": 23786838
   },
   "releases": [
-    {
-      "version": "1.20",
-      "build": 21,
-      "published": "2026-12-03T05:11:56.798Z",
-      "notes": [
-        "New Studio99 logo"
-      ]
-    },
     {
       "version": "1.21",
       "build": 22,
@@ -211,6 +204,14 @@
       "published": "2026-12-29T03:50:18.272Z",
       "notes": [
         "Tap the employee stack on the owner overview to browse the whole team and open employee details."
+      ]
+    },
+    {
+      "version": "1.45",
+      "build": 46,
+      "published": "2026-12-29T05:16:04.860Z",
+      "notes": [
+        "Studio99 now keeps its screens up to date by itself."
       ]
     }
   ]
