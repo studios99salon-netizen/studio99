@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSelectedLayoutSegment } from 'next/navigation';
 import { api, APP_STATUS_EVENT, type AppStatus } from '../api';
 import { useAuth } from '../auth';
+import { hasDeveloperAccess } from '../developer-access';
 import { iosMode, isIphoneSite, isPhoneApp, isWrongDevice } from '../phone-app';
 import Wordmark from './Wordmark';
 import { androidBack } from '../back';
@@ -16,6 +17,7 @@ import Icon from './Icon';
  * While true, every page opened in a browser shows only the illustrated curtain, signed in or not.
  * The Android app, the iPhone Home Screen app and the public landing page are not affected, and an iPhone's browser
  * shows how to install the app at /login/, as iphone.salon99.studio does everywhere. Its words are in screens/Curtain.tsx.
+ * The developer PIN lifts it on one browser (developer-access.ts).
  */
 const UNDER_MAINTENANCE: boolean = true;
 const Curtain = dynamic(() => import('../screens/Curtain'));
@@ -94,14 +96,16 @@ export default function AppGate({ children }: { children: ReactNode }) {
   const signInPage = usePathname().replace(/\/$/, '') === '/login';
   const [ownerSignIn, setOwnerSignIn] = useState(false);
   const { user } = useAuth();
+  const developer = useSyncExternalStore(noChanges, hasDeveloperAccess, () => false);
+  const curtain = UNDER_MAINTENANCE && !developer;
   // An iPhone keeps the Home Screen app's sign-in apart from Safari's, and a code works once. An employee who used their
   // code in Safari would find the app signed out and the code spent, so they install first. On the main address, someone
   // still signed in to the website in this browser goes on to their own page.
   const wrongDevice = useSyncExternalStore(noChanges, isWrongDevice, () => false);
-  const install = wrongDevice || !native && (iphoneSite || (iosBrowser && signInPage && !ownerSignIn && (UNDER_MAINTENANCE || !user)));
+  const install = wrongDevice || !native && (iphoneSite || (iosBrowser && signInPage && !ownerSignIn && (curtain || !user)));
   if (landing) return children;
-  if (install) return <InstallGuide onOwner={iphoneSite || UNDER_MAINTENANCE ? undefined : () => setOwnerSignIn(true)} />;
-  return UNDER_MAINTENANCE && !native ? <Curtain /> : <Gate>{children}</Gate>;
+  if (install) return <InstallGuide onOwner={iphoneSite || curtain ? undefined : () => setOwnerSignIn(true)} />;
+  return curtain && !native ? <Curtain /> : <Gate>{children}</Gate>;
 }
 
 const noChanges = () => () => {};
