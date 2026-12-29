@@ -10,7 +10,7 @@ or any fresh clone can do the work. Shipping goes through GitHub: nothing has to
 | Web, dashboard, API, Worker | Merge a pull request into `live` | `.github/workflows/deploy.yml` builds, deploys and checks `/api/health?deep` |
 | Android UI, assets and native changes | Actions → **Release Android** → Run workflow on `live` | `.github/workflows/release-android.yml` signs the APK, uploads it to R2 and commits the version bump to `live` |
 | Undo a bad release | Actions → **Roll back** → Run workflow | `.github/workflows/rollback.yml` puts the previous version back; Deploy also does this itself when its health check fails |
-| Every push and pull request | Automatic | `.github/workflows/ci.yml` runs typecheck and build; pull requests into `live` also run the Neon Postgres tests |
+| Every push and pull request | Automatic | `.github/workflows/ci.yml` runs typecheck, build and the quick tests; pull requests into `live` also run the Neon Postgres tests, each in schemas of its own. Those are skipped when only screens, styles or docs changed ([needs-db-tests.mjs](../scripts/needs-db-tests.mjs)) |
 
 From 1.31 onward, Android packages the full frontend. Run Release Android after merging UI, asset or native changes. API-only changes still ship through Deploy.
 

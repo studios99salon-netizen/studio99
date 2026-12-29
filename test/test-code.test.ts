@@ -5,7 +5,7 @@ import { TERMS_VERSION } from '../src/consent';
 import { database } from '../worker/db';
 import worker from '../worker/index';
 import { mongo } from '../worker/mongo';
-import { clearTests, testEnv } from '../worker/test-code';
+import { clearTests, TEST_DATABASE, testEnv } from '../worker/test-code';
 import { db, insertSite, resetDb } from './db';
 
 const CODE = '04821';
@@ -33,7 +33,7 @@ const form = (fields: Record<string, string>) => {
   return f;
 };
 
-// Uses the studio99_code_test schema on Neon's dev branch. Testers' own data is on the main branch.
+// Uses the studio99_code_test schema on Neon's dev branch, or the run's own one (vitest.config.ts). Testers' own data is on the main branch.
 describe('the test code', () => {
   beforeEach(async () => {
     network++;
@@ -86,9 +86,9 @@ describe('the test code', () => {
   it('never opens the live schema, however the database is named', async () => {
     const live = { ...bindings, DATABASE_SCHEMA: 'studio99', MONGODB_DB: 'studio99' } as unknown as Env;
     const schemaOf = async (on: Env) => JSON.parse((await mongo(on).dump()).json).database;
-    expect(await schemaOf(testEnv(live))).toBe('studio99_code_test');
+    expect(await schemaOf(testEnv(live))).toBe(TEST_DATABASE);
     // Even if only the older name is switched.
-    expect(await schemaOf({ ...live, MONGODB_DB: 'studio99_code_test' } as unknown as Env)).toBe('studio99_code_test');
+    expect(await schemaOf({ ...live, MONGODB_DB: TEST_DATABASE } as unknown as Env)).toBe(TEST_DATABASE);
   });
 
   it('needs the secret, and one that starts with 0', async () => {
