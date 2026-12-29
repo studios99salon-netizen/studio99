@@ -188,7 +188,7 @@ time,.num,dd { font-variant-numeric: tabular-nums; }
 a.avatar:active { transform: scale(.92); }
 /* Keep the same circles mounted as they move from their overlapping positions into scroll slots. */
 .avatar-stack { position: relative; display: flex; align-items: start; flex: 1; min-width: 0; isolation: isolate; container-type: inline-size; }
-.avatar-stack .avatar { border-radius: 50%; background: #d0d0d0; color: var(--muted); box-shadow: 0 0 0 2px var(--bg); }
+.avatar-stack .avatar { background: #d0d0d0; color: var(--muted); box-shadow: 0 0 0 2px var(--bg); }
 .roster-toggle,.roster-person { border: 0; padding: 0; background: transparent; }
 .roster-toggle { position: absolute; inset: 0 auto auto 0; width: min(100%, 134px); height: 52px; display: flex; align-items: center; }
 .roster-toggle .is-more { margin: 6px 0 0 78px; color: var(--ink); font-size: .8125rem; }
@@ -201,7 +201,6 @@ a.avatar:active { transform: scale(.92); }
 .roster-person { flex: 0 0 calc(100% / var(--slots)); min-width: 0; display: grid; justify-items: start; gap: 4px; padding: 3px; text-align: left; scroll-snap-align: start; }
 .roster-person:focus-visible { outline-offset: -2px; }
 .roster-person[data-bubble] { transform: translate3d(calc((var(--packed) - var(--index) * 100%) * var(--packed-amount, 1)), 0, 0); }
-.roster-person[data-bubble] .avatar { --pull: min(.26, var(--index) * var(--stretch, 0)); transform: scale(calc(1 + var(--pull)), calc(1 - .6 * var(--pull))); transition: none; }
 .avatar-stack:not([data-open]) .roster-person:not([data-preview]),.avatar-stack:not([data-open]) .roster-name { opacity: 0; }
 .roster-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8125rem; line-height: 1.15rem; }
 @media (prefers-reduced-motion: no-preference) {
