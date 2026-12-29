@@ -186,25 +186,35 @@ time,.num,dd { font-variant-numeric: tabular-nums; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
 .avatar.large { width: 72px; height: 72px; border-radius: 23px; font-size: 1.5rem; }
 a.avatar:active { transform: scale(.92); }
-/* Overlapping tiles, like photos on a table: whoever is at work in white, on top. */
-.avatar-stack { display: flex; flex: 1; min-width: 0; align-items: flex-start; }
-.avatar-stack .avatar { border-radius: 50%; background: #d0d0d0; color: var(--muted); box-shadow: 0 0 0 2.5px var(--bg); }
+/* Keep the same circles mounted as they move from their overlapping positions into scroll slots. */
+.avatar-stack { position: relative; display: flex; align-items: start; flex: 1; min-width: 0; isolation: isolate; container-type: inline-size; }
+.avatar-stack .avatar { border-radius: 50%; background: #d0d0d0; color: var(--muted); box-shadow: 0 0 0 2px var(--bg); }
 .roster-toggle,.roster-person { border: 0; padding: 0; background: transparent; }
-.roster-toggle { display: flex; align-items: center; justify-content: center; min-height: var(--hit); }
-.roster-preview + .roster-preview { margin-left: -14px; }
-.avatar-stack[data-open] { gap: 4px; }
-.avatar-stack[data-open] .roster-toggle { order: 1; flex: 0 0 var(--hit); border-radius: 50%; margin-top: 4px; }
-.roster-rail:not([hidden]) { display: flex; flex: 1; min-width: 0; gap: 4px; overflow-x: auto; overscroll-behavior-x: contain; padding: 3px; margin: -3px; scrollbar-width: none; }
+.roster-toggle { position: absolute; inset: 0 auto auto 0; width: 100%; height: 52px; display: flex; align-items: center; }
+.roster-toggle .is-more { margin: 6px 0 0 78px; color: var(--ink); font-size: .8125rem; }
+.avatar-stack[data-open] .roster-toggle { position: static; flex: 0 0 var(--hit); justify-content: center; }
+.roster-rail { --slots: 3; isolation: isolate; display: flex; width: calc(100% - var(--hit)); min-width: 0; overflow: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+.avatar-stack[data-open] .roster-rail { overflow-x: auto; scroll-snap-type: x mandatory; }
 .roster-rail::-webkit-scrollbar { display: none; }
-.roster-person { flex: 0 0 72px; min-width: 0; display: grid; align-content: start; gap: 4px; text-align: left; }
-.roster-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8125rem; line-height: 1.15rem; }
+@container (max-width: 221px) { .roster-rail { --slots: 2; } }
+@container (min-width: 328px) { .roster-rail { --slots: 4; } }
+.roster-person { flex: 0 0 calc(100% / var(--slots)); min-width: 0; display: grid; justify-items: start; gap: 4px; padding: 3px; text-align: left; scroll-snap-align: start; }
+.roster-person:focus-visible { outline-offset: -2px; }
+.avatar-stack:not([data-open]) .roster-person[data-preview] { transform: translateX(calc(var(--packed) - var(--index) * 100%)); }
+.avatar-stack:not([data-open]) .roster-person:not([data-preview]),.avatar-stack:not([data-open]) .roster-name { opacity: 0; }
+.roster-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8125rem; line-height: 1.15rem; }
 @media (prefers-reduced-motion: no-preference) {
-  .roster-person { animation: roster-spread 240ms var(--ease) var(--delay) backwards; }
-  .roster-name { animation: roster-label 160ms var(--ease) 80ms backwards; }
+  .roster-person { transition: transform 510ms cubic-bezier(.32,.02,.22,1.045) var(--delay), opacity 220ms var(--ease); }
+  .roster-person .avatar { transition: transform 350ms var(--ease); }
+  .roster-name { transition: opacity 160ms var(--ease); }
+  .avatar-stack[data-open] .roster-name { transition-delay: 240ms; }
+  .avatar-stack[data-open] .roster-person:nth-child(n+2):nth-child(-n+4) .avatar { animation: bubble-release 510ms var(--delay) both; }
 }
-@keyframes roster-spread { from { transform: translateX(var(--start)); } }
-@keyframes roster-label { from { opacity: 0; } }
-.avatar-stack .avatar.is-more { background: #d0d0d0; color: var(--ink); font-size: .8125rem; }
+@keyframes bubble-release {
+  0%,100% { transform: scale(1); }
+  32% { transform: scale(1.055,.95); }
+  72% { transform: scale(.985,1.015); }
+}
 
 /* A grey track with one blue capsule that slides to the choice (ui/PillSwitch.tsx). */
 .pill-switch { position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(var(--slots), minmax(0, 1fr)); padding: 4px; margin-bottom: var(--gap-block); border-radius: var(--pill); background: var(--track); }
