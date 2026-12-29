@@ -21,8 +21,24 @@ function databaseUrl(): string {
 const schema = process.env.TEST_DATABASE_SCHEMA || 'studio99_test';
 if (!/^studio99_([a-z0-9_]+_)?test$/.test(schema)) throw new Error(`TEST_DATABASE_SCHEMA must look like studio99_<name>_test, not ${schema}`);
 
+/**
+ * The test code (worker/test-code.ts) has a schema of its own with a fixed name. Runs at the same time would empty each
+ * other's, so a run with its own schema also gets its own one of these. Only the tests see the changed name.
+ */
+const CODE_SCHEMA = 'studio99_code_test';
+const ownCodeSchema = {
+  name: 'own-test-code-schema',
+  enforce: 'pre' as const,
+  transform(code: string, id: string) {
+    if (!process.env.TEST_DATABASE_SCHEMA || !id.split('?')[0].endsWith('/worker/test-code.ts')) return;
+    if (!code.includes(`'${CODE_SCHEMA}'`)) throw new Error(`worker/test-code.ts no longer names ${CODE_SCHEMA}; update vitest.config.ts`);
+    return { code: code.replace(`'${CODE_SCHEMA}'`, `'${schema.replace(/_test$/, '_code_test')}'`), map: null };
+  },
+};
+
 export default defineConfig({
   plugins: [
+    ownCodeSchema,
     cloudflareTest({
       main: './worker/index.ts',
       wrangler: { configPath: './wrangler.jsonc' },
