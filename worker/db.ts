@@ -65,6 +65,8 @@ export interface FaceDoc {
   [k: string]: unknown;
   _id: number /* user id */; user_id: number; version: string; embedding: string; model: string; photo_key: string | null;
   enrolled_at: number | null;
+  /** Embeddings from recent confident clock-ins, extra references beside the one-time scan (basic mode). */
+  recent?: string;
 }
 export interface LivenessDoc {
   [k: string]: unknown;

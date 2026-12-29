@@ -10,6 +10,7 @@ import { evaluateDay, shiftDate } from './rules';
 import { getPolicy, rulesFor, type Policy } from './settings';
 import { audit } from './audit';
 import { basicFaceCheck } from './face-verifier';
+import { log } from './observe';
 import { requireConsent } from './consent';
 import { faceTrace } from './face-trace';
 import { activeFaceModel, readScan, requireMatch } from './face-scan';
@@ -226,19 +227,30 @@ async function captureUpload(c: Context<AppEnv>, action: 'check in' | 'clock out
 const BASIC_MIN_FACE_SCORE = 0.6;
 
 /**
- * Full mode redeems a server liveness ticket. Basic mode takes the phone's live check (blink, head turns,
+ * Full mode redeems a server liveness ticket. Basic mode takes the phone's live check (a blink and
  * anti-spoofing) and matches its face embeddings against the employee's own one-time face scan.
  */
 async function verifyCapture(c: Context<AppEnv>, capture: Awaited<ReturnType<typeof captureUpload>>, action: 'in' | 'out', shiftId: number | null) {
-  if (!basicFaceCheck(c.env)) return consumeLiveness(c, capture.ticket, action, shiftId, capture.bytes);
-  const face = await database(c.env).attendance_faces.findOne({ _id: c.get('user').id, model: activeFaceModel(c.env) });
+  if (!basicFaceCheck(c.env)) return { faceScore: await consumeLiveness(c, capture.ticket, action, shiftId, capture.bytes), learn: () => {} };
+  const db = database(c.env);
+  const userId = c.get('user').id;
+  const face = await db.attendance_faces.findOne({ _id: userId, model: activeFaceModel(c.env) });
   if (!face) throw new HTTPException(409, { message: 'Scan your face once in Attendance before clocking in or out.' });
   const score = capture.faceScore;
   if (score === null || score < BASIC_MIN_FACE_SCORE || score > 1) {
     throw new HTTPException(422, { message: 'No face detected in the photo. Please retake it.' });
   }
-  requireMatch(capture.form, face.embedding);
-  return score;
+  // Only the scores are logged, so the limits in src/face-scan.ts can be checked against real clock-ins.
+  const { learned } = requireMatch(capture.form, face, (match, clarity) => log('info', 'face_match', {
+    userId, action, match: Math.round(match * 100) / 100, clarity: Math.round(clarity * 10) / 10,
+    real: num(capture.form.get('real')), live: num(capture.form.get('live')),
+  }));
+  /** Called once the punch is saved. Losing it costs nothing, so it never holds up or fails a clock-in. */
+  const learn = () => {
+    if (!learned) return;
+    c.executionCtx.waitUntil(Promise.resolve(db.attendance_faces.updateOne({ _id: userId, version: face.version }, { $set: { recent: learned } })).catch(() => {}));
+  };
+  return { faceScore: score, learn };
 }
 
 attendance.post('/face-trace', faceTrace);
@@ -322,7 +334,7 @@ attendance.post('/check-in', requireConsent('face', 'location'), sensitiveRateLi
   if (existing) throw new HTTPException(409, { message: 'You are already marked present today' });
   if (open) throw new HTTPException(409, { message: 'Clock out of your current shift before starting a new one' });
 
-  const faceScore = await verifyCapture(c, upload, 'in', null);
+  const { faceScore, learn } = await verifyCapture(c, upload, 'in', null);
   const key = `selfies/${date}/${user.id}-${crypto.randomUUID()}.jpg`;
   await c.env.PHOTOS.put(key, bytes, { httpMetadata: { contentType: 'image/jpeg' } });
 
@@ -340,6 +352,7 @@ attendance.post('/check-in', requireConsent('face', 'location'), sensitiveRateLi
       audit(db, user, { action: 'attendance.in', entity: 'attendance', entityId: insertedId, summary: `${user.name} clocked in at ${site.name} (${date})` }),
     ]);
     scheduleShift(c, event);
+    learn();
     return c.json({ record: presentRecord({ ...doc, id: insertedId as number, site_name: site.name }, policy, now) }, 201);
   } catch (err) {
     await c.env.PHOTOS.delete(key);
@@ -368,7 +381,7 @@ attendance.post('/check-out', requireConsent('face', 'location'), sensitiveRateL
   }
   matchSite(sites, lat, lng, 'clock out');
 
-  await verifyCapture(c, upload, 'out', row.id);
+  const { learn } = await verifyCapture(c, upload, 'out', row.id);
   const key = `selfies/${row.date}/${user.id}-out-${crypto.randomUUID()}.jpg`;
   await c.env.PHOTOS.put(key, bytes, { httpMetadata: { contentType: 'image/jpeg' } });
   const event = shiftEvent('out', user.id, { ...row, checked_out_at: Math.max(row.checked_in_at, now) });
@@ -391,6 +404,7 @@ attendance.post('/check-out', requireConsent('face', 'location'), sensitiveRateL
     throw err;
   }
   scheduleShift(c, event);
+  learn();
   if (row.checkout_photo_key) c.executionCtx.waitUntil(c.env.PHOTOS.delete(row.checkout_photo_key).catch(() => {}));
   return c.json({ record: presentRecord({ ...out, site_name: row.site_name }, policy, now) });
 });

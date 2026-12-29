@@ -146,6 +146,15 @@ For local development, put `FACE_VERIFIER_URL=http://127.0.0.1:8099` and the sam
 
 The RGB checks reduce photo and replay risk. Virtual cameras and generated feeds can still supply matching pixels to a compromised client. Validate the thresholds on the intended studio phones and lighting before rollout. [NIST FATE presentation-attack evaluation](https://pages.nist.gov/frvt/html/frvt_pad.html).
 
+### The phone's own check (`FACE_CHECK_MODE=basic`, what production runs)
+
+Each person scans their face once: straight, both sides, a blink, straight again. From then on they look at the camera and blink once to clock in or out. The scan is never repeated unless an admin resets it.
+
+- **A picture fails** because it cannot blink. The photo is taken as the eyes reopen, in one unbroken look, so nothing can be swapped in. The anti-spoofing and liveness models run too, but on their own they are weak: 80 of 106 pictures in Human's sample set passed both.
+- **Someone else fails** because the Worker compares the face with the saved scan ([src/face-scan.ts](src/face-scan.ts)). Blurry or dark frames are refused, since they look alike whoever is in them.
+- **Changing looks keep matching**: a clock-in that clearly matches the original scan is kept as an extra reference (the last four).
+- **What it does not stop**: a good video of the person blinking, a modified app, or an identical twin. The Worker trusts the scores the phone sends. Workers Logs event `face_match` has the scores of each clock-in, without any photo or face data.
+
 ## Address and sign-in
 
 **The owner signs in at `https://dashboard.salon99.studio/login/` (browser or Android app), under **Owner sign in**, with the username `owner` and their password.** Forgot it? From this folder on the Mac, run the command below, type a new password when asked (the typing is hidden), and sign in again:

@@ -5,7 +5,7 @@ import type { FaceLandmarker } from '@mediapipe/tasks-vision';
 import { cameraErrorMessage, faceCheckFailedMessage } from '../camera';
 import { distrustGpu, landmarkerInfo, loadFaceLandmarker } from '../face';
 import { analyzeFace, engineInfo, FaceFilesError, loadFaceEngine, readFace, type FaceReading } from '../face-engine';
-import { faceSimilarity, MIN_LIVE, MIN_POSE_MATCH, MIN_REAL } from '../face-scan';
+import { faceClarity, faceSimilarity, MIN_CLARITY, MIN_LIVE, MIN_POSE_MATCH, MIN_REAL } from '../face-scan';
 import { traceFace } from '../face-trace';
 import type { GeoFix } from './CameraCapture';
 import { iosMode } from '../phone-app';
@@ -16,7 +16,8 @@ import Icon from './Icon';
  * Basic-mode face check, all on the phone (FACE_CHECK_MODE=basic):
  * - `enroll`: a one-time scan: look straight, turn to one side, then the other, close and open the eyes, look straight.
  *   A printed photo or a still on a screen cannot do these on cue, so the stored scan comes from a live person.
- * - `in`/`out`: instant. As soon as one face looks at the camera with open eyes, the frame is taken automatically.
+ * - `in`/`out`: look at the camera and blink once. The photo is taken as the eyes open again, so it always shows the face
+ *   that blinked. A picture cannot blink, and the anti-spoofing models alone let most pictures through.
  * Kept frames go through Human's face embedding, anti-spoofing and liveness models, and the Worker matches them against
  * the employee's saved scan.
  */
@@ -53,10 +54,10 @@ const TIMEOUT_MESSAGES: Record<Step, string> = {
 
 const stepsFor = (purpose: Props['purpose']): Step[] => purpose === 'enroll'
   ? ['center', 'turn-1', 'turn-2', 'blink', 'final']
-  : ['center'];
+  : ['center', 'blink'];
 
 /** Frames kept for the face embedding, in the order the server expects them (front-facing scan pose first). */
-const KEEP: Record<'enroll' | 'clock', Step[]> = { enroll: ['final', 'turn-1', 'turn-2'], clock: ['center'] };
+const KEEP: Record<'enroll' | 'clock', Step[]> = { enroll: ['final', 'turn-1', 'turn-2'], clock: ['blink'] };
 
 // MediaPipe gives head angles in degrees and a trained 0–1 blink score, so these need little tuning.
 const MIN_FACE_SIZE = 0.25;
@@ -68,6 +69,8 @@ const BLINK_RISE = 0.22;
 const BLINK_MIN_CLOSED = 0.38;
 /** …and open again once it falls back to within this much of it. */
 const BLINK_REOPEN = 0.12;
+/** At clock-in the eyes must open this soon after they were last shut, so nothing can be swapped in between. */
+const BLINK_OPENS_MS = 1000;
 /** Tracking runs on a small copy of each frame: MediaPipe resizes to its own model size anyway, and copying a
  * full-resolution frame was most of the cost on mid-range phones. */
 const TRACK_WIDTH = 360;
@@ -256,7 +259,7 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
     setRetry('');
     const keep = KEEP[enroll ? 'enroll' : 'clock'];
     /** The front-facing frame that becomes the photo and carries the anti-spoofing and liveness scores. */
-    const photoStep: Step = enroll ? 'final' : 'center';
+    const photoStep: Step = enroll ? 'final' : 'blink';
     // The first face match on an iPhone stops the page for seconds while Safari prepares the models. In the middle of the
     // prompts that looks stuck and can lose the face, so there it runs after the last prompt.
     const matchAtEnd = !!iosMode();
@@ -285,6 +288,7 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
         let frames = 0;
         let spent = 0;
         let closed = false;
+        let closedAt = 0;
         const center: number[] = [];
         const openEyes: number[] = [];
         for (;;) {
@@ -311,6 +315,7 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
             }));
           }
           if (!face) {
+            if (!enroll) closed = false; // the blink and the photo must be one unbroken look at the same face
             // A face that leaves the frame could come back as a different one, so the check starts over.
             if (performance.now() - lastSeen > LOST_MS) fail('Keep your face inside the oval the whole time. Please start again.');
             continue;
@@ -334,9 +339,10 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
               met = -turned * firstTurn > TURN_DEG;
               break;
             case 'blink':
-              if (face.blink > Math.max(BLINK_MIN_CLOSED, baseBlink + BLINK_RISE)) closed = true;
-              met = closed && face.blink < baseBlink + BLINK_REOPEN;
-              if (closed && !met) setHint('Now open your eyes');
+              if (face.blink > Math.max(BLINK_MIN_CLOSED, baseBlink + BLINK_RISE)) { closed = true; closedAt = lastSeen; }
+              else if (!enroll && lastSeen - closedAt > BLINK_OPENS_MS) closed = false;
+              met = closed && face.blink < baseBlink + BLINK_REOPEN && (enroll || Math.abs(face.yaw) < CENTER_DEG);
+              setHint(closed && !met ? 'Now open your eyes' : '');
               break;
             case 'final':
               met = Math.abs(turned) < CENTER_DEG && face.blink < EYES_OPEN;
@@ -380,6 +386,9 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
         setPhase({ kind: 'checking' });
         if (faces.length !== 1 || faces[0].embedding?.length !== 1024) fail('Hold still for a moment at each prompt. Please start again.');
         const embedding = faces[0].embedding!;
+        if (step === photoStep && faceClarity(embedding) < MIN_CLARITY) {
+          fail('The picture is too blurry or dark to check. Wipe the camera, face the light and try again.');
+        }
         // Every kept frame must be the same person, so nobody can swap in a photo partway through.
         if (embeddings.length && faceSimilarity(embeddings[0], embedding) < MIN_POSE_MATCH) {
           fail('The camera saw a different face. Only you should be in view. Please start again.');
@@ -429,7 +438,7 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
   const instruction = busy ? 'Saving attendance…'
     : phase.kind === 'loading' ? 'Starting the camera…'
     : phase.kind === 'checking' ? (phase.downloading ? 'Getting the face check ready. Keep the app open…' : 'Checking your face…')
-    : current ? (enroll ? INSTRUCTIONS[current] : 'Hold still…')
+    : current ? (enroll ? INSTRUCTIONS[current] : current === 'blink' ? 'Blink slowly' : 'Look at the camera')
     : enroll ? 'Look at the camera to begin.'
     : 'Look at the camera to begin.';
   const roughLocation = !!iosMode() && !!location && location.accuracy > ROUGH_LOCATION_M;
