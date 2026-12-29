@@ -131,7 +131,7 @@ const INTRO = {
 
   // The navbar has its own sequence: NAV_INTRO
   nav: 0,
-  headline: [INTRO_START + 0.08, INTRO_START + 0.15],
+  headline: [INTRO_START + 0.08, INTRO_START + 0.15, INTRO_START + 0.22],
   description: INTRO_START + 0.26,
   cta: INTRO_START + 0.34,
 
@@ -2128,7 +2128,7 @@ const HeroContent = () => {
         ))}
       </h1>
 
-      <HeroReveal delay={INTRO.description} y={0}>
+      {COPY.description.length > 0 && <HeroReveal delay={INTRO.description} y={0}>
         <p className='lm-description text-lm-body mt-[max(16px,calc(1.1*var(--u)))] max-w-[550px] md:w-fit md:max-w-none md:pl-[calc(0.15*var(--u))]'>
           {COPY.description.map(line => (
             <span key={line} className='md:block'>
@@ -2136,7 +2136,7 @@ const HeroContent = () => {
             </span>
           ))}
         </p>
-      </HeroReveal>
+      </HeroReveal>}
 
       {EXTRA && <HeroReveal delay={INTRO.cta} y={0}>{EXTRA}</HeroReveal>}
 
