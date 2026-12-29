@@ -2,7 +2,7 @@
 //
 //   node scripts/sign-android.mjs <file.apk>
 //
-// Up to 1.43 the app was signed with Android's debug certificate. app-releases/signing-lineage is the old key's signed
+// Up to 1.44 the app was signed with Android's debug certificate. app-releases/signing-lineage is the old key's signed
 // statement that the new one takes over. Android 13 and later go by the new key; older versions keep checking the old
 // one (Android's advice for changing keys). So both keys are needed for every release, for good.
 import { execFileSync } from 'node:child_process';

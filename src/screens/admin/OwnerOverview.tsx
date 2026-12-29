@@ -83,7 +83,8 @@ export default function OwnerOverview() {
   const waiting = Object.values(sources).some((source) => !source.data && !source.error);
   return <div className="owner-overview" data-loading={waiting || undefined}>
     <div className="top-row owner-top">
-      <AvatarStack people={team.map((person) => ({ id: person.id, name: person.name, on: !!statuses.get(person.id)?.working }))} label={`${counts.In} of ${counts.All} at work`} />
+      <AvatarStack key={branch} people={team} working={person => !!statuses.get(person.id)?.working}
+        onSelect={person => setEditing({ person, mode: 'details' })} />
       <Link href="/admin/messages" className="icon-button" aria-label="Message the team"><Icon name="message" size={24} /></Link>
     </div>
     <div className="owner-title"><h1>{known ? <>{counts.In} of {counts.All}<br />at work</> : <><span className="sr-only">Team today</span><span aria-hidden="true"><span className="ghost">0 of 00</span><br /><span className="ghost">at work</span></span></>}</h1>{day && <time dateTime={day.date}>{formatDay(day.date).split(', ').map((part, i) => <span key={part}>{i > 0 && <br />}{part}{i === 0 && ','}</span>)}</time>}</div>

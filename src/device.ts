@@ -10,7 +10,7 @@ export const updater = registerPlugin<{
   info(): Promise<{ build: number; version: string; canInstall: boolean; device?: string; screens?: string; silent?: boolean; needsTap?: number }>;
   download(options: { url: string; sha256: string }): Promise<void>;
   install(): Promise<void>;
-  /** From 1.44 on, the app downloads new screens by itself (Screens.java). Older builds reject these three. */
+  /** From 1.45 on, the app downloads new screens by itself (Screens.java). Older builds reject these three. */
   screensReady(): Promise<void>;
   screensFailed(): Promise<void>;
   applyScreens(): Promise<{ applied: boolean }>;

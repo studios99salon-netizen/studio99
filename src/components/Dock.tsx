@@ -4,7 +4,7 @@ import { animate, useMotionValue, useMotionValueEvent } from 'motion/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { DECELERATION, VelocityTracker, applyRubberBand, clamp, nearest, project, springFromResponse } from '../motion/physics';
+import { DECELERATION, VelocityTracker, applyRubberBand, bubbleSpring, bubbleStretch, nearest, project } from '../motion/physics';
 import { useMotionPreference } from '../motion/use-motion-preference';
 import Icon, { type IconName } from './Icon';
 
@@ -19,7 +19,6 @@ export interface DockItem {
   dot?: boolean;
 }
 
-const DISC = springFromResponse(0.36, 0.78);
 const LOCK = 10;
 /** The furthest the disc can be pulled past the first or last item. */
 const OVERSCRUB = 14;
@@ -47,7 +46,7 @@ export default function Dock({ items, active, current, onPick }: {
   // which lands before the binding subscribes. Speed stretches the disc along its path like a drop of liquid.
   const paint = () => {
     if (!disc.current) return;
-    const stretch = reduceMotion ? 0 : clamp(Math.abs(x.getVelocity()) / 5200, 0, 0.26);
+    const stretch = reduceMotion ? 0 : bubbleStretch(x.getVelocity());
     disc.current.style.transform = `translate3d(${x.get()}px, 0, 0) scale(${1 + stretch}, ${1 - stretch * 0.6})`;
   };
   useMotionValueEvent(x, 'change', paint);
@@ -59,7 +58,7 @@ export default function Dock({ items, active, current, onPick }: {
   const sendTo = (index: number, velocity = 0) => {
     heading.current = index;
     if (slots.current[index] === undefined) return;
-    animate(x, slots.current[index], { ...spring(DISC), velocity, onComplete: paint });
+    animate(x, slots.current[index], { ...spring(bubbleSpring), velocity, onComplete: paint });
   };
   const place = () => {
     measure();

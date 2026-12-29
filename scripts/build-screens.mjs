@@ -1,4 +1,4 @@
-// Builds the site for a deploy, with the Android app's screens beside it in out/app-screens/. Installed apps (1.44 and
+// Builds the site for a deploy, with the Android app's screens beside it in out/app-screens/. Installed apps (1.45 and
 // later) download the files that changed and show them the next time they open, without a new APK (Screens.java).
 //
 //   node scripts/build-screens.mjs          (run by `npm run deploy`)

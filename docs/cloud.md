@@ -10,9 +10,9 @@ or any fresh clone can do the work. Shipping goes through GitHub: nothing has to
 | Web, dashboard, API, Worker and the Android app's screens | Merge a pull request into `live` | `.github/workflows/deploy.yml` builds, deploys and checks `/api/health?deep` |
 | Native Android changes (icon, permissions, `android/`) | Actions → **Release Android** → Run workflow on `live` | `.github/workflows/release-android.yml` signs the APK, uploads it to R2 and commits the version bump to `live` |
 | Undo a bad release | Actions → **Roll back** → Run workflow | `.github/workflows/rollback.yml` puts the previous version back; Deploy also does this itself when its health check fails |
-| Every push and pull request | Automatic | `.github/workflows/ci.yml` runs typecheck and build; pull requests into `live` also run the Neon Postgres tests |
+| Every push and pull request | Automatic | `.github/workflows/ci.yml` runs typecheck, build and the quick tests; pull requests into `live` also run the Neon Postgres tests, each in schemas of its own. Those are skipped when only screens, styles or docs changed ([needs-db-tests.mjs](../scripts/needs-db-tests.mjs)) |
 
-The Android app packages the full frontend and, from 1.44 (build 45), updates it by itself:
+The Android app packages the full frontend and, from 1.45 (build 46), updates it by itself:
 
 - **Screens.** Every deploy also publishes the app's screens, signed with the app's key, at `/app-screens/`
   (`scripts/build-screens.mjs`). Phones download the files that changed and show them the next time the app opens, or when
@@ -23,7 +23,7 @@ The Android app packages the full frontend and, from 1.44 (build 45), updates it
   after a day. Phones that cannot, or that still ask, show the Update card.
 - Screens that call something new in `android/` crash or misbehave on older APKs. Release the APK first and raise `minBuild` in
   `app-releases/screens.json` to its build number in the same pull request; older phones then keep their screens until they have it.
-- Phones on 1.43 or older need Release Android and a tap on Update once.
+- Phones on 1.44 or older need Release Android and a tap on Update once.
 
 Branches:
 - `live` is the default branch and what is deployed. Every push to it deploys, and cloud sessions start from it.
@@ -43,7 +43,7 @@ Set these under Settings → Secrets and variables → Actions:
 | --- | --- | --- |
 | `CLOUDFLARE_API_TOKEN` | deploy, Android release | A Cloudflare API token on the studios99salon account (`6f5e8931…bdfa`). Create it from the **Edit Cloudflare Workers** template and add **Workers R2 Storage: Edit**. |
 | `ANDROID_KEYSTORE_BASE64` | Android release | `android/signing/studio99.keystore`, base64-encoded: the original key. It signs every release and the app's screens. |
-| `ANDROID_RELEASE_KEY_BASE64` | Android release | `android/signing/studio99-release.p12`, base64-encoded: Studio99's own key, from 1.44. Without both keys installed phones can never update. |
+| `ANDROID_RELEASE_KEY_BASE64` | Android release | `android/signing/studio99-release.p12`, base64-encoded: Studio99's own key, from 1.45. Without both keys installed phones can never update. |
 | `ANDROID_RELEASE_KEY_PASSWORD` | Android release | The contents of `android/signing/studio99-release.password`. |
 | `DATABASE_URL_TEST` | CI tests | Pooled `postgresql://` connection string for the isolated `dev` branch of the `studio99` Neon project (never the `main` production branch). |
 | `TEST_CODE` | deploy | The owner's five-digit test code ([worker/test-code.ts](../worker/test-code.ts)). It must start with 0. Change it here and deploy again to stop the old one. |
@@ -127,7 +127,7 @@ These are the owner's standing decisions:
   every phone runs 1.25 or later (Team management → App control).
 - Android updates reach phones only through the in-app updater (Release Android). Never plan on a cable or adb, and
   never send APK files. Never change the signing keys. The owner approved one move, on 2026-12-29: from Android's debug
-  certificate to Studio99's own key, from 1.44. Both keys sign every release (`scripts/sign-android.mjs`).
+  certificate to Studio99's own key, from 1.45. Both keys sign every release (`scripts/sign-android.mjs`).
 - `FACE_CHECK_MODE` stays `"basic"`. Do not switch it to `"verified"` or deploy the face verifier unless the owner asks.
 - Cloudflare: only the studios99salon account (`account_id` in `wrangler.jsonc`).
 - The account is moving to Workers Paid. Add `"limits": { "cpu_ms": 5000 }` to `wrangler.jsonc` only after the owner

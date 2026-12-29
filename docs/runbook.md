@@ -11,6 +11,7 @@ Everything here works from anywhere with a browser. Nothing needs the studio's M
 | Ship a change or a fix | Merge into `live` | About 2 minutes; open phones reload within 5 minutes |
 | Undo a bad release | GitHub → Actions → **Roll back** → Run workflow | About 1 minute |
 | Close the app for everyone but admins | App control → Under maintenance or Access off | Within a minute |
+| Lift the “in progress” curtain over the whole site (browsers only; the Android app and the iPhone Home Screen app keep working, and `/login/` in an iPhone’s browser shows how to install) | `UNDER_MAINTENANCE` in `src/components/AppGate.tsx` shows or lifts it; its words are in `src/screens/Curtain.tsx`. It has no end date and does not lift itself | After a deploy |
 | Tell everyone something | App control → Banner | Within a minute |
 | Sign everyone out | App control → **Sign out everyone** | Their next request |
 | An employee lost their phone or shared their code | Codes → the person → **Replace code** | Their next request |
@@ -154,7 +155,7 @@ curl "https://dashboard.salon99.studio/api/health?deep"
 
 ### Android app updates
 
-Web changes reach phones on 1.44 or later by themselves after a deploy (see [cloud.md](cloud.md)); a deploy from this Mac needs the signing key below to publish them. Native changes (icon, launch screen, permissions, plugins) need a new APK. Publish it from GitHub (Actions → **Release Android** on `live`, see [cloud.md](cloud.md)) or from this Mac:
+Web changes reach phones on 1.45 or later by themselves after a deploy (see [cloud.md](cloud.md)); a deploy from this Mac needs the signing key below to publish them. Native changes (icon, launch screen, permissions, plugins) need a new APK. Publish it from GitHub (Actions → **Release Android** on `live`, see [cloud.md](cloud.md)) or from this Mac:
 
 ```sh
 npm run release:android -- --note "What changed"            # installs by itself on Android 12+, else an Update prompt

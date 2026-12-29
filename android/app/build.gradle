@@ -7,8 +7,8 @@ android {
         applicationId "com.studio99.attendance"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 44
-        versionName "1.43"
+        versionCode 45
+        versionName "1.44"
         // Emulator tests only: -PupdatesOrigin=http://10.0.2.2:5199 takes updates from this Mac. Never set in a release.
         def updatesOrigin = project.findProperty('updatesOrigin') ?: 'https://dashboard.salon99.studio'
         buildConfigField 'String', 'UPDATES_ORIGIN', "\"${updatesOrigin}\""

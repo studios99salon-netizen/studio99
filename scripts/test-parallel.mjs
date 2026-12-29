@@ -1,7 +1,7 @@
 // Runs the database tests in groups at the same time. Each group empties its own Postgres schema on Neon's dev branch
 // (studio99_<prefix><n>_test), so groups never touch each other's data. Two runs must not share a prefix at once.
 //   npm run test:parallel                    (prefix "local")
-//   npm run test:parallel -- --prefix ci
+//   npm run test:parallel -- --prefix pr75   (CI: one prefix per pull request, removed by drop-test-schemas.mjs)
 import { spawn } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { parseArgs } from 'node:util';

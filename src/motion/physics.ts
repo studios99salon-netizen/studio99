@@ -94,6 +94,10 @@ export const FADE = { duration: 0.2, ease: "easeOut" } as const;
 export const clamp = (value: number, min: number, max: number) =>
   Math.min(Math.max(value, min), max);
 
+/** Shared by the moving circles in the bottom dock and owner roster. */
+export const bubbleSpring = springFromResponse(0.36, 0.78);
+export const bubbleStretch = (velocity: number) => clamp(Math.abs(velocity) / 5200, 0, 0.26);
+
 // Fraction of speed kept per millisecond while coasting
 export const DECELERATION = { normal: 0.998, fast: 0.99 };
 

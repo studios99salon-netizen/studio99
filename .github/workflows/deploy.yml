@@ -1,5 +1,5 @@
 # Deploys the live site (dashboard.salon99.studio) whenever `live` changes, or on demand from the Actions tab.
-# It also publishes the Android app's screens, which phones on 1.44+ download by themselves (scripts/build-screens.mjs).
+# It also publishes the Android app's screens, which phones on 1.45+ download by themselves (scripts/build-screens.mjs).
 # Production secrets (DATABASE_URL and so on) live in the Worker on Cloudflare; this only needs CLOUDFLARE_API_TOKEN.
 name: Deploy
 

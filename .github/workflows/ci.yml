@@ -1,4 +1,5 @@
-# Checks every push and pull request. The database tests run only on pull requests into `live` (and on demand).
+# Checks every push and pull request. The database tests run only on pull requests into `live` (and on demand), and are
+# skipped when only screens, styles or docs changed (scripts/needs-db-tests.mjs).
 # They use Neon's dev branch and need the DATABASE_URL_TEST secret (see docs/cloud.md).
 name: CI
 
@@ -33,28 +34,39 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run build
+      - run: npm run test:performance
 
   test:
     if: (github.event_name == 'pull_request' && github.base_ref == 'live') || (github.event_name == 'workflow_dispatch' && inputs.tests)
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    # The test groups run at the same time, each in its own schema, but every run uses the same schemas
-    # (scripts/test-parallel.mjs). Two runs at once would delete each other's data, so queue them.
-    concurrency:
-      group: neon-test-database
-      cancel-in-progress: false
+    # Each pull request has its own schemas (scripts/test-parallel.mjs), so none waits for another. A newer push to the
+    # same pull request cancels the older run (concurrency, above).
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL_TEST }}
+      PREFIX: ${{ github.event_name == 'pull_request' && format('pr{0}', github.event.number) || format('run{0}', github.run_id) }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2   # the merge of this pull request and its first parent, `live`
+      - name: Does this change need the database tests?
+        id: scope
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then node scripts/needs-db-tests.mjs HEAD^1; else echo "needed=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-node@v4
+        if: steps.scope.outputs.needed == 'true'
         with:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+        if: steps.scope.outputs.needed == 'true'
       - name: Neon Postgres tests (throwaway schemas on the dev branch)
-        if: env.DATABASE_URL != ''
-        run: npm run test:parallel -- --prefix ci && npm run test:performance
+        if: steps.scope.outputs.needed == 'true' && env.DATABASE_URL != ''
+        run: npm run test:parallel -- --prefix "$PREFIX"
+      - name: Remove this run's schemas
+        if: always() && steps.scope.outputs.needed == 'true' && env.DATABASE_URL != ''
+        continue-on-error: true
+        run: node scripts/drop-test-schemas.mjs "$PREFIX"
       - name: No test database configured
-        if: env.DATABASE_URL == ''
+        if: steps.scope.outputs.needed == 'true' && env.DATABASE_URL == ''
         run: echo "::warning::DATABASE_URL_TEST is not set, so the database tests were skipped. See docs/cloud.md."
