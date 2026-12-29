@@ -1,26 +1,18 @@
 {
-  "version": "1.42",
-  "build": 43,
-  "published": "2026-12-28T09:37:50.282Z",
+  "version": "1.43",
+  "build": 44,
+  "published": "2026-12-29T03:28:48.128Z",
   "notes": [
-    "Remove access: when someone leaves, the owner can sign them out and delete their code in one tap."
+    "Safer, more accurate face check: look at the camera and blink once to clock in or out. No need to scan your face again."
   ],
   "minBuild": 37,
   "signer": "7c47d69a1ad711322feef797e4b0cbd630946fd8b0c4b60b745b965a26012969",
   "apk": {
-    "file": "studio99-1.42-43.apk",
-    "sha256": "f61f23be0203e0c1ed795d659964ffa1f1f43bb68de01adb98cd0605693bf9f1",
-    "size": 23672134
+    "file": "studio99-1.43-44.apk",
+    "sha256": "534a6494cd8a540d34edcc88ba549eadbb6a976527b855e489a938d1dedab198",
+    "size": 23677086
   },
   "releases": [
-    {
-      "version": "1.18",
-      "build": 19,
-      "published": "2026-12-02T18:42:53.485Z",
-      "notes": [
-        "Logo centred on the app icon"
-      ]
-    },
     {
       "version": "1.19",
       "build": 20,
@@ -212,6 +204,14 @@
       "published": "2026-12-28T09:37:50.282Z",
       "notes": [
         "Remove access: when someone leaves, the owner can sign them out and delete their code in one tap."
+      ]
+    },
+    {
+      "version": "1.43",
+      "build": 44,
+      "published": "2026-12-29T03:28:48.128Z",
+      "notes": [
+        "Safer, more accurate face check: look at the camera and blink once to clock in or out. No need to scan your face again."
       ]
     }
   ]
