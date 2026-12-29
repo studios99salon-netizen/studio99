@@ -1,12 +1,53 @@
+import { useId, useRef, useState, type CSSProperties } from 'react';
+import { animate, useMotionValue, useMotionValueEvent } from 'motion/react';
+import { bubbleSpring } from '../../motion/physics';
+import { useMotionPreference } from '../../motion/use-motion-preference';
+import Icon from '../Icon';
+
 export const initialsOf = (name: string) => name.split(' ').filter(Boolean).map((part) => part[0]).slice(0, 2).join('').toUpperCase();
 
-/** Overlapping tiles for a group of people: those who are `on` come first and in blue. */
-export default function AvatarStack({ people, max = 4, label }: { people: { id: number; name: string; on: boolean }[]; max?: number; label: string }) {
-  const sorted = [...people].sort((a, b) => Number(b.on) - Number(a.on));
-  const shown = sorted.slice(0, sorted.length > max ? max - 1 : max);
-  const rest = sorted.length - shown.length;
-  return <div className="avatar-stack" role="img" aria-label={label}>
-    {shown.map((person, i) => <span key={person.id} className={`avatar${person.on ? ' is-on' : ''}`} style={{ zIndex: max - i }}>{initialsOf(person.name)}</span>)}
-    {rest > 0 && <span className="avatar is-more">+{rest}</span>}
+export default function AvatarStack<T extends { id: number; name: string }>({ people, working, onSelect }: {
+  people: T[];
+  working: (person: T) => boolean;
+  onSelect: (person: T) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const railId = useId();
+  const sorted = [...people].sort((a, b) => Number(working(b)) - Number(working(a)));
+  const rail = useRef<HTMLDivElement>(null);
+  const previewCount = sorted.length > 4 ? 3 : sorted.length;
+  const rest = sorted.length - previewCount;
+
+  const spread = useMotionValue(0);
+  const { reduceMotion } = useMotionPreference();
+  useMotionValueEvent(spread, 'change', progress => {
+    rail.current?.style.setProperty('--packed-amount', String(1 - progress));
+  });
+
+  function toggle() {
+    if (rail.current) rail.current.scrollLeft = 0;
+    const target = open ? 0 : 1;
+    if (reduceMotion) spread.jump(target);
+    else animate(spread, target, { ...bubbleSpring, restDelta: 0.001, restSpeed: 0.01 });
+    setOpen(!open);
+  }
+
+  if (!sorted.length) return <div />;
+  return <div className="avatar-stack" data-open={open || undefined}>
+    <div ref={rail} id={railId} className="roster-rail" role="group" aria-label="Employees" inert={!open}>
+      {sorted.map((person, index) => <button type="button" className="roster-person" key={person.id}
+        data-preview={index < previewCount || undefined} data-bubble={index < 4 || undefined} aria-label={person.name + (working(person) ? ', at work' : '')}
+        onClick={() => onSelect(person)} style={{
+          '--index': index, '--packed': `${Math.min(index, previewCount) * 25}px`,
+          zIndex: sorted.length - index,
+        } as CSSProperties}>
+        <span className={`avatar${working(person) ? ' is-on' : ''}`} aria-hidden="true">{initialsOf(person.name)}</span>
+        <span className="roster-name">{person.name}</span>
+      </button>)}
+    </div>
+    <button type="button" className="roster-toggle" aria-controls={railId} aria-expanded={open}
+      aria-label={open ? 'Collapse employee list' : `Show all ${sorted.length} employees`} onClick={toggle}>
+      {open ? <Icon name="close" size={18} /> : rest > 0 && <span className="avatar is-more">+{rest}</span>}
+    </button>
   </div>;
 }

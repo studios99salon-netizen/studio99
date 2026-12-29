@@ -186,11 +186,28 @@ time,.num,dd { font-variant-numeric: tabular-nums; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
 .avatar.large { width: 72px; height: 72px; border-radius: 23px; font-size: 1.5rem; }
 a.avatar:active { transform: scale(.92); }
-/* Overlapping tiles, like photos on a table: whoever is at work in white, on top. */
-.avatar-stack { display: flex; }
-.avatar-stack .avatar { background: #d0d0d0; color: var(--muted); box-shadow: 0 0 0 2.5px var(--bg); }
-.avatar-stack .avatar + .avatar { margin-left: -14px; }
-.avatar-stack .avatar.is-more { background: #d0d0d0; color: var(--ink); font-size: .8125rem; }
+/* Keep the same circles mounted as they move from their overlapping positions into scroll slots. */
+.avatar-stack { position: relative; display: flex; align-items: start; flex: 1; min-width: 0; isolation: isolate; container-type: inline-size; }
+.avatar-stack .avatar { background: #d0d0d0; color: var(--muted); box-shadow: 0 0 0 2px var(--bg); }
+.roster-toggle,.roster-person { border: 0; padding: 0; background: transparent; }
+.roster-toggle { position: absolute; inset: 0 auto auto 0; width: min(100%, 134px); height: 52px; display: flex; align-items: center; }
+.roster-toggle .is-more { margin: 6px 0 0 78px; color: var(--ink); font-size: .8125rem; }
+.avatar-stack[data-open] .roster-toggle { position: static; flex: 0 0 var(--hit); justify-content: center; }
+.roster-rail { --slots: 3; isolation: isolate; display: flex; width: calc(100% - var(--hit)); min-width: 0; overflow: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+.avatar-stack[data-open] .roster-rail { overflow-x: auto; scroll-snap-type: x mandatory; }
+.roster-rail::-webkit-scrollbar { display: none; }
+@container (max-width: 221px) { .roster-rail { --slots: 2; } }
+@container (min-width: 328px) { .roster-rail { --slots: 4; } }
+.roster-person { flex: 0 0 calc(100% / var(--slots)); min-width: 0; display: grid; justify-items: start; gap: 4px; padding: 3px; text-align: left; scroll-snap-align: start; }
+.roster-person:focus-visible { outline-offset: -2px; }
+.roster-person[data-bubble] { transform: translate3d(calc((var(--packed) - var(--index) * 100%) * var(--packed-amount, 1)), 0, 0); }
+.avatar-stack:not([data-open]) .roster-person:not([data-preview]),.avatar-stack:not([data-open]) .roster-name { opacity: 0; }
+.roster-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8125rem; line-height: 1.15rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .roster-person { transition: opacity 160ms var(--ease); }
+  .roster-name { transition: opacity 160ms var(--ease); }
+  .avatar-stack[data-open] .roster-name { transition-delay: 240ms; }
+}
 
 /* A grey track with one blue capsule that slides to the choice (ui/PillSwitch.tsx). */
 .pill-switch { position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(var(--slots), minmax(0, 1fr)); padding: 4px; margin-bottom: var(--gap-block); border-radius: var(--pill); background: var(--track); }
@@ -597,7 +614,9 @@ button.goal-check:active { transform: scale(.84); }
 .face-scan-photo :is(img,.skeleton) { width: 132px; height: 176px; border-radius: 34px; object-fit: cover; }
 
 /* ── Owner and team ── */
-.owner-top { margin-bottom: var(--gap-head); }
+.owner-top > .icon-button { position: absolute; inset: 0 0 auto auto; }
+.owner-top > .avatar-stack[data-open] + .icon-button { display: none; }
+.owner-top { position: relative; align-items: flex-start; min-height: calc(56px + 1.15rem); margin-bottom: var(--gap-head); }
 .owner-title { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: var(--gap-head); }
 .owner-title time { padding-bottom: 4px; font-size: .9375rem; line-height: 1.18; text-align: right; }
 .owner-filters { display: grid; gap: var(--gap-card); margin-bottom: var(--gap-block); }
@@ -892,10 +911,6 @@ html:has(.workspace-tour[open]) { overflow: hidden; }
   .workspace-tour .guide-body { animation: title-in 560ms var(--ease) backwards; }
   .guide-tip button + p { animation: title-in 360ms var(--ease) backwards; }
   .sign-in-form { animation: title-in 560ms 120ms var(--ease) backwards; }
-  .avatar-stack .avatar { animation: pop 460ms var(--spring) backwards; }
-  .avatar-stack .avatar:nth-child(2) { animation-delay: 50ms; }
-  .avatar-stack .avatar:nth-child(3) { animation-delay: 100ms; }
-  .avatar-stack .avatar:nth-child(n+4) { animation-delay: 150ms; }
   .more-grid > * { animation: rise 460ms var(--ease) backwards; }
 }
 /* The native opening sheet still covers the page (components/Opening.tsx): hold every entrance until it lifts. */
