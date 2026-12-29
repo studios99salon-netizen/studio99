@@ -7,9 +7,11 @@ import { iosMode } from './phone-app';
 /** Native side: android/app/src/main/java/com/studio99/attendance/AppUpdater.java */
 export const updater = registerPlugin<{
   /** `device` is missing from builds released before it was added. */
-  info(): Promise<{ build: number; version: string; canInstall: boolean; device?: string; screens?: string; silent?: boolean; needsTap?: number }>;
+  info(): Promise<{ build: number; version: string; canInstall?: boolean; device?: string; screens?: string }>;
   download(options: { url: string; sha256: string }): Promise<void>;
   install(): Promise<void>;
+  /** From 1.45 on, a new APK is downloaded by the browser, and `download` and `install` are gone: Play Protect blocks apps that install apps. */
+  openDownload(options: { url: string }): Promise<void>;
   /** From 1.45 on, the app downloads new screens by itself (Screens.java). Older builds reject these three. */
   screensReady(): Promise<void>;
   screensFailed(): Promise<void>;

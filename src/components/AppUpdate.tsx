@@ -5,18 +5,15 @@ import { api, API_BASE } from '../api';
 import { hasUpdater as supported, START_UPDATE_EVENT, updater } from '../device';
 import Wordmark from './Wordmark';
 
-type Release = { build: number; published?: string; version?: string; notes?: string[]; minBuild?: number; apk?: { file: string; sha256: string; size: number } };
-/** Phones that can install an update by themselves get this long before the card asks for a tap. */
-const SILENT_FOR_MS = 3 * 24 * 60 * 60_000;
-
+type Release = { build: number; version?: string; notes?: string[]; minBuild?: number; apk?: { file: string; sha256: string; size: number } };
 type Phase = { step: 'idle' } | { step: 'downloading'; percent: number } | { step: 'installing' } | { step: 'error'; message: string };
 
-/** Checks for a newer Android release whenever the app opens or comes back, and installs it on request. Android 12 and
- * later install it by themselves while the app is closed (SilentInstall.java); the card is for when that did not work. */
+/** Checks for a newer Android release whenever the app opens or comes back. The browser downloads it and Android installs it;
+ * up to 1.44 the app did both itself. */
 export default function AppUpdate() {
   const [installed, setInstalled] = useState<number | null>(null);
   const [release, setRelease] = useState<Release | null>(null);
-  const [silent, setSilent] = useState(false);
+  const [byBrowser, setByBrowser] = useState(false);
   const [skipped, setSkipped] = useState<number | null>(null);
   const [phase, setPhase] = useState<Phase>({ step: 'idle' });
 
@@ -24,7 +21,7 @@ export default function AppUpdate() {
     try {
       const [info, latest] = await Promise.all([updater.info(), api<Release>('/api/app/android')]);
       setInstalled(info.build);
-      setSilent(!!info.silent && latest.build > (info.needsTap ?? 0) && Date.now() - Date.parse(latest.published ?? '') < SILENT_FOR_MS);
+      setByBrowser(info.canInstall === undefined);
       setRelease(latest);
     } catch { /* offline: try again next time */ }
   }, []);
@@ -41,11 +38,17 @@ export default function AppUpdate() {
   const update = useCallback(async () => {
     if (!release?.apk || running.current) return;
     running.current = true;
+    const url = `${API_BASE || window.location.origin}/api/app/android/${release.apk.file}`;
+    if (byBrowser) {
+      try { await updater.openDownload({ url }); setPhase({ step: 'idle' }); }
+      catch (e) { setPhase({ step: 'error', message: (e as Error).message || 'Could not open the download. Please try again.' }); }
+      finally { running.current = false; }
+      return;
+    }
     const listener = await updater.addListener('progress', ({ percent }) => setPhase({ step: 'downloading', percent }));
     try {
       setPhase({ step: 'downloading', percent: 0 });
-      const origin = API_BASE || window.location.origin;
-      await updater.download({ url: `${origin}/api/app/android/${release.apk.file}`, sha256: release.apk.sha256 });
+      await updater.download({ url, sha256: release.apk.sha256 });
       setPhase({ step: 'installing' });
       await updater.install();
       // Android's installer is now on screen; if they cancel it, the prompt is still here to try again.
@@ -59,7 +62,7 @@ export default function AppUpdate() {
       running.current = false;
       void listener.remove();
     }
-  }, [release]);
+  }, [release, byBrowser]);
 
   // Profile → App version can start the update, which also brings the banner back after "Later".
   useEffect(() => {
@@ -70,7 +73,7 @@ export default function AppUpdate() {
 
   if (installed === null || !release?.apk || release.build <= installed) return null;
   const required = installed < (release.minBuild ?? 0);
-  if (!required && phase.step === 'idle' && (silent || skipped === release.build)) return null;
+  if (!required && skipped === release.build) return null;
 
   const busy = phase.step === 'downloading' || phase.step === 'installing';
   const label = phase.step === 'downloading' ? (phase.percent >= 0 ? `Downloading ${phase.percent}%` : 'Downloading…')
@@ -102,7 +105,7 @@ export default function AppUpdate() {
           <span className="muted small">{label}</span>
         </div>
       : <div className="update-card-actions">
-          <button className="text-button" onClick={() => { setSkipped(release.build); setPhase({ step: 'idle' }); }}>Later</button>
+          <button className="text-button" onClick={() => setSkipped(release.build)}>Later</button>
           <button className="btn primary compact" onClick={() => void update()}>{phase.step === 'error' ? 'Try again' : 'Update'}</button>
         </div>}
   </aside>;

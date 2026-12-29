@@ -213,7 +213,7 @@ final class Screens {
                 if (packed.containsKey(sha) || saved(sha).exists() || !asked.add(sha)) continue;
                 String url = Net.ORIGIN + "/app-screens/files/" + sha + extension(entry.getKey());
                 jobs.add(pool.submit(() -> {
-                    if (!Net.file(url, sha, saved(sha), null)) throw new IOException("Damaged file " + entry.getKey());
+                    if (!Net.file(url, sha, saved(sha))) throw new IOException("Damaged file " + entry.getKey());
                     return null;
                 }));
             }

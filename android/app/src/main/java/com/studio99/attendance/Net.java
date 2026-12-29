@@ -11,12 +11,10 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
-/** Downloads for the updaters. Every file is checked against its SHA-256 before it is used. */
+/** Downloads for Screens.java. Every file is checked against its SHA-256 before it is used. */
 final class Net {
     /** The only server updates come from. A test build can name another one (see android/app/build.gradle). */
     static final String ORIGIN = BuildConfig.UPDATES_ORIGIN;
-
-    interface Progress { void at(long received, long total); }
 
     private Net() { }
 
@@ -46,14 +44,12 @@ final class Net {
     }
 
     /** Saves the file only when it is exactly the expected one. Returns false when it was damaged. */
-    static boolean file(String url, String sha256, File target, Progress progress) throws Exception {
+    static boolean file(String url, String sha256, File target) throws Exception {
         File part = new File(target.getPath() + ".part");
         part.getParentFile().mkdirs();
         try {
             HttpURLConnection connection = open(url);
-            long total = connection.getContentLengthLong();
             MessageDigest sha = MessageDigest.getInstance("SHA-256");
-            long received = 0;
             // Closing the stream, not the connection, lets the next small file reuse it.
             try (InputStream in = connection.getInputStream(); OutputStream out = new FileOutputStream(part)) {
                 byte[] buffer = new byte[64 * 1024];
@@ -61,8 +57,6 @@ final class Net {
                 while ((read = in.read(buffer)) != -1) {
                     out.write(buffer, 0, read);
                     sha.update(buffer, 0, read);
-                    received += read;
-                    if (progress != null) progress.at(received, total);
                 }
             }
             if (!hex(sha.digest()).equals(sha256)) return false;

@@ -27,13 +27,18 @@ export function missingKey() {
   return missing.length ? `cannot sign without ${missing.map((file) => file.slice(ROOT.length)).join(' and ')} (see docs/cloud.md)` : null;
 }
 
-function apksigner(args) {
+/** Google Play Protect blocks a sideloaded app that may install or remove apps, whatever it does with it (1.45, 2026-12-29). */
+const BLOCKED = ['REQUEST_INSTALL_PACKAGES', 'UPDATE_PACKAGES_WITHOUT_USER_ACTION', 'REQUEST_DELETE_PACKAGES'];
+
+function buildTool(name, args) {
   const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT || join(homedir(), 'Library/Android/sdk');
   const newest = readdirSync(join(sdk, 'build-tools')).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).at(-1);
   const java = process.env.JAVA_HOME || ['/opt/homebrew/opt/openjdk@21', '/Applications/Android Studio.app/Contents/jbr/Contents/Home'].find(existsSync);
   const env = java ? { ...process.env, JAVA_HOME: java, PATH: `${java}/bin:${process.env.PATH}` } : process.env;
-  return execFileSync(join(sdk, 'build-tools', newest, 'apksigner'), args, { encoding: 'utf8', env });
+  return execFileSync(join(sdk, 'build-tools', newest, name), args, { encoding: 'utf8', env });
 }
+
+const apksigner = (args) => buildTool('apksigner', args);
 
 /** The certificate each Android version checks. */
 export function signers(apk) {
@@ -45,6 +50,9 @@ export function signers(apk) {
 export function signApk(apk) {
   const problem = missingKey();
   if (problem) throw new Error(problem);
+  const permissions = buildTool('aapt2', ['dump', 'permissions', apk]);
+  const blocked = BLOCKED.filter((name) => permissions.includes(`'android.permission.${name}'`));
+  if (blocked.length) throw new Error(`the APK asks for ${blocked.join(' and ')}, so Google Play Protect would block it as harmful`);
   apksigner(['sign', '--ks', OLD_KEY, '--ks-pass', 'pass:android',
     '--next-signer', '--ks', KEY, '--ks-pass', `file:${PASSWORD}`, '--lineage', LINEAGE, apk]);
   const found = signers(apk);

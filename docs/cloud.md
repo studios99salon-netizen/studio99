@@ -19,8 +19,9 @@ The Android app packages the full frontend and, from 1.45 (build 46), updates it
   someone returns to it after five minutes. Screens that crash or stay blank on opening are undone on that phone and never
   tried again; a fix goes out with the next deploy. Rolling back the site rolls the screens back too. A mistake that does
   not crash the app is not caught, so check a change before merging it.
-- **APKs.** Android 12 and later install a release by themselves while the app is closed, on Wi-Fi first and on any network
-  after a day. Phones that cannot, or that still ask, show the Update card.
+- **APKs.** The app cannot install apps, itself included, and must stay that way: Google Play Protect blocked a build that could
+  as harmful (2026-12-29), and releases are refused if the permission returns. The Update card opens the new APK in the
+  browser and Android installs it with a tap. Keep APK releases rare; ship what you can as screens.
 - Screens that call something new in `android/` crash or misbehave on older APKs. Release the APK first and raise `minBuild` in
   `app-releases/screens.json` to its build number in the same pull request; older phones then keep their screens until they have it.
 - Phones on 1.44 or older need Release Android and a tap on Update once.

@@ -158,7 +158,7 @@ curl "https://dashboard.salon99.studio/api/health?deep"
 Web changes reach phones on 1.45 or later by themselves after a deploy (see [cloud.md](cloud.md)); a deploy from this Mac needs the signing key below to publish them. Native changes (icon, launch screen, permissions, plugins) need a new APK. Publish it from GitHub (Actions → **Release Android** on `live`, see [cloud.md](cloud.md)) or from this Mac:
 
 ```sh
-npm run release:android -- --note "What changed"            # installs by itself on Android 12+, else an Update prompt
+npm run release:android -- --note "What changed"            # phones show an Update card on next open
 npm run release:android -- --required --note "..."          # older versions are blocked until they update
 ```
 

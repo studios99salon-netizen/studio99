@@ -23,16 +23,10 @@ public class MainActivity extends BridgeActivity {
     private static final long AWAY_MS = 5 * 60_000L;
     /** New screens that have not reported in after this long in view are undone. */
     private static final long TRIAL_MS = 20_000L;
-    private static volatile boolean visible;
-    private static volatile long leftAt;
+    private long leftAt;
     private long awayMs;
     private final Handler timer = new Handler(Looper.getMainLooper());
     private final Runnable trialOver = this::undoScreens;
-
-    /** Whether nobody has had the app open for this long. A process started only to update counts as away. */
-    static boolean awayFor(long ms) {
-        return !visible && (leftAt == 0 || SystemClock.elapsedRealtime() - leftAt >= ms);
-    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -70,20 +64,16 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onStart() {
         awayMs = leftAt == 0 ? 0 : SystemClock.elapsedRealtime() - leftAt;
-        visible = true;
         super.onStart();
         watchTrial();
-        UpdateJob.schedule(this);
         new Thread(() -> Screens.get(this).check(), "studio99-screens").start();
     }
 
     @Override
     public void onStop() {
         leftAt = SystemClock.elapsedRealtime();
-        visible = false;
         timer.removeCallbacks(trialOver);
         super.onStop();
-        UpdateJob.left(this);
     }
 
     private void watchTrial() {
