@@ -12,6 +12,7 @@ Everything here works from anywhere with a browser. Nothing needs the studio's M
 | Undo a bad release | GitHub → Actions → **Roll back** → Run workflow | About 1 minute |
 | Close the app for everyone but admins | App control → Under maintenance or Access off | Within a minute |
 | Lift the “in progress” curtain over the whole site (browsers only; the Android app and the iPhone Home Screen app keep working, and `/login/` in an iPhone’s browser shows how to install) | `UNDER_MAINTENANCE` in `src/components/AppGate.tsx` shows or lifts it; its words are in `src/screens/Curtain.tsx`. It has no end date and does not lift itself | After a deploy |
+| Let the developer past that curtain without lifting it for everyone | “Are you a developer?” on the curtain asks for the PIN. Set or change it with `npx wrangler secret put DEVELOPER_PIN --name studio99-attendance` (4 to 12 digits). It opens that browser for 12 hours and signs nobody in | At once |
 | Tell everyone something | App control → Banner | Within a minute |
 | Sign everyone out | App control → **Sign out everyone** | Their next request |
 | An employee lost their phone or shared their code | Codes → the person → **Replace code** | Their next request |
