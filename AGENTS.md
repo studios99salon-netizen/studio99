@@ -20,5 +20,6 @@ Cloud sessions and fresh clones have everything they need. [docs/cloud.md](docs/
 
 - `npm run typecheck` and `npm run build` take seconds; run both after any change.
 - `npm test` talks to the `studio99_test` schema on the isolated Neon `dev` branch over HTTPS/WebSockets. Run one file while iterating (`npx vitest run test/messages.test.ts`) and the full suite before shipping.
+- On GitHub, a pull request that changes only screens, styles, public files or docs skips the database tests ([scripts/needs-db-tests.mjs](scripts/needs-db-tests.mjs) decides). Merge it as soon as the quick checks pass. Pull requests do not wait for each other.
 - `npm run preview` serves the built `out/` folder with the local Worker on port 5173; `/preview/` shows the employee screens without signing in.
 - Import `m` with `import * as m from 'motion/react-m'`, never `m` or `motion` from `motion/react`: that entry point pulls the whole animation feature set into startup JavaScript. Reveals in `src/motion` use the browser's Web Animations; do not add an animation library for them.
