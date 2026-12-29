@@ -19,6 +19,8 @@ The Android app packages the full frontend and, from 1.45 (build 46), updates it
   someone returns to it after five minutes. Screens that crash or stay blank on opening are undone on that phone and never
   tried again; a fix goes out with the next deploy. Rolling back the site rolls the screens back too. A mistake that does
   not crash the app is not caught, so check a change before merging it.
+- `/app-screens/` is served with `no-transform`. Without it Cloudflare Web Analytics adds its script to the HTML and phones
+  refuse the changed files. `scripts/check-screens.mjs` downloads them as a phone does after every deploy.
 - **APKs.** The app cannot install apps, itself included, and must stay that way: Google Play Protect blocked a build that could
   as harmful (2026-12-29), and releases are refused if the permission returns. The Update card opens the new APK in the
   browser and Android installs it with a tap. Keep APK releases rare; ship what you can as screens.
