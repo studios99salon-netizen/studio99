@@ -1,27 +1,18 @@
 {
-  "version": "1.43",
-  "build": 44,
-  "published": "2026-12-29T03:28:48.128Z",
+  "version": "1.44",
+  "build": 45,
+  "published": "2026-12-29T03:50:18.272Z",
   "notes": [
-    "Safer, more accurate face check: look at the camera and blink once to clock in or out. No need to scan your face again."
+    "Tap the employee stack on the owner overview to browse the whole team and open employee details."
   ],
   "minBuild": 37,
   "signer": "7c47d69a1ad711322feef797e4b0cbd630946fd8b0c4b60b745b965a26012969",
   "apk": {
-    "file": "studio99-1.43-44.apk",
-    "sha256": "534a6494cd8a540d34edcc88ba549eadbb6a976527b855e489a938d1dedab198",
-    "size": 23677086
+    "file": "studio99-1.44-45.apk",
+    "sha256": "a64d0349a715ba53898fcd52c4d5ff03bc2aa80eb07ca5879651ab3164d2afed",
+    "size": 23680630
   },
   "releases": [
-    {
-      "version": "1.19",
-      "build": 20,
-      "published": "2026-12-02T19:30:09.326Z",
-      "notes": [
-        "Smoother screens and animations",
-        "Fits the screen edges better from the first moment"
-      ]
-    },
     {
       "version": "1.20",
       "build": 21,
@@ -212,6 +203,14 @@
       "published": "2026-12-29T03:28:48.128Z",
       "notes": [
         "Safer, more accurate face check: look at the camera and blink once to clock in or out. No need to scan your face again."
+      ]
+    },
+    {
+      "version": "1.44",
+      "build": 45,
+      "published": "2026-12-29T03:50:18.272Z",
+      "notes": [
+        "Tap the employee stack on the owner overview to browse the whole team and open employee details."
       ]
     }
   ]
