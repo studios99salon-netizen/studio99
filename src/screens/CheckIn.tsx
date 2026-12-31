@@ -54,6 +54,7 @@ export default function CheckIn({ preview = false }: { preview?: boolean }) {
   const [location, setLocation] = useState<GeoFix | null>(null);
   const latestLocation = useRef<GeoFix | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [refused, setRefused] = useState('');
   const [busy, setBusy] = useState(false);
   const [receipt, setReceipt] = useState<{ id: number; action: 'in' | 'out'; photo: Blob } | null>(null);
   useEffect(() => {
@@ -123,6 +124,7 @@ export default function CheckIn({ preview = false }: { preview?: boolean }) {
     if (!today || today.record?.checkedOutAt || capturing.current || submitting.current) return;
     if (!preview && !('geolocation' in navigator)) return setError('This device cannot share its location.');
     setError(null);
+    setRefused('');
     latestLocation.current = preview ? { lat: 12.9716, lng: 77.5946, accuracy: 8 } : null;
     setLocation(latestLocation.current);
     window.history.pushState(null, '', '#check-in');
@@ -135,7 +137,7 @@ export default function CheckIn({ preview = false }: { preview?: boolean }) {
           latestLocation.current = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
           setLocation(latestLocation.current);
         },
-        (err) => { finishCapture(); setError(geoErrorMessage(err)); },
+        (err) => { if (submitting.current) return; finishCapture(); setError(geoErrorMessage(err)); },
         { enableHighAccuracy: true, timeout: 30_000, maximumAge: 0 },
       );
     }
@@ -164,9 +166,10 @@ export default function CheckIn({ preview = false }: { preview?: boolean }) {
     if (!capture || !capturing.current || !location || submitting.current) return;
     submitting.current = true;
     setBusy(true);
+    setRefused('');
+    let keepOpen = false;
     let enrolled = false;
     const showSaved = (id: number) => setReceipt({ id, action: capture.action, photo: blob });
-    stopWatching();
     try {
       if (preview) {
         if (capture.action === 'in') {
@@ -206,9 +209,12 @@ export default function CheckIn({ preview = false }: { preview?: boolean }) {
     } catch (e) {
       const err = e as ApiError;
       if (err.status === 409 || err.status === 0) load();
-      setError(enrolled ? 'Face saved. ' + err.message : err.message);
+      // Only the picture was turned down: keep the camera and location going, so trying again is one tap.
+      keepOpen = err.retry === 'face' && !capture.enroll;
+      if (keepOpen) setRefused(err.message);
+      else setError(enrolled ? 'Face saved. ' + err.message : err.message);
     } finally {
-      finishCapture();
+      if (!keepOpen) finishCapture();
       setBusy(false);
       submitting.current = false;
     }
@@ -267,7 +273,7 @@ export default function CheckIn({ preview = false }: { preview?: boolean }) {
       {!preview && accessOf(user) !== 'staff' && <Link className="btn team-link" href="/admin/">Team attendance<Icon name="chevron" size={18} /></Link>}
       {capture && <Dialog label={capture.enroll ? 'Face scan' : capture.action === 'out' ? 'Face check to clock out' : 'Face check to clock in'} className="camera-dialog" onClose={cancel} dismissible={!busy}>
         {basic
-          ? <LiveFaceCapture purpose={capture.enroll ? 'enroll' : capture.action} location={location} busy={busy} onCapture={(result) => void submit(result.photo, result.faceScore, undefined, result)} onCancel={cancel} />
+          ? <LiveFaceCapture purpose={capture.enroll ? 'enroll' : capture.action} location={location} busy={busy} refused={refused} onCapture={(result) => void submit(result.photo, result.faceScore, undefined, result)} onCancel={cancel} />
           : <CameraCapture action={capture.action} shiftId={capture.action === 'out' ? capture.record.id : undefined} preview={preview} location={location} busy={busy} onCapture={submit} onCancel={cancel} />}
       </Dialog>}
     </div>

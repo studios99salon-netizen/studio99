@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { FaceLandmarker } from '@mediapipe/tasks-vision';
+import { blinkWatch, EYES_OPEN } from '../blink';
 import { cameraErrorMessage, faceCheckFailedMessage } from '../camera';
 import { distrustGpu, landmarkerInfo, loadFaceLandmarker } from '../face';
 import { analyzeFace, engineInfo, FaceFilesError, loadFaceEngine, readFace, type FaceReading } from '../face-engine';
@@ -29,6 +30,8 @@ interface Props {
   /** Latest fix for the attendance punch, including the initial face scan. */
   location: GeoFix | null;
   busy: boolean;
+  /** Why the server turned down the last picture. The camera stays open so the person can try again at once. */
+  refused?: string;
   onCapture: (result: FaceCaptureResult) => void;
   onCancel: () => void;
 }
@@ -63,12 +66,6 @@ const KEEP: Record<'enroll' | 'clock', Step[]> = { enroll: ['final', 'turn-1', '
 const MIN_FACE_SIZE = 0.25;
 const CENTER_DEG = 12;
 const TURN_DEG = 22;
-const EYES_OPEN = 0.35; // blink score below this counts as open
-/** Eyes count as closed once the blink score rises this far above the person's own open-eye score from the first step. */
-const BLINK_RISE = 0.22;
-const BLINK_MIN_CLOSED = 0.38;
-/** …and open again once it falls back to within this much of it. */
-const BLINK_REOPEN = 0.12;
 /** At clock-in the eyes must open this soon after they were last shut, so nothing can be swapped in between. */
 const BLINK_OPENS_MS = 1000;
 /** Tracking runs on a small copy of each frame: MediaPipe resizes to its own model size anyway, and copying a
@@ -78,6 +75,10 @@ const HOLD_FRAMES = 3;
 /** Between attempts the camera only has to notice a face, so it looks ten times a second instead of at every frame. */
 const IDLE_EVERY_MS = 100;
 const LOST_MS = 1000;
+/** At clock-in, someone passing behind or a mirror may add a second face for a moment. Longer than this ends the check. */
+const CROWD_MS = 1000;
+/** A blink not seen after this long gets a clearer instruction instead of silence until the step times out. */
+const BLINK_HELP_MS = 4000;
 const STEP_TIMEOUT_MS = 15_000;
 const GPU_SILENT_MS = 2500;
 const MAX_ACCURACY_M = 100;
@@ -110,7 +111,7 @@ const uprightSize = (video: HTMLVideoElement, turn: number) =>
 
 const debugOn = () => { try { return !!localStorage.getItem('studio99.faceDebug'); } catch { return false; } };
 
-export default function LiveFaceCapture({ purpose, location, busy, onCapture, onCancel }: Props) {
+export default function LiveFaceCapture({ purpose, location, busy, refused, onCapture, onCancel }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const meterRef = useRef<HTMLSpanElement>(null);
   const tracker = useRef<FaceLandmarker | null>(null);
@@ -254,6 +255,8 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
     if (!video || !tracker.current || run.current || busy || !located || !faceOk) return;
     const token = { cancel: false };
     run.current = token;
+    // The server turned down the last picture, so this is a new check with a trace of its own.
+    if (trace.current?.over) trace.current = traceFace(purpose);
     const sequence = stepsFor(purpose);
     setSteps(sequence);
     setRetry('');
@@ -267,7 +270,7 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
     const results: Partial<Record<Step, () => ReturnType<typeof analyzeFace>>> = {};
     let photoReady: Promise<Blob | null> | undefined;
     let baseYaw = 0;
-    let baseBlink = 0.15; // the person's own open-eye blink score, measured while they look straight
+    let baseBlink = 0.15; // the person's own open-eye blink score, measured while they look straight (blink.ts)
     let firstTurn = 0; // which side turn-1 went (+1 or -1)
     const debug = debugOn();
     const fail = (message: string) => { throw new Error(message); };
@@ -287,8 +290,8 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
         let held = 0;
         let frames = 0;
         let spent = 0;
-        let closed = false;
-        let closedAt = 0;
+        let crowdedSince = 0;
+        const eyes = blinkWatch(baseBlink, enroll ? Infinity : BLINK_OPENS_MS);
         const center: number[] = [];
         const openEyes: number[] = [];
         for (;;) {
@@ -297,7 +300,7 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
           if (performance.now() - started > STEP_TIMEOUT_MS) fail(TIMEOUT_MESSAGES[step]);
           const t = await nextFrame();
           const pause = performance.now() - lastTick;
-          if (pause > FROZEN_MS) { started += pause; lastSeen += pause; }
+          if (pause > FROZEN_MS) { started += pause; lastSeen += pause; if (crowdedSince) crowdedSince += pause; }
           lastTick = performance.now();
           const detector = tracker.current;
           if (!detector || video.readyState < 2 || video.currentTime === lastTime) continue;
@@ -305,9 +308,19 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
           const before = performance.now();
           const result = track(detector, video, t);
           spent += performance.now() - before;
-          if (result.faceLandmarks.length > 1) fail('Only you should be in view. Please start again.');
-          const face: FaceReading | null = readFace(result);
           frames++;
+          if (result.faceLandmarks.length > 1) {
+            crowdedSince ||= performance.now();
+            // The one-time scan stays strict: nobody may take over partway through it.
+            if (enroll || performance.now() - crowdedSince > CROWD_MS) fail('Only you should be in view. Please start again.');
+            setHint('Only you in view, please');
+            held = 0;
+            eyes.reset(); // the blink must be one unbroken look at one face
+            lastSeen = performance.now();
+            continue;
+          }
+          crowdedSince = 0;
+          const face: FaceReading | null = readFace(result);
           if (debug && frames % 4 === 0) {
             console.debug('[face]', JSON.stringify({
               step, yaw: +face?.yaw.toFixed(1)!, blink: +face?.blink.toFixed(2)!, size: +face?.size.toFixed(2)!, base: +baseYaw.toFixed(1),
@@ -315,7 +328,7 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
             }));
           }
           if (!face) {
-            if (!enroll) closed = false; // the blink and the photo must be one unbroken look at the same face
+            if (!enroll) eyes.reset(); // the blink and the photo must be one unbroken look at the same face
             // A face that leaves the frame could come back as a different one, so the check starts over.
             if (performance.now() - lastSeen > LOST_MS) fail('Keep your face inside the oval the whole time. Please start again.');
             continue;
@@ -339,10 +352,11 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
               met = -turned * firstTurn > TURN_DEG;
               break;
             case 'blink':
-              if (face.blink > Math.max(BLINK_MIN_CLOSED, baseBlink + BLINK_RISE)) { closed = true; closedAt = lastSeen; }
-              else if (!enroll && lastSeen - closedAt > BLINK_OPENS_MS) closed = false;
-              met = closed && face.blink < baseBlink + BLINK_REOPEN && (enroll || Math.abs(face.yaw) < CENTER_DEG);
-              setHint(closed && !met ? 'Now open your eyes' : '');
+              met = eyes.read(face.blink, lastSeen) && (enroll || Math.abs(face.yaw) < CENTER_DEG);
+              trace.current?.blink({ ...eyes.reading, fps: (frames * 1000) / Math.max(1, lastSeen - started) });
+              setHint(met ? '' : eyes.closed ? 'Now open your eyes'
+                : !enroll && Math.abs(face.yaw) >= CENTER_DEG ? 'Face the camera'
+                : lastSeen - started > BLINK_HELP_MS ? 'Shut your eyes fully, then open them' : '');
               break;
             case 'final':
               met = Math.abs(turned) < CENTER_DEG && face.blink < EYES_OPEN;
@@ -418,7 +432,8 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
 
   // Clock in/out starts by itself once one face is in view and the location is good; after a failure the person
   // taps Try again, so a problem never loops.
-  const autoReady = phase.kind === 'ready' && faceOk && located && !busy && !retry;
+  const problem = retry || refused;
+  const autoReady = phase.kind === 'ready' && faceOk && located && !busy && !problem;
   useEffect(() => {
     if (autoReady) void begin();
     // begin reads the latest state through refs and props on each render
@@ -468,8 +483,8 @@ export default function LiveFaceCapture({ purpose, location, busy, onCapture, on
           <span className={`chip ${located ? 'ok' : ''}`}><Icon name="pin" size={13} />{!location ? 'Locating…' : located ? `±${Math.round(location.accuracy)} m` : `±${Math.round(location.accuracy)} m · move near a window`}</span>
         </div>
         {roughLocation && <p className="error" role="alert">Your iPhone is sharing only a rough location. In Settings → Privacy &amp; Security → Location Services → Safari Websites, turn on Precise Location.</p>}
-        {retry && <p className="error" role="alert">{retry}</p>}
-        {retry && !running && !busy && <button className="btn primary" disabled={!ready} onClick={() => void begin()}>Try again</button>}
+        {problem && !running && !busy && <p className="error" role="alert">{problem}</p>}
+        {problem && !running && !busy && <button className="btn primary" disabled={!ready} onClick={() => void begin()}>Try again</button>}
       </div>
     </div>
   );

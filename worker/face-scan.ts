@@ -29,8 +29,12 @@ function score(raw: string | File | null) {
   return Number.isFinite(n) && n >= 0 && n <= 1 ? n : null;
 }
 
+/** Marks a refusal that another picture may fix, so the phone keeps the camera open (worker/index.ts). */
+export const FACE_REFUSED = 'face-refused';
+
 const notLive = () => new HTTPException(422, {
   message: 'The camera could not confirm a live face. Hold the phone yourself in good light, with nothing covering your face, and try again.',
+  cause: FACE_REFUSED,
 });
 
 /** The phone's anti-spoofing and liveness confidences for the final frame. */
@@ -58,6 +62,7 @@ export function readScan(form: FormData): string {
 
 const unclear = () => new HTTPException(422, {
   message: 'The picture is too blurry or dark to check. Wipe the camera, face the light and try again.',
+  cause: FACE_REFUSED,
 });
 
 /**
@@ -82,7 +87,7 @@ export function requireMatch(form: FormData, face: Pick<FaceDoc, 'embedding' | '
   note(score, clarity);
   if (clarity < MIN_CLARITY) throw unclear();
   if (score < MIN_MATCH || frames.some((frame) => bestMatch(frame, references) < MIN_POSE_MATCH)) {
-    throw new HTTPException(422, { message: 'This face does not match the face scan saved for your account. Try again in good light, or ask your admin to reset your face scan.' });
+    throw new HTTPException(422, { cause: FACE_REFUSED, message: 'This face does not match the face scan saved for your account. Try again in good light, or ask your admin to reset your face scan.' });
   }
   // Always measured against the one-time scan, so the references can never drift step by step to someone else.
   const learn = score < LEARNED_ENOUGH && bestMatch(final, scan) >= MIN_LEARN;

@@ -18,7 +18,7 @@ export function setToken(token: string | null) {
 }
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string, public requestId?: string) { super(message); }
+  constructor(public status: number, message: string, public requestId?: string, /** `face`: only the picture was turned down, so another one may pass. */ public retry?: 'face') { super(message); }
 }
 
 /** Fired when the server holds a request because the owner closed the app, so the screen can update at once. */
@@ -64,12 +64,12 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
     break;
   }
   if (!res.ok) {
-    const data = await res.json().catch(() => null) as { error?: string; requestId?: string } | null;
+    const data = await res.json().catch(() => null) as { error?: string; requestId?: string; retry?: 'face' } | null;
     if (res.status === 401 && token && getToken() === token) onUnauthorized?.();
     if (res.status === 503 && !path.startsWith('/api/health')) window.dispatchEvent(new Event(APP_STATUS_EVENT));
     const requestId = data?.requestId ?? res.headers.get('X-Request-Id') ?? undefined;
     const message = data?.error ?? `Request failed (${res.status})`;
-    throw new ApiError(res.status, res.status >= 500 && requestId ? `${message} (ref ${requestId.slice(0, 8)})` : message, requestId);
+    throw new ApiError(res.status, res.status >= 500 && requestId ? `${message} (ref ${requestId.slice(0, 8)})` : message, requestId, data?.retry);
   }
   return res;
 }
