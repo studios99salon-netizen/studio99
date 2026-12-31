@@ -13,7 +13,9 @@ import EmployeeCompensation from '../admin/EmployeeCompensation';
 import { DetailsDialog } from '../admin/EmployeeDetailsDialog';
 import { genderLabel } from '../../employee-details';
 import MarkPaid from '../admin/MarkPaid';
+import type { ImportedPerson } from '../../staff-import';
 import AddEmployeesDialog from './AddEmployees';
+import ImportStaffDialog from './ImportStaff';
 import { profileHref } from './EmployeeProfile';
 import { AddPersonDialog, peopleHref } from './People';
 import { AbsenceFact, DashHeader, NotStartedNotice, OvertimeFact, PersonCell, Progress, StatePill, StatRow, dayStates, monthLabel, percent, quantity, rupees, type DayState } from './parts';
@@ -108,7 +110,9 @@ export default function Employees() {
   const [failure, setFailure] = useState<string | null>(null);
   const [working, setWorking] = useState<'carry' | 'csv' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [adding, setAdding] = useState<'one' | 'several' | null>(null);
+  const [adding, setAdding] = useState<'one' | 'several' | 'file' | null>(null);
+  /** People in an imported file who aren't on the team yet, on their way to Add several. */
+  const [imported, setImported] = useState<{ people: ImportedPerson[]; month: string } | undefined>();
   const { data, error, mutate } = useSWR<EmployeesResponse, Error>(month ? `/api/admin/employees?month=${month}` : '/api/admin/employees', { keepPreviousData: true });
   const day = useSWR<DayData, Error>('/api/admin/attendance', { refreshInterval: 60_000 });
   const states = useMemo(() => dayStates(day.data), [day.data]);
@@ -162,7 +166,8 @@ export default function Employees() {
     <DashHeader eyebrow="Employees" title={shownMonth ? monthLabel(shownMonth) : 'Employees'}>
       <label><span className="sr-only">Month</span><input className="db-month" type="month" value={shownMonth} onChange={(e) => e.target.value && setMonth(e.target.value)} /></label>
       <button className="btn primary compact" onClick={() => { setNotice(null); setAdding('one'); }}><Icon name="plus" size={16} />Add employee</button>
-      <button className="cb-link" onClick={() => { setNotice(null); setAdding('several'); }}>Add several or import</button>
+      <button className="cb-link" onClick={() => { setNotice(null); setImported(undefined); setAdding('several'); }}>Add several</button>
+      <button className="cb-link" disabled={!shownMonth} onClick={() => { setNotice(null); setAdding('file'); }}>Import file</button>
       <button className="cb-link" disabled={working === 'csv'} onClick={() => void exportPayroll()}>{working === 'csv' ? 'Preparing…' : 'Payroll CSV'}</button>
     </DashHeader>
 
@@ -229,7 +234,9 @@ export default function Employees() {
     </div>
 
     {adding === 'one' && <AddPersonDialog onClose={() => setAdding(null)} onCreated={(message) => { setAdding(null); setNotice(message); void mutate(); }} />}
-    {adding === 'several' && <AddEmployeesDialog takenEmails={data?.employees.map((e) => e.email) ?? []} takenUsernames={data?.employees.flatMap((e) => (e.username ? [e.username] : [])) ?? []} existingNames={data?.employees.map((e) => e.name) ?? []} onClose={() => setAdding(null)}
+    {adding === 'file' && <ImportStaffDialog month={shownMonth} onClose={() => setAdding(null)} onSaved={(message) => { setNotice(message); void mutate(); }}
+      onAdd={(people, forMonth) => { setImported({ people, month: forMonth }); setAdding('several'); }} />}
+    {adding === 'several' && <AddEmployeesDialog imported={imported} takenEmails={data?.employees.map((e) => e.email) ?? []} takenUsernames={data?.employees.flatMap((e) => (e.username ? [e.username] : [])) ?? []} existingNames={data?.employees.map((e) => e.name) ?? []} onClose={() => setAdding(null)}
       onCreated={(count) => { setNotice(count === 1 ? '1 person added.' : `${count} people added.`); void mutate(); }} />}
     {payFor && <EmployeeCompensation person={payFor} initialMonth={shownMonth} onClose={() => setPayFor(null)} onSaved={() => {
       setNotice(`Pay and targets saved for ${payFor.name}.`);

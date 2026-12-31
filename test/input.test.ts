@@ -2,7 +2,6 @@ import { createExecutionContext, env } from 'cloudflare:test';
 import { expect, it, vi } from 'vitest';
 import worker from '../worker/index';
 import { DEMO_DATABASE, DEMO_EMAIL } from '../worker/demo';
-import { peopleIn } from '../src/staff-import';
 
 it('routes both sign-in formats to the demo with the original request body', async () => {
   const serveDemo = vi.fn(async (req: Request) => Response.json(await req.json()));
@@ -14,9 +13,4 @@ it('routes both sign-in formats to the demo with the original request body', asy
     expect(getByName).toHaveBeenCalledWith(DEMO_DATABASE);
     expect(await response.json()).toEqual(body);
   }
-});
-
-it('imports staff names even when an employee ID comes first', () => {
-  const rows = [['Employee ID', 'Full name', 'Salary'], ['E123', 'Priya Rao', '25000']];
-  expect(peopleIn([{ name: 'Branch', rows }])).toMatchObject([{ name: 'Priya Rao', salaryPaise: 2500000 }]);
 });

@@ -1,4 +1,4 @@
-// Reads the sheets of an Excel (.xlsx) or CSV file in the browser, as rows of text, for the staff import. No library:
+// Reads the sheets of an Excel (.xlsx) or CSV file in the browser, as rows of text, for the staff, price list and Dingg imports. No library:
 // an .xlsx file is a zip of XML parts, unpacked here with the browser's own DecompressionStream.
 
 export interface Sheet { name: string; rows: string[][] }
@@ -70,9 +70,10 @@ async function readXlsx(buf: ArrayBuffer): Promise<Sheet[]> {
   });
 }
 
-/** Comma- or tab-separated text with quoted fields. */
+/** Comma-, tab- or semicolon-separated text with quoted fields. */
 function readCsv(source: string): string[][] {
-  const sep = (source.split('\n')[0].match(/\t/g)?.length ?? 0) > (source.split('\n')[0].match(/,/g)?.length ?? 0) ? '\t' : ',';
+  const first = source.split('\n')[0];
+  const sep = [',', '\t', ';'].reduce((a, b) => (first.split(b).length > first.split(a).length ? b : a));
   const rows: string[][] = [];
   let row: string[] = [], cell = '', quoted = false;
   for (let i = 0; i < source.length; i++) {
@@ -93,8 +94,21 @@ function readCsv(source: string): string[][] {
   return rows;
 }
 
+/** Reads by what is in the file, not its ending: exports are often named .xls or .csv when they are really something else. */
 export async function readSpreadsheet(file: File): Promise<Sheet[]> {
-  if (/\.(csv|tsv|txt)$/i.test(file.name)) return [{ name: file.name.replace(/\.[^.]+$/, ''), rows: readCsv(await file.text()) }];
-  if (/\.xls$/i.test(file.name)) throw new Error('Save the file as an Excel Workbook (.xlsx) or CSV first, then choose it again.');
-  return readXlsx(await file.arrayBuffer());
+  const buf = await file.arrayBuffer();
+  const head = new Uint8Array(buf.slice(0, 1024));
+  const starts = (...bytes: number[]) => bytes.every((b, i) => head[i] === b);
+  if (!buf.byteLength) throw new Error('That file is empty.');
+  if (starts(0x50, 0x4b)) {
+    const sheets = await readXlsx(buf);
+    if (!sheets.length) throw new Error('That is not an Excel workbook. From Numbers, Google Sheets or LibreOffice, export it as Excel (.xlsx) or CSV, then choose it again.');
+    return sheets;
+  }
+  if (starts(0xd0, 0xcf, 0x11, 0xe0)) throw new Error('That is an older Excel file (.xls) or has a password. Save it as an Excel Workbook (.xlsx) without a password, or as CSV, then choose it again.');
+  if (starts(0x25, 0x50, 0x44, 0x46)) throw new Error('A PDF can’t be read here. Choose the Excel or CSV file it was made from.');
+  if (head.includes(0)) throw new Error('That kind of file can’t be read here. Choose an Excel (.xlsx) or CSV file.');
+  const source = new TextDecoder().decode(buf);
+  if (source.trimStart().startsWith('<')) throw new Error('That file is a web page saved as a spreadsheet. Open it in Excel, save it as an Excel Workbook (.xlsx), then choose it again.');
+  return [{ name: file.name.replace(/\.[^.]+$/, ''), rows: readCsv(source) }];
 }
