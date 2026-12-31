@@ -57,6 +57,7 @@ Workers Logs is enabled (`observability` in `wrangler.jsonc`). Every write, ever
 
 - Error messages shown to people end with **(ref 9f2c1a7b)**. Search the logs for that request id to find the exact failure and its stack trace (`event: "unhandled"`).
 - Every request the server turns down (except sign-in expiry and not-found) is logged as `event: "rejected"` with the reason the person saw, such as `"reason": "You are 420 m from Studio99…"`. When someone says clock-in failed, filter Workers Logs for `rejected` and their `userId` to see why. Request bodies are never logged.
+- When a face check never finishes, filter for `event: "face_trace"` and the `userId`. Every phone, iPhone and Android, reports the `step` it reached, its `tries` and the `reason` shown. For a missed blink, `eyesHighest` must rise at least 0.22 above `eyesOpen` and pass 0.38 ([src/blink.ts](../src/blink.ts)); a low `fps` means the phone was too slow to see a quick one. No photo, face data or location is logged.
 - Live tail: `npx wrangler tail studio99-attendance --format pretty`
 - Dashboard: Cloudflare → Workers & Pages → studio99-attendance → Logs.
 

@@ -152,6 +152,7 @@ Each person scans their face once: straight, both sides, a blink, straight again
 
 - **A picture fails** because it cannot blink. The photo is taken as the eyes reopen, in one unbroken look, so nothing can be swapped in. The anti-spoofing and liveness models run too, but on their own they are weak: 80 of 106 pictures in Human's sample set passed both.
 - **Someone else fails** because the Worker compares the face with the saved scan ([src/face-scan.ts](src/face-scan.ts)). Blurry or dark frames are refused, since they look alike whoever is in them.
+- **A refused picture is one tap from another try**: the camera stays open with the reason and **Try again**. Someone passing behind for under a second only pauses the clock-in check; the one-time scan still stops at once.
 - **Changing looks keep matching**: a clock-in that clearly matches the original scan is kept as an extra reference (the last four).
 - **What it does not stop**: a good video of the person blinking, a modified app, or an identical twin. The Worker trusts the scores the phone sends. Workers Logs event `face_match` has the scores of each clock-in, without any photo or face data.
 

@@ -316,7 +316,7 @@ describe('check-in', () => {
   const clockForm = (frames: number[][], over: Record<string, string> = {}) =>
     checkInForm({ faceScore: '0.9', embeddings: JSON.stringify(frames), ...live, ...over });
 
-  it('writes an iPhone face check trace to the logs with only the listed fields', async () => {
+  it('writes a face check trace to the logs with only the listed fields', async () => {
     const token = await login('staff@studio99.test', 'staff-pass-1');
     const lines: string[] = [];
     const spy = vi.spyOn(console, 'warn').mockImplementation((line: string) => { lines.push(line); });
@@ -325,6 +325,7 @@ describe('check-in', () => {
       headers: { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1' },
       body: JSON.stringify({
         id: 'abc123', purpose: 'enroll', state: 'slow', step: 'checking', ms: 15000.4, steps: { ready: 900, 'bad key!': 1 }, embeddings: [0.1], photo: 'data',
+        tries: 2, eyes: { open: 0.1234, highest: 0.31, fps: 24.567, image: 'data' },
         engine: { ready: true, backend: 'webgl', restarts: 1, loadMs: 800, filesReady: 10, filesTotal: 10, problem: 'graphics connection lost' },
       }),
     }, token);
@@ -332,7 +333,8 @@ describe('check-in', () => {
     expect(res.status).toBe(200);
     const trace = lines.map((line) => JSON.parse(line)).find((line) => line.event === 'face_trace');
     expect(trace).toMatchObject({ ios: '27.2', purpose: 'enroll', state: 'slow', step: 'checking', ms: 15000, steps: { ready: 900 }, backend: 'webgl', restarts: 1, files: '10/10', problem: 'graphics connection lost' });
-    expect(JSON.stringify(trace)).not.toMatch(/embeddings|photo|bad key/);
+    expect(trace).toMatchObject({ android: null, tries: 2, eyesOpen: 0.12, eyesHighest: 0.31, fps: 24.57 });
+    expect(JSON.stringify(trace)).not.toMatch(/embeddings|photo|bad key|image/);
     expect((await call('/api/attendance/face-trace', { method: 'POST', body: '{}' })).status).toBe(401);
   });
 
@@ -371,13 +373,16 @@ describe('check-in', () => {
 
     const stranger = await post('/api/attendance/check-in', clockForm([someoneElse, someoneElse]));
     expect(stranger.status).toBe(422);
-    expect(await stranger.json()).toMatchObject({ error: expect.stringContaining('does not match') });
+    expect(await stranger.json()).toMatchObject({ error: expect.stringContaining('does not match'), retry: 'face' });
     // A real person did the movements, then a photo of the employee was held up at the end.
     expect((await post('/api/attendance/check-in', clockForm([me, someoneElse, me]))).status).toBe(422);
     // Photo or screen held up to the camera: the phone's anti-spoofing score is low or missing.
     expect((await post('/api/attendance/check-in', clockForm([me, me], { real: '0.1' }))).status).toBe(422);
     expect((await post('/api/attendance/check-in', clockForm([me, me], { live: '' }))).status).toBe(422);
-    expect((await post('/api/attendance/check-in', clockForm([me, me], { lat: '13.0827', lng: '80.2707' }))).status).toBe(422);
+    // Being too far away is not something another picture fixes, so the phone closes the camera.
+    const far = await post('/api/attendance/check-in', clockForm([me, me], { lat: '13.0827', lng: '80.2707' }));
+    expect(far.status).toBe(422);
+    expect(await far.json()).not.toHaveProperty('retry');
     expect(await db().attendance.count()).toBe(0);
 
     expect((await post('/api/attendance/check-in', clockForm([]))).status).toBe(400);

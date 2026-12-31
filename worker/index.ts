@@ -16,6 +16,7 @@ import { employeeProfile } from './employee-profile';
 import { DEMO_DATABASE, DEMO_EMAIL, isDemoToken } from './demo';
 import { goals, goalsAdmin } from './goals';
 import { erase } from './erase';
+import { FACE_REFUSED } from './face-scan';
 import { history } from './history';
 import { Frozen } from './journal';
 import { idempotency } from './idempotency';
@@ -126,7 +127,7 @@ app.onError((err, c) => {
     if (err.status !== 401 && err.status !== 404) {
       log('warn', 'rejected', { requestId, method: c.req.method, path: c.req.path, status: err.status, reason: err.message.slice(0, 300), userId: c.get('user')?.id ?? null });
     }
-    return c.json({ error: err.message, requestId }, err.status);
+    return c.json({ error: err.message, requestId, ...(err.cause === FACE_REFUSED && { retry: 'face' }) }, err.status);
   }
   log('error', 'unhandled', { requestId, route: c.req.routePath, message: String(err), stack: (err as Error)?.stack?.slice(0, 2000) });
   return c.json({ error: 'Something went wrong. Please try again.', requestId }, 500);
